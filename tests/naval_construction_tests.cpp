@@ -1,6 +1,8 @@
+#include <array>
 #include <cstring>
 #include "catch2/catch.hpp"
 #include "ai.hpp"
+#include "blake2.h"
 #include "commands.hpp"
 #include "construction.hpp"
 #include "military.hpp"
@@ -23,12 +25,19 @@ struct naval_construction_fixture {
 	std::unique_ptr<sys::state> state = std::make_unique<sys::state>();
 	dcon::nation_id owner = state->world.create_nation();
 	dcon::nation_id other = state->world.create_nation();
-	dcon::province_id sea = state->world.create_province();
+	std::array<dcon::province_id, 6> land;
+	size_t next_land = 0;
+	dcon::province_id sea;
 	dcon::unit_type_id ship_type;
 	dcon::unit_type_id other_type;
 
 	naval_construction_fixture() {
 		state->current_scene.game_in_progress = true;
+		for(auto& province : land)
+			province = state->world.create_province();
+		sea = state->world.create_province();
+		state->province_definitions.first_sea_province = sea;
+
 		auto& defs = state->military_definitions.unit_base_definitions;
 		defs.resize(2);
 		military::unit_definition def;
@@ -43,11 +52,11 @@ struct naval_construction_fixture {
 		state->world.nation_resize_modifier_values(sys::national_mod_offsets::count);
 		state->world.nation_resize_active_unit(uint32_t(defs.size()));
 		state->world.nation_resize_unit_stats(uint32_t(defs.size()));
-		state->province_definitions.first_sea_province = dcon::province_id{ 100 };
 	}
 
 	dcon::province_id add_port(dcon::nation_id nation, uint8_t level) {
-		auto p = state->world.create_province();
+		REQUIRE(next_land < land.size());
+		auto p = land[next_land++];
 		state->world.province_set_nation_from_province_ownership(p, nation);
 		state->world.province_set_nation_from_province_control(p, nation);
 		state->world.province_set_is_coast(p, true);
@@ -111,6 +120,27 @@ TEST_CASE("Naval construction limit survives parsing and scenario serialization"
 	CHECK(checksum.is_equal(sys::calculate_scenario_checksum(*restored, world_data, world_size)));
 	defs[dcon::unit_type_id{ 3 }].limit_per_port = 5;
 	CHECK_FALSE(checksum.is_equal(sys::calculate_scenario_checksum(*state, world_data, world_size)));
+	defs[dcon::unit_type_id{ 3 }].limit_per_port = 4;
+	defs[dcon::unit_type_id{ 3 }].min_port_level = 2;
+	CHECK_FALSE(checksum.is_equal(sys::calculate_scenario_checksum(*state, world_data, world_size)));
+
+	sys::checksum_key legacy_checksum;
+	blake2b(&legacy_checksum, sizeof(legacy_checksum), world_data, world_size, nullptr, 0);
+	defs[dcon::unit_type_id{ 3 }].is_land = true;
+	CHECK_FALSE(legacy_checksum.is_equal(sys::calculate_scenario_checksum(*state, world_data, world_size)));
+	defs[dcon::unit_type_id{ 2 }].limit_per_port = -1;
+	CHECK(legacy_checksum.is_equal(sys::calculate_scenario_checksum(*state, world_data, world_size)));
+}
+
+TEST_CASE("National ship limit tooltip is localized in shipbuilding menus", "[naval_construction]") {
+	auto state = std::make_unique<sys::state>();
+	add_root(state->common_fs, NATIVE_M(PROJECT_ROOT));
+	for(auto locale : { "en-US", "ko-SK", "zh-CN" }) {
+		CAPTURE(locale);
+		state->reset_locale_pool();
+		state->load_locale_strings(locale);
+		CHECK(state->key_is_localized("unit_naval_construction_limit"));
+	}
 }
 
 TEST_CASE_METHOD(naval_construction_fixture, "Naval capacity depends on owned ports and exact ship class", "[naval_construction]") {
@@ -128,9 +158,8 @@ TEST_CASE_METHOD(naval_construction_fixture, "Naval capacity depends on owned po
 	state->world.province_set_continent(overseas, state->world.create_modifier());
 	state->world.province_set_connected_region_id(overseas, 1);
 	state->military_definitions.unit_base_definitions[ship_type].can_build_overseas = false;
-	auto inland = add_port(owner, 3);
-	state->world.province_set_is_coast(inland, false);
-	state->world.province_set_port_to(inland, {});
+	auto coast_without_port = add_port(owner, 3);
+	state->world.province_set_port_to(coast_without_port, {});
 
 	CHECK(capacity(owner, ship_type) == 3);
 	CHECK(capacity(other, ship_type) == 0);
@@ -185,17 +214,18 @@ TEST_CASE_METHOD(naval_construction_fixture, "National ship limits count queues,
 	CHECK(military::get_naval_construction_limit(*state, owner, ship_type).used == 1);
 	REQUIRE(command::execute_start_naval_unit_construction(*state, owner, port, ship_type));
 
+	state->world.province_set_building_level(extra_port, naval_base, 1);
+	auto limit = military::get_naval_construction_limit(*state, owner, ship_type);
+	CHECK(limit.capacity == 1);
+	CHECK(limit.used == 2);
+	CHECK_FALSE(command::execute_start_naval_unit_construction(*state, owner, port, ship_type));
+
 	state->world.nation_set_is_player_controlled(owner, true);
 	state->cheat_data.instant_navy = true;
 	economy::resolve_constructions(*state);
 	auto queue = state->world.nation_get_province_naval_construction(owner);
 	CHECK(queue.begin() == queue.end());
 	CHECK(military::get_naval_construction_limit(*state, owner, ship_type).used == 2);
-
-	state->world.province_set_building_level(extra_port, naval_base, 1);
-	auto limit = military::get_naval_construction_limit(*state, owner, ship_type);
-	CHECK(limit.capacity == 1);
-	CHECK(limit.used == 2);
 	CHECK_FALSE(command::execute_start_naval_unit_construction(*state, owner, port, ship_type));
 
 	def.limit_per_port = -7;
