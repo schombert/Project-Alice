@@ -1527,6 +1527,10 @@ void regenerate_ship_scores(sys::state& state) {
 	});
 }
 
+uint32_t naval_construction_limit::available_slots(uint32_t requested) const {
+	return capacity < 0 ? requested : uint32_t(std::clamp<int64_t>(capacity - used, 0, requested));
+}
+
 naval_construction_limit get_naval_construction_limit(sys::state const& state, dcon::nation_id nation, dcon::unit_type_id type) {
 	auto const& def = state.military_definitions.unit_base_definitions[type];
 	if(def.limit_per_port < 0 || def.is_land)

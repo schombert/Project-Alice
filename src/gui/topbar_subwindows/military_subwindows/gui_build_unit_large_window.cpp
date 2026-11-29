@@ -8,6 +8,7 @@
 #include "gui_listbox_templates.hpp"
 #include "gui_templates.hpp"
 #include "construction.hpp"
+#include "military.hpp"
 
 namespace ui {
 
@@ -122,12 +123,16 @@ public:
 	void button_action(sys::state& state) noexcept override {
 		dcon::unit_type_id utid = retrieve<dcon::unit_type_id>(state, parent);
 		dcon::modifier_id con = retrieve<dcon::modifier_id>(state, parent);
+		auto limit = is_navy ? military::get_naval_construction_limit(state, state.local_player_nation, utid) : military::naval_construction_limit{};
 		for(auto po : state.world.nation_get_province_ownership_as_nation(state.local_player_nation)) {
 			auto p = po.get_province();
 			if(state.world.province_get_continent(p) == con) {
 				if(is_navy) {
+					if(!limit.can_build())
+						break;
 					if(command::can_start_naval_unit_construction(state, state.local_player_nation, p, utid)) {
 						command::start_naval_unit_construction(state, state.local_player_nation, p, utid);
+						++limit.used;
 					}
 				} else {
 					state.world.for_each_culture([&](dcon::culture_id c) {
@@ -586,6 +591,7 @@ public:
 				num_units_on_con = 0;
 			}
 		} else {
+			auto const limit = military::get_naval_construction_limit(state, state.local_player_nation, utid);
 			for(auto po : state.world.nation_get_province_ownership_as_nation(state.local_player_nation)) {
 				auto p = po.get_province();
 				if(command::can_start_naval_unit_construction(state, state.local_player_nation, p, utid)) {
@@ -612,7 +618,7 @@ public:
 						num_units_on_con++;
 					}
 				}
-				group_info.num_on_continent = num_units_on_con;
+				group_info.num_on_continent = int16_t(limit.available_slots(uint32_t(num_units_on_con)));
 				row_contents.push_back(group_info);
 				for(auto bu : list_of_possible_units) {
 					if(bu.continent == con) {

@@ -312,6 +312,8 @@ struct naval_construction_limit {
 	bool can_build() const {
 		return capacity < 0 || used < capacity;
 	}
+
+	uint32_t available_slots(uint32_t requested) const;
 };
 
 naval_construction_limit get_naval_construction_limit(sys::state const& state, dcon::nation_id nation, dcon::unit_type_id type);

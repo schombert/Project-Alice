@@ -205,6 +205,9 @@ TEST_CASE_METHOD(naval_construction_fixture, "National ship limits count queues,
 	add_ship(other, ship_type);
 	add_ship(owner, other_type);
 
+	CHECK(command::can_start_naval_unit_construction(*state, owner, port, ship_type));
+	CHECK(command::can_start_naval_unit_construction(*state, owner, extra_port, ship_type));
+	CHECK(military::get_naval_construction_limit(*state, owner, ship_type).available_slots(2) == 1);
 	REQUIRE(command::execute_start_naval_unit_construction(*state, owner, port, ship_type));
 	CHECK_FALSE(command::execute_start_naval_unit_construction(*state, owner, extra_port, ship_type));
 	CHECK_FALSE(command::can_start_naval_unit_construction(*state, other, rival_port, ship_type));
@@ -218,6 +221,7 @@ TEST_CASE_METHOD(naval_construction_fixture, "National ship limits count queues,
 	auto limit = military::get_naval_construction_limit(*state, owner, ship_type);
 	CHECK(limit.capacity == 1);
 	CHECK(limit.used == 2);
+	CHECK(limit.available_slots(2) == 0);
 	CHECK_FALSE(command::execute_start_naval_unit_construction(*state, owner, port, ship_type));
 
 	state->world.nation_set_is_player_controlled(owner, true);
@@ -229,6 +233,7 @@ TEST_CASE_METHOD(naval_construction_fixture, "National ship limits count queues,
 	CHECK_FALSE(command::execute_start_naval_unit_construction(*state, owner, port, ship_type));
 
 	def.limit_per_port = -7;
+	CHECK(military::get_naval_construction_limit(*state, owner, ship_type).available_slots(2) == 2);
 	CHECK(command::execute_start_naval_unit_construction(*state, owner, port, ship_type));
 	CHECK(command::execute_start_naval_unit_construction(*state, owner, port, ship_type));
 }
