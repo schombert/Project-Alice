@@ -191,7 +191,7 @@ inline uint8_t const* deserialize(uint8_t const* ptr_in, ankerl::unordered_dense
 }
 
 constexpr inline uint32_t save_file_version = 45;
-constexpr inline uint32_t scenario_file_version = 139 + save_file_version;
+constexpr inline uint32_t scenario_file_version = 140 + save_file_version;
 
 struct scenario_header {
 	uint32_t version = scenario_file_version;
@@ -244,6 +244,7 @@ struct scenario_size {
 	size_t checksum_offset;
 };
 scenario_size sizeof_scenario_section(sys::state& state, bool exclude_local_handwritten_fields = false);
+checksum_key calculate_scenario_checksum(sys::state const& state, uint8_t const* world_data, size_t world_size);
 size_t sizeof_save_section(sys::state& state, bool exclude_local_handwritten_fields = false);
 
 size_t sizeof_mp_data(sys::state& state);

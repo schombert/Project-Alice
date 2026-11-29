@@ -1065,6 +1065,24 @@ void combine_load_records(dcon::load_record& affected_record, const dcon::load_r
 }
 
 
+checksum_key calculate_scenario_checksum(sys::state const& state, uint8_t const* world_data, size_t world_size) {
+	checksum_key checksum;
+	blake2b_state hash;
+	blake2b_init(&hash, sizeof(checksum));
+	blake2b_update(&hash, world_data, world_size);
+	// Unit definitions are outside the DataContainer section. Include active limits in scenario identity.
+	auto const& defs = state.military_definitions.unit_base_definitions;
+	for(uint32_t i = 0; i < defs.size(); ++i) {
+		auto const& def = defs[dcon::unit_type_id(dcon::unit_type_id::value_base_t(i))];
+		if(!def.is_land && def.limit_per_port >= 0) {
+			int32_t const entry[] = { int32_t(i), def.limit_per_port, def.min_port_level };
+			blake2b_update(&hash, entry, sizeof(entry));
+		}
+	}
+	blake2b_final(&hash, &checksum, sizeof(checksum));
+	return checksum;
+}
+
 void write_scenario_file(sys::state& state, native_string_view name, uint32_t count) {
 	scenario_header header;
 	header.count = count;
@@ -1097,7 +1115,7 @@ void write_scenario_file(sys::state& state, native_string_view name, uint32_t co
 	assert(size_t(last_written_count) == scenario_space.total_size);
 	// calculate checksum
 	checksum_key* checksum = &reinterpret_cast<scenario_header*>(temp_buffer + sizeof(uint32_t))->checksum;
-	blake2b(checksum, sizeof(*checksum), temp_scenario_buffer + scenario_space.checksum_offset, scenario_space.total_size - scenario_space.checksum_offset, nullptr, 0);
+	*checksum = calculate_scenario_checksum(state, temp_scenario_buffer + scenario_space.checksum_offset, scenario_space.total_size - scenario_space.checksum_offset);
 	state.scenario_checksum = *checksum;
 
 	buffer_position = write_compressed_section(buffer_position, temp_scenario_buffer, uint32_t(scenario_space.total_size));
