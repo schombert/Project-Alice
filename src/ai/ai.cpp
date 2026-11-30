@@ -548,7 +548,8 @@ void build_ships(sys::state& state) {
 					auto supply_pts = state.military_definitions.unit_base_definitions[best_transport].supply_consumption_score;
 
 					for(uint32_t j = 0; j < owned_ports.size() && (fleet_cap_in_transports + constructing_fleet_cap) * 3 < target_naval_supply_points; ++j) {
-						if(command::execute_start_naval_unit_construction(state, n, owned_ports[j], best_transport)) {
+						if(command::can_start_naval_unit_construction(state, n, owned_ports[j], best_transport)) {
+							command::execute_start_naval_unit_construction(state, n, owned_ports[j], best_transport);
 							constructing_fleet_cap += supply_pts;
 						}
 					}
@@ -556,7 +557,8 @@ void build_ships(sys::state& state) {
 					auto supply_pts = state.military_definitions.unit_base_definitions[best_transport].supply_consumption_score;
 
 					for(uint32_t j = 0; j < owned_ports.size() && num_transports < 10; ++j) {
-						if(command::execute_start_naval_unit_construction(state, n, owned_ports[j], best_transport)) {
+						if(command::can_start_naval_unit_construction(state, n, owned_ports[j], best_transport)) {
+							command::execute_start_naval_unit_construction(state, n, owned_ports[j], best_transport);
 							++num_transports;
 							constructing_fleet_cap += supply_pts;
 						}
@@ -576,7 +578,8 @@ void build_ships(sys::state& state) {
 				auto supply_pts = state.military_definitions.unit_base_definitions[best_light].supply_consumption_score;
 
 				for(uint32_t j = 0; j < owned_ports.size() && supply_pts <= free_small_points; ++j) {
-					if(command::execute_start_naval_unit_construction(state, n, owned_ports[j], best_light)) {
+					if(command::can_start_naval_unit_construction(state, n, owned_ports[j], best_light)) {
+						command::execute_start_naval_unit_construction(state, n, owned_ports[j], best_light);
 						free_small_points -= supply_pts;
 					}
 				}
@@ -585,7 +588,8 @@ void build_ships(sys::state& state) {
 				auto supply_pts = state.military_definitions.unit_base_definitions[best_big].supply_consumption_score;
 
 				for(uint32_t j = 0; j < owned_ports.size() && supply_pts <= free_big_points; ++j) {
-					if(command::execute_start_naval_unit_construction(state, n, owned_ports[j], best_big)) {
+					if(command::can_start_naval_unit_construction(state, n, owned_ports[j], best_big)) {
+						command::execute_start_naval_unit_construction(state, n, owned_ports[j], best_big);
 						free_big_points -= supply_pts;
 					}
 				}

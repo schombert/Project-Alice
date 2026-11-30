@@ -839,7 +839,7 @@ void start_naval_unit_construction(sys::state& state, dcon::nation_id source, dc
 }
 
 bool can_start_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::unit_type_id type, dcon::province_id template_province) {
-	if(!state.current_scene.game_in_progress || !source || !type || size_t(type.index()) >= state.military_definitions.unit_base_definitions.size())
+	if(!state.current_scene.game_in_progress || !source || !location || !type || size_t(type.index()) >= state.military_definitions.unit_base_definitions.size())
 		return false;
 
 	auto const& def = state.military_definitions.unit_base_definitions[type];
@@ -862,14 +862,8 @@ bool can_start_naval_unit_construction(sys::state& state, dcon::nation_id source
 	return military::get_naval_construction_limit(state, source, type).can_build();
 }
 
-bool execute_start_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::unit_type_id type, dcon::province_id template_province) {
-	if(!can_start_naval_unit_construction(state, source, location, type, template_province))
-		return false;
-
-	auto construction = state.world.try_create_province_naval_construction(location, source);
-	if(!construction)
-		return false;
-	auto c = fatten(state.world, construction);
+void execute_start_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::unit_type_id type, dcon::province_id template_province) {
+	auto c = fatten(state.world, state.world.try_create_province_naval_construction(location, source));
 	auto& fufilled_goods = c.get_purchased_goods();
 	const auto& build_cost = state.military_definitions.unit_base_definitions[type].build_cost;
 	for(uint32_t i = 0; i < build_cost.set_size; i++) {
@@ -879,7 +873,6 @@ bool execute_start_naval_unit_construction(sys::state& state, dcon::nation_id so
 	c.set_start_date(state.current_date);
 	c.set_template_province(template_province);
 	c.set_construction_days(0);
-	return true;
 }
 
 void start_land_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::culture_id soldier_culture, dcon::unit_type_id type, dcon::province_id template_province) {

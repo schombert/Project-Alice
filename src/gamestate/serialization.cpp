@@ -1065,12 +1065,13 @@ void combine_load_records(dcon::load_record& affected_record, const dcon::load_r
 }
 
 
-checksum_key calculate_scenario_checksum(sys::state const& state, uint8_t const* world_data, size_t world_size) {
+static checksum_key calculate_scenario_checksum(sys::state const& state, uint8_t const* world_data, size_t world_size) {
 	checksum_key checksum;
 	blake2b_state hash;
 	blake2b_init(&hash, sizeof(checksum));
 	blake2b_update(&hash, world_data, world_size);
-	// Unit definitions are outside the DataContainer section. Include active limits in scenario identity.
+	// The scenario file hashes from checksum_offset, after the handwritten unit definitions.
+	// Add only active naval limits to preserve the legacy checksum for uncapped scenarios.
 	auto const& defs = state.military_definitions.unit_base_definitions;
 	for(uint32_t i = 0; i < defs.size(); ++i) {
 		auto const& def = defs[dcon::unit_type_id(dcon::unit_type_id::value_base_t(i))];
@@ -1084,6 +1085,10 @@ checksum_key calculate_scenario_checksum(sys::state const& state, uint8_t const*
 }
 
 void write_scenario_file(sys::state& state, native_string_view name, uint32_t count) {
+	write_scenario_file(state, name, count, simple_fs::get_or_create_scenario_directory());
+}
+
+void write_scenario_file(sys::state& state, native_string_view name, uint32_t count, simple_fs::directory const& directory) {
 	scenario_header header;
 	header.count = count;
 	header.timestamp = uint64_t(std::time(nullptr));
@@ -1130,7 +1135,7 @@ void write_scenario_file(sys::state& state, native_string_view name, uint32_t co
 
 	auto total_size_used = buffer_position - temp_buffer;
 
-	simple_fs::write_file(simple_fs::get_or_create_scenario_directory(), name, reinterpret_cast<char*>(temp_buffer),
+	simple_fs::write_file(directory, name, reinterpret_cast<char*>(temp_buffer),
 			uint32_t(total_size_used));
 
 	delete[] temp_buffer;
