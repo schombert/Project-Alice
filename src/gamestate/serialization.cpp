@@ -1065,30 +1065,7 @@ void combine_load_records(dcon::load_record& affected_record, const dcon::load_r
 }
 
 
-static checksum_key calculate_scenario_checksum(sys::state const& state, uint8_t const* world_data, size_t world_size) {
-	checksum_key checksum;
-	blake2b_state hash;
-	blake2b_init(&hash, sizeof(checksum));
-	blake2b_update(&hash, world_data, world_size);
-	// The scenario file hashes from checksum_offset, after the handwritten unit definitions.
-	// Add only active naval limits to preserve the legacy checksum for uncapped scenarios.
-	auto const& defs = state.military_definitions.unit_base_definitions;
-	for(uint32_t i = 0; i < defs.size(); ++i) {
-		auto const& def = defs[dcon::unit_type_id(dcon::unit_type_id::value_base_t(i))];
-		if(!def.is_land && def.limit_per_port >= 0) {
-			int32_t const entry[] = { int32_t(i), def.limit_per_port, def.min_port_level };
-			blake2b_update(&hash, entry, sizeof(entry));
-		}
-	}
-	blake2b_final(&hash, &checksum, sizeof(checksum));
-	return checksum;
-}
-
 void write_scenario_file(sys::state& state, native_string_view name, uint32_t count) {
-	write_scenario_file(state, name, count, simple_fs::get_or_create_scenario_directory());
-}
-
-void write_scenario_file(sys::state& state, native_string_view name, uint32_t count, simple_fs::directory const& directory) {
 	scenario_header header;
 	header.count = count;
 	header.timestamp = uint64_t(std::time(nullptr));
@@ -1120,7 +1097,7 @@ void write_scenario_file(sys::state& state, native_string_view name, uint32_t co
 	assert(size_t(last_written_count) == scenario_space.total_size);
 	// calculate checksum
 	checksum_key* checksum = &reinterpret_cast<scenario_header*>(temp_buffer + sizeof(uint32_t))->checksum;
-	*checksum = calculate_scenario_checksum(state, temp_scenario_buffer + scenario_space.checksum_offset, scenario_space.total_size - scenario_space.checksum_offset);
+	blake2b(checksum, sizeof(*checksum), temp_scenario_buffer + scenario_space.checksum_offset, scenario_space.total_size - scenario_space.checksum_offset, nullptr, 0);
 	state.scenario_checksum = *checksum;
 
 	buffer_position = write_compressed_section(buffer_position, temp_scenario_buffer, uint32_t(scenario_space.total_size));
@@ -1135,7 +1112,7 @@ void write_scenario_file(sys::state& state, native_string_view name, uint32_t co
 
 	auto total_size_used = buffer_position - temp_buffer;
 
-	simple_fs::write_file(directory, name, reinterpret_cast<char*>(temp_buffer),
+	simple_fs::write_file(simple_fs::get_or_create_scenario_directory(), name, reinterpret_cast<char*>(temp_buffer),
 			uint32_t(total_size_used));
 
 	delete[] temp_buffer;

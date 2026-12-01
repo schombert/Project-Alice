@@ -259,7 +259,6 @@ size_t sizeof_entire_mp_state(sys::state& state, bool exclude_local_handwritten_
 void combine_load_records(dcon::load_record& affected_record, const dcon::load_record& other_record);
 
 void write_scenario_file(sys::state& state, native_string_view name, uint32_t count);
-void write_scenario_file(sys::state& state, native_string_view name, uint32_t count, simple_fs::directory const& directory);
 bool try_read_scenario_file(sys::state& state, native_string_view name);
 bool try_read_scenario_and_save_file(sys::state& state, native_string_view name, std::optional<uint32_t> seed = std::nullopt);
 bool try_read_scenario_as_save_file(sys::state& state, native_string_view name);
