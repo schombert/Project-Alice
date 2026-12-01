@@ -705,13 +705,12 @@ bool set_fleet_target(sys::state& state, dcon::nation_id n, dcon::province_id st
 			if(other.get_is_attacker() != par.get_is_attacker()) {
 				for(auto nv : other.get_nation().get_navy_control()) {
 					auto loc = nv.get_navy().get_location_from_navy_location();
+					auto target = province::is_land(state, loc) ? loc.get_port_to().id : loc.id;
+					if(!target)
+						continue;
 					auto dist = province::sorting_distance(state, start, loc);
 					if(!result || dist < closest) {
-						if(loc.id.index() < state.province_definitions.first_sea_province.index()) {
-							result = loc.get_port_to();
-						} else {
-							result = loc;
-						}
+						result = target;
 						closest = dist;
 					}
 				}

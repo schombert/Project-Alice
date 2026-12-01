@@ -255,6 +255,110 @@ TEST_CASE_METHOD(scripted_navy_fixture, "Bad scripted naval input cannot leave p
 	CHECK(state->world.province_naval_construction_size() == 0);
 }
 
+TEST_CASE_METHOD(scripted_navy_fixture, "Delayed provincial options retain distinct event scopes", "[scripted_navy]") {
+	parsers::error_handler errors("provincial option fixture");
+	std::string_view provincial = "id = 43 is_triggered_only = yes "
+			"immediate = { THIS = { set_country_flag = province_immediate } } "
+			"option = { name = fixture_option FROM = { set_country_flag = country_caller } "
+			"owner = { sub_unit = { type = test_cruiser value = THIS } country_event = { id = 44 days = 2 } } } }";
+	std::string_view national = "id = 44 is_triggered_only = yes immediate = { "
+			"THIS = { set_country_flag = country_root } "
+			"FROM = { set_country_flag = province_caller } "
+			"sub_unit = { type = test_transport value = FROM } } }";
+	parsers::token_generator provincial_tokens(provincial.data(), provincial.data() + provincial.size());
+	parsers::token_generator national_tokens(national.data(), national.data() + national.size());
+	parsers::scan_province_event(provincial_tokens, errors, context);
+	parsers::scan_country_event(national_tokens, errors, context);
+	auto key = compile("11 = { province_event = { id = 43 days = 3 } } }", errors,
+			scripted_slot::nation, scripted_slot::nation);
+	parsers::commit_pending_events(errors, context);
+	INFO(errors.accumulated_errors);
+	REQUIRE(errors.accumulated_errors.empty());
+	REQUIRE(bool(key));
+
+	auto& world = state->world;
+	world.nation_resize_flag_variables(state->national_definitions.num_allocated_national_flags);
+	world.nation_set_is_player_controlled(owner, true);
+	state->current_date = sys::date(1);
+	state->defines.alice_max_event_iterations = 4;
+	run(key, trigger::to_generic(recipient), trigger::to_generic(recipient));
+	REQUIRE(state->future_p_event.size() == size_t{ 1 });
+	CHECK(state->future_p_event.front().p == inland);
+	CHECK(state->future_p_event.front().from_slot == trigger::to_generic(recipient));
+	CHECK(state->future_p_event.front().ft == event::slot_type::nation);
+	event::update_future_events(*state);
+	CHECK(state->pending_p_event.empty());
+
+	state->current_date = sys::date(4);
+	event::update_future_events(*state);
+	REQUIRE(state->pending_p_event.size() == size_t{ 1 });
+	auto has_flag = [&](dcon::nation_id nation, char const* name) {
+		return world.nation_get_flag_variables(nation, context.map_of_national_flags.at(name));
+	};
+	CHECK(has_flag(owner, "province_immediate"));
+	CHECK_FALSE(has_flag(occupier, "province_immediate"));
+	CHECK_FALSE(has_flag(recipient, "country_caller"));
+	CHECK(world.navy_size() == 0);
+
+	auto pending = state->pending_p_event.front();
+	event::take_option(*state, pending, 0);
+	CHECK(state->pending_p_event.empty());
+	CHECK(has_flag(recipient, "country_caller"));
+	CHECK_FALSE(has_flag(owner, "country_caller"));
+	check_scripted_fleet(*state, dcon::navy_id{ 0 }, owner, inland, cruiser);
+	REQUIRE(state->future_n_event.size() == size_t{ 1 });
+	CHECK(state->future_n_event.front().from_slot == trigger::to_generic(inland));
+	CHECK(state->future_n_event.front().ft == event::slot_type::province);
+	event::update_future_events(*state);
+	CHECK(world.navy_size() == 1);
+
+	// A later transfer changes the owner reached through FROM, but not the receiving country.
+	world.province_set_nation_from_province_ownership(inland, occupier);
+	state->current_date = sys::date(6);
+	event::update_future_events(*state);
+	CHECK(state->future_n_event.empty());
+	CHECK(has_flag(owner, "country_root"));
+	CHECK(has_flag(occupier, "province_caller"));
+	CHECK_FALSE(has_flag(owner, "province_caller"));
+	check_scripted_fleet(*state, dcon::navy_id{ 1 }, owner, inland, transport);
+}
+
+TEST_CASE("Scripted naval bytecode requires a newly compiled scenario cache", "[scripted_navy]") {
+	sys::scenario_header header;
+	header.count = 7;
+	header.timestamp = 11;
+	native_string mod_path = NATIVE("scripted naval fixture");
+	// The mod path in a real cache is followed by a compressed scenario section.
+	std::vector<uint8_t> file(sys::sizeof_scenario_header(header) + sys::sizeof_mod_path(mod_path) + sizeof(uint32_t));
+	for(auto obsolete_version : { 184u, 185u }) {
+		header.version = obsolete_version;
+		sys::write_mod_path(sys::write_scenario_header(file.data(), header), mod_path);
+		auto obsolete = sys::extract_mod_information(file.data(), file.size());
+		CHECK(obsolete.mod_path.empty());
+		CHECK(obsolete.count == 0u);
+	}
+	header.version = sys::scenario_file_version;
+	sys::write_mod_path(sys::write_scenario_header(file.data(), header), mod_path);
+	auto current = sys::extract_mod_information(file.data(), file.size());
+	CHECK(current.mod_path == mod_path);
+	CHECK(current.count == 7u);
+	CHECK(current.timestamp == uint64_t{ 11 });
+}
+
+TEST_CASE_METHOD(scripted_navy_fixture, "An inland scripted fleet keeps its location without a sea route", "[scripted_navy]") {
+	auto key = compile("sub_unit = { type = test_cruiser value = 11 } }", scripted_slot::nation);
+	run(key, trigger::to_generic(recipient));
+	auto navy = dcon::navy_id{ 0 };
+	check_scripted_fleet(*state, navy, recipient, inland, cruiser);
+	CHECK_FALSE(military::will_recieve_attrition(*state, navy));
+	CHECK(command::can_move_navy(*state, recipient, navy, sea).empty());
+	military::eject_ships(*state, inland);
+	CHECK(state->world.navy_get_location_from_navy_location(navy) == inland);
+	CHECK(state->world.navy_get_path(navy).size() == 0);
+	military::update_naval_supply_points(*state);
+	CHECK(military::naval_supply_points_used(*state, recipient) == 3);
+}
+
 TEST_CASE_METHOD(scripted_navy_fixture, "Scripted naval grants persist and enter naval supply totals", "[scripted_navy]") {
 	auto key = compile("sub_unit = { type = test_cruiser value = 10 } "
 			"sub_unit = { type = test_transport value = 10 } }", scripted_slot::nation);
@@ -264,6 +368,16 @@ TEST_CASE_METHOD(scripted_navy_fixture, "Scripted naval grants persist and enter
 	military::update_naval_supply_points(*state);
 	CHECK(military::naval_supply_points_used(*state, occupier) == 4);
 	CHECK(military::naval_supply_points_used(*state, owner) == 0);
+
+	auto national = state->world.create_national_event();
+	state->world.national_event_get_options(national)[0].effect = key;
+	state->pending_n_event.push_back(event::pending_human_n_event{ 1, 2, trigger::to_generic(recipient), -1,
+		sys::date(1), national, recipient, event::slot_type::nation, event::slot_type::nation });
+	auto provincial = state->world.create_provincial_event();
+	state->world.provincial_event_set_immediate_effect(provincial,
+			compile("sub_unit = { type = test_transport value = current } }", scripted_slot::province));
+	state->future_p_event.push_back(event::pending_human_p_event{ 1, 2, trigger::to_generic(recipient), sys::date(3),
+		provincial, inland, event::slot_type::nation });
 
 	auto restored = std::make_unique<sys::state>();
 	std::vector<uint8_t> scenario(sys::sizeof_scenario_section(*state).total_size);
@@ -279,11 +393,24 @@ TEST_CASE_METHOD(scripted_navy_fixture, "Scripted naval grants persist and enter
 	military::update_naval_supply_points(*restored);
 	CHECK(military::naval_supply_points_used(*restored, occupier) == 4);
 
-	// A full load rebuilds this unsaved array before it executes any effects.
+	// A full load rebuilds this unsaved array before it dispatches the saved events.
 	restored->world.nation_resize_modifier_values(sys::national_mod_offsets::count);
-	effect::execute(*restored, key, trigger::to_generic(recipient), -1, -1, 1, 2);
+	REQUIRE(restored->pending_n_event.size() == size_t{ 1 });
+	auto pending = restored->pending_n_event.front();
+	CHECK(pending.e == national);
+	event::take_option(*restored, pending, 0);
+	CHECK(restored->pending_n_event.empty());
 	check_scripted_fleet(*restored, dcon::navy_id{ 2 }, recipient, port, cruiser);
 	check_scripted_fleet(*restored, dcon::navy_id{ 3 }, recipient, port, transport);
+
+	REQUIRE(restored->future_p_event.size() == size_t{ 1 });
+	CHECK(restored->future_p_event.front().e == provincial);
+	CHECK(restored->future_p_event.front().p == inland);
+	restored->current_date = sys::date(3);
+	restored->defines.alice_max_event_iterations = 4;
+	event::update_future_events(*restored);
+	CHECK(restored->future_p_event.empty());
+	check_scripted_fleet(*restored, dcon::navy_id{ 4 }, owner, inland, transport);
 }
 
 TEST_CASE("Scripted naval tooltips name the unit and destination without claiming a construction cost", "[scripted_navy]") {
