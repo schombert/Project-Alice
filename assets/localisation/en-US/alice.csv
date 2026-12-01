@@ -2215,3 +2215,4 @@ refund_explanation;Ratio of desired goods and services which was actually purcha
 expected_import_price;Expected import price
 expected_export_price;Expected export price
 trade_volume_speed_multiplier;Speed mulltiplier
+scripted_naval_unit;Create $unit$ in $where$ if the destination and recipient are valid

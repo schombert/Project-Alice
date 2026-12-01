@@ -2211,3 +2211,4 @@ term_clamp_high_with;上限：?Y$x$?W 来自上家 ?Y$value$?W
 expected_import_price;预期进口价
 expected_export_price;预期出口价
 trade_volume_speed_multiplier;速度乘数
+scripted_naval_unit;若目的地和接收国均有效，则在$where$创建$unit$
