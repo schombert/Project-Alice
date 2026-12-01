@@ -1,0 +1,221 @@
+#include "catch2/catch.hpp"
+#include "ai.hpp"
+#include "commands.hpp"
+#include "province.hpp"
+#include "system_state.hpp"
+
+namespace {
+
+struct naval_ai_fixture {
+	std::unique_ptr<sys::state> state = std::make_unique<sys::state>();
+	dcon::nation_id owner = state->world.create_nation();
+	dcon::province_id capital = state->world.create_province();
+
+	naval_ai_fixture() {
+		state->current_scene.game_in_progress = true;
+		state->world.province_resize_building_level(economy::max_building_types);
+		state->world.nation_set_capital(owner, capital);
+		state->world.province_set_mid_point_b(capital, { 1.f, 0.f, 0.f });
+		state->world.nation_set_naval_supply_points(owner, 30);
+		state->military_definitions.unit_base_definitions.resize(2);
+	}
+
+	dcon::unit_type_id add_type(military::unit_type category, float hull, int32_t level, int32_t supply = 1) {
+		military::unit_definition def;
+		def.type = category;
+		def.is_land = false;
+		def.defence_or_hull = hull;
+		def.min_port_level = level;
+		def.supply_consumption_score = supply;
+		auto& definitions = state->military_definitions.unit_base_definitions;
+		auto id = definitions.emplace_back(def);
+		state->world.nation_resize_active_unit(uint32_t(definitions.size()));
+		return id;
+	}
+
+	dcon::province_id add_port(uint8_t level, float proximity = 0.f) {
+		auto port = state->world.create_province();
+		state->world.province_set_nation_from_province_ownership(port, owner);
+		state->world.province_set_nation_from_province_control(port, owner);
+		state->world.province_set_is_coast(port, true);
+		state->world.province_set_mid_point_b(port, { proximity, 0.f, 0.f });
+		state->world.province_set_building_level(port, uint8_t(economy::province_building_type::naval_base), level);
+		return port;
+	}
+
+	void add_ships(dcon::unit_type_id type, int32_t count) {
+		auto navy = state->world.create_navy();
+		state->world.navy_set_controller_from_navy_control(navy, owner);
+		for(int32_t i = 0; i < count; ++i) {
+			auto ship = state->world.create_ship();
+			state->world.ship_set_type(ship, type);
+			state->world.force_create_navy_membership(ship, navy);
+		}
+	}
+
+	std::vector<dcon::province_id> orders_for(dcon::unit_type_id type) {
+		std::vector<dcon::province_id> ports;
+		for(auto order : state->world.in_province_naval_construction) {
+			if(order.get_type() == type)
+				ports.push_back(order.get_province().id);
+		}
+		return ports;
+	}
+};
+
+}
+
+TEST_CASE_METHOD(naval_ai_fixture, "Naval AI uses the highest unlocked hull that can use a port", "[naval_ai]") {
+	auto fallback = add_type(military::unit_type::big_ship, 10.f, 1);
+	auto preferred = add_type(military::unit_type::big_ship, 20.f, 2);
+	auto locked = add_type(military::unit_type::big_ship, 40.f, 1);
+	state->military_definitions.unit_base_definitions[locked].active = false;
+
+	auto low_port = add_port(1, 0.9f);
+	SECTION("The preferred type can build in a more distant port") {
+		auto high_port = add_port(2, 0.1f);
+		ai::build_ships(*state);
+		CHECK(orders_for(preferred) == std::vector{ high_port });
+		CHECK(orders_for(fallback).empty());
+	}
+	SECTION("The preferred type cannot build in any port") {
+		CHECK_FALSE(command::can_start_naval_unit_construction(*state, owner, low_port, preferred));
+		REQUIRE(command::can_start_naval_unit_construction(*state, owner, low_port, fallback));
+		ai::build_ships(*state);
+		CHECK(orders_for(fallback) == std::vector{ low_port });
+		CHECK(orders_for(preferred).empty());
+	}
+	SECTION("National activation makes a non-default type available") {
+		state->world.nation_set_active_unit(owner, locked, true);
+		ai::build_ships(*state);
+		CHECK(orders_for(locked) == std::vector{ low_port });
+		CHECK(orders_for(fallback).empty());
+	}
+}
+
+TEST_CASE_METHOD(naval_ai_fixture, "Naval AI keeps the type and port tie breakers", "[naval_ai]") {
+	auto first_type = add_type(military::unit_type::big_ship, 10.f, 1, 20);
+	auto second_type = add_type(military::unit_type::big_ship, 10.f, 1, 20);
+	add_port(1, 0.1f);
+	auto first_near_port = add_port(1, 0.9f);
+	add_port(1, 0.9f);
+
+	ai::build_ships(*state);
+	CHECK(orders_for(first_type) == std::vector{ first_near_port });
+	CHECK(orders_for(second_type).empty());
+}
+
+TEST_CASE_METHOD(naval_ai_fixture, "Naval AI respects overseas and occupation restrictions when falling back", "[naval_ai]") {
+	auto fallback = add_type(military::unit_type::light_ship, 10.f, 1);
+	auto preferred = add_type(military::unit_type::light_ship, 20.f, 1);
+	state->military_definitions.unit_base_definitions[preferred].can_build_overseas = false;
+	auto overseas = add_port(1);
+	state->world.province_set_continent(overseas, state->world.create_modifier());
+	state->world.province_set_connected_region_id(overseas, 1);
+	REQUIRE(province::is_overseas(*state, overseas));
+
+	auto occupied = add_port(2);
+	state->world.province_set_nation_from_province_control(occupied, state->world.create_nation());
+	ai::build_ships(*state);
+	CHECK(orders_for(fallback) == std::vector{ overseas });
+	CHECK(orders_for(preferred).empty());
+}
+
+TEST_CASE_METHOD(naval_ai_fixture, "Naval AI leaves the queue empty when no order is eligible", "[naval_ai]") {
+	auto type = add_type(military::unit_type::big_ship, 10.f, 2);
+	SECTION("No ports") {}
+	SECTION("No type fits the port") { add_port(1); }
+	SECTION("No port is controlled") {
+		auto port = add_port(2);
+		state->world.province_set_nation_from_province_control(port, state->world.create_nation());
+	}
+	SECTION("Disarmed nation") {
+		add_port(2);
+		state->world.nation_set_disarmed_until(owner, state->current_date + 10);
+	}
+	SECTION("Player-controlled nation") {
+		add_port(2);
+		state->world.nation_set_is_player_controlled(owner, true);
+	}
+	SECTION("Scene gate applies even in release builds") {
+		add_port(2);
+		state->current_scene.game_in_progress = false;
+	}
+	ai::build_ships(*state);
+	CHECK(orders_for(type).empty());
+}
+
+TEST_CASE_METHOD(naval_ai_fixture, "Naval AI does not add orders when the nation already has naval construction", "[naval_ai]") {
+	auto queued_type = add_type(military::unit_type::light_ship, 10.f, 1);
+	auto other_type = add_type(military::unit_type::big_ship, 10.f, 1);
+	auto queued_port = add_port(1);
+	add_port(1);
+	REQUIRE(command::can_start_naval_unit_construction(*state, owner, queued_port, queued_type));
+	command::execute_start_naval_unit_construction(*state, owner, queued_port, queued_type);
+
+	ai::build_ships(*state);
+	CHECK(orders_for(queued_type) == std::vector{ queued_port });
+	CHECK(orders_for(other_type).empty());
+}
+
+TEST_CASE_METHOD(naval_ai_fixture, "Naval AI charges actual fallback transport capacity before allocating combat supply", "[naval_ai]") {
+	auto transport = add_type(military::unit_type::transport, 10.f, 1, 4);
+	auto preferred_transport = add_type(military::unit_type::transport, 20.f, 2, 10);
+	auto light = add_type(military::unit_type::light_ship, 10.f, 1, 5);
+	auto preferred_light = add_type(military::unit_type::light_ship, 20.f, 2, 1);
+	auto big = add_type(military::unit_type::big_ship, 10.f, 1, 5);
+	auto preferred_big = add_type(military::unit_type::big_ship, 20.f, 2, 1);
+	auto first = add_port(1);
+	auto second = add_port(1);
+	add_port(1);
+
+	// Target 21: two transports commit 8 points. Each combat category gets 6.5.
+	ai::build_ships(*state);
+	CHECK(orders_for(transport) == (std::vector{ first, second }));
+	CHECK(orders_for(light) == std::vector{ first });
+	CHECK(orders_for(big) == std::vector{ first });
+	CHECK(orders_for(preferred_transport).empty());
+	CHECK(orders_for(preferred_light).empty());
+	CHECK(orders_for(preferred_big).empty());
+}
+
+TEST_CASE_METHOD(naval_ai_fixture, "Naval AI applies the transport minimum after capacity is satisfied", "[naval_ai]") {
+	auto transport = add_type(military::unit_type::transport, 10.f, 1);
+	auto preferred = add_type(military::unit_type::transport, 20.f, 2);
+	auto light = add_type(military::unit_type::light_ship, 10.f, 1, 12);
+	add_ships(transport, 9);
+	auto first = add_port(1);
+	add_port(1);
+
+	// The tenth transport leaves 11 of the 21 available points.
+	ai::build_ships(*state);
+	CHECK(orders_for(transport) == std::vector{ first });
+	CHECK(orders_for(preferred).empty());
+	CHECK(orders_for(light).empty());
+}
+
+TEST_CASE_METHOD(naval_ai_fixture, "Naval AI retains combat budget and the port-eligible preferred type", "[naval_ai]") {
+	auto cheap_light = add_type(military::unit_type::light_ship, 10.f, 1);
+	auto heavy_light = add_type(military::unit_type::light_ship, 20.f, 1, 11);
+	auto blocked_big = add_type(military::unit_type::big_ship, 10.f, 2);
+	auto port = add_port(1);
+
+	SECTION("An unlocked but blocked category retains its budget share") {
+		ai::build_ships(*state);
+		CHECK(orders_for(heavy_light).empty());
+		CHECK(orders_for(cheap_light).empty());
+		CHECK(orders_for(blocked_big).empty());
+	}
+	SECTION("With no unlocked competing category the preferred type fits") {
+		state->military_definitions.unit_base_definitions[blocked_big].active = false;
+		ai::build_ships(*state);
+		CHECK(orders_for(heavy_light) == std::vector{ port });
+		CHECK(orders_for(cheap_light).empty());
+	}
+	SECTION("A port-blocked preferred type can fall back within the budget") {
+		state->military_definitions.unit_base_definitions[heavy_light].min_port_level = 2;
+		ai::build_ships(*state);
+		CHECK(orders_for(cheap_light) == std::vector{ port });
+		CHECK(orders_for(heavy_light).empty());
+	}
+}
