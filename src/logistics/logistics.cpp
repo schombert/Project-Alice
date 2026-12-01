@@ -1522,16 +1522,7 @@ void update_military_unit_routes_satisfaction(sys::state& state, unit_type unit,
 			return unit_reinforcement_need_get(state, unit, unit_com_id);
 		}
 	};
-	auto get_total_goods_required = [&]() -> float {
-		if constexpr(std::is_same_v<unit_commodity_type, dcon::unit_supply_commodity_id>) {
-			return unit_total_supply_need_get(state, unit, unit_com_id);
-		} else if constexpr(std::is_same_v<unit_commodity_type, dcon::unit_build_commodity_id>) {
-			return unit_total_reinforcement_need_get(state, unit, unit_com_id);
-		}
-	};
 	float com_supply_weight = state.world.commodity_get_supply_weight(commodity);
-	float total_required_amount = get_total_goods_required();
-	float min_required_amount = total_required_amount * min_route_desired_goods_threshold;
 	dcon::province_id unit_location = military::unit_get_location(state, unit);
 
 	float remaining_expected_throughput = max_expected_throughput_allowance;
@@ -2486,7 +2477,6 @@ void update_supply_routes_daily(sys::state& state) {
 					float current_req_supply = unit_supply_need_get(state, army, com_id);
 					float new_req_sup = current_req_supply * expected_sat;
 					unit_supply_need_set(state, army, com_id, new_req_sup);
-					unit_total_supply_need_set(state, army, com_id, new_req_sup);
 				});
 				state.world.for_each_unit_build_commodity([&](dcon::unit_build_commodity_id com_id) {
 					auto supply_build_id = state.world.unit_build_commodity_get_supply_and_build_commodity(com_id);
@@ -2494,7 +2484,6 @@ void update_supply_routes_daily(sys::state& state) {
 					float current_req_supply = unit_reinforcement_need_get(state, army, com_id);
 					float new_req_sup = current_req_supply * expected_sat;
 					unit_reinforcement_need_set(state, army, com_id, new_req_sup);
-					unit_total_reinforcement_need_set(state, army, com_id, new_req_sup);
 				});
 			}
 			else {
@@ -2507,7 +2496,6 @@ void update_supply_routes_daily(sys::state& state) {
 					float current_req_supply = unit_supply_need_get(state, navy, com_id);
 					float new_req_sup = current_req_supply * expected_sat;
 					unit_supply_need_set(state, navy, com_id, new_req_sup);
-					unit_total_supply_need_set(state, navy, com_id, new_req_sup);
 				});
 				state.world.for_each_unit_build_commodity([&](dcon::unit_build_commodity_id com_id) {
 					auto supply_build_id = state.world.unit_build_commodity_get_supply_and_build_commodity(com_id);
@@ -2515,7 +2503,6 @@ void update_supply_routes_daily(sys::state& state) {
 					float current_req_supply = unit_reinforcement_need_get(state, navy, com_id);
 					float new_req_sup = current_req_supply * expected_sat;
 					unit_reinforcement_need_set(state, navy, com_id, new_req_sup);
-					unit_total_reinforcement_need_set(state, navy, com_id, new_req_sup);
 				});
 			}
 		});
