@@ -1541,8 +1541,8 @@ std::string generate_full_oos_report(const sys::state& state_1, const sys::state
 			add_compare_to_oos_report(state_1.national_definitions.flashpoint_amount, state_2.national_definitions.flashpoint_amount, "flashpoint_amount") +
 			add_collection_compare_to_oos_report<nations::fixed_event>(state_1.national_definitions.on_yearly_pulse, state_2.national_definitions.on_yearly_pulse, "on_yearly_pulse") +
 			add_collection_compare_to_oos_report<nations::fixed_event>(state_1.national_definitions.on_quarterly_pulse, state_2.national_definitions.on_quarterly_pulse, "on_quarterly_pulse") +
-			add_collection_compare_to_oos_report<nations::fixed_province_event>(state_1.national_definitions.on_battle_won, state_2.national_definitions.on_battle_won, "on_battle_won") +
-			add_collection_compare_to_oos_report<nations::fixed_province_event>(state_1.national_definitions.on_battle_lost, state_2.national_definitions.on_battle_lost, "on_battle_lost") +
+			add_collection_compare_to_oos_report<nations::battle_event>(state_1.national_definitions.on_battle_won, state_2.national_definitions.on_battle_won, "on_battle_won") +
+			add_collection_compare_to_oos_report<nations::battle_event>(state_1.national_definitions.on_battle_lost, state_2.national_definitions.on_battle_lost, "on_battle_lost") +
 			add_collection_compare_to_oos_report<nations::fixed_event>(state_1.national_definitions.on_surrender, state_2.national_definitions.on_surrender, "on_surrender") +
 			add_collection_compare_to_oos_report<nations::fixed_event>(state_1.national_definitions.on_new_great_nation, state_2.national_definitions.on_new_great_nation, "on_new_great_nation") +
 			add_collection_compare_to_oos_report<nations::fixed_event>(state_1.national_definitions.on_lost_great_nation, state_2.national_definitions.on_lost_great_nation, "on_lost_great_nation") +

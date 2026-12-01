@@ -18,13 +18,25 @@ struct effect_building_context {
 	size_t limit_position = 0;
 	bool effect_is_for_event = false;
 
-	trigger::slot_contents main_slot = trigger::slot_contents::empty;
-	trigger::slot_contents this_slot = trigger::slot_contents::empty;
+	script_scope main_slot = trigger::slot_contents::empty;
+	script_scope this_slot = trigger::slot_contents::empty;
 	trigger::slot_contents from_slot = trigger::slot_contents::empty;
 
-	effect_building_context(scenario_building_context& outer_context, trigger::slot_contents main_slot,
-			trigger::slot_contents this_slot, trigger::slot_contents from_slot)
+	effect_building_context(scenario_building_context& outer_context, script_scope main_slot,
+			script_scope this_slot, trigger::slot_contents from_slot)
 		: outer_context(outer_context), main_slot(main_slot), this_slot(this_slot), from_slot(from_slot) { }
+
+	template<typename Compile>
+	void compile_battle_province(Compile&& compile) {
+		compiled_effect.push_back(effect::battle_province_scope);
+		auto payload = compiled_effect.size();
+		compiled_effect.push_back(0);
+		auto previous = main_slot;
+		main_slot = trigger::slot_contents::province;
+		compile();
+		main_slot = previous;
+		compiled_effect[payload] = uint16_t(compiled_effect.size() - payload);
+	}
 
 	void add_float_to_payload(float f) {
 		union {
@@ -1971,6 +1983,10 @@ struct effect_body {
 	}
 	void remove_province_modifier(association_type t, std::string_view value, error_handler& err, int32_t line,
 			effect_building_context& context) {
+		if(context.main_slot.has_battle_province) {
+			context.compile_battle_province([&] { remove_province_modifier(t, value, err, line, context); });
+			return;
+		}
 		if(context.main_slot == trigger::slot_contents::province) {
 			if(auto it = context.outer_context.map_of_modifiers.find(std::string(value));
 					it != context.outer_context.map_of_modifiers.end()) {
@@ -2607,6 +2623,10 @@ struct effect_body {
 	}
 	void add_province_modifier(association_type t, std::string_view value, error_handler& err, int32_t line,
 			effect_building_context& context) {
+		if(context.main_slot.has_battle_province) {
+			context.compile_battle_province([&] { add_province_modifier(t, value, err, line, context); });
+			return;
+		}
 		if(context.main_slot == trigger::slot_contents::province) {
 			if(auto it = context.outer_context.map_of_modifiers.find(std::string(value));
 					it != context.outer_context.map_of_modifiers.end()) {
@@ -2857,6 +2877,10 @@ struct effect_body {
 	}
 	void add_province_modifier(ef_add_province_modifier const& value, error_handler& err, int32_t line,
 			effect_building_context& context) {
+		if(context.main_slot.has_battle_province) {
+			context.compile_battle_province([&] { add_province_modifier(value, err, line, context); });
+			return;
+		}
 		if(context.main_slot == trigger::slot_contents::province) {
 			if(value.duration <= 0) {
 				context.compiled_effect.push_back(effect::add_province_modifier_no_duration);
@@ -3336,6 +3360,10 @@ struct effect_body {
 		}
 	}
 	void province_event(ef_province_event const& value, error_handler& err, int32_t line, effect_building_context& context) {
+		if(context.main_slot.has_battle_province) {
+			context.compile_battle_province([&] { province_event(value, err, line, context); });
+			return;
+		}
 		if(context.main_slot == trigger::slot_contents::province) {
 			if(value.days <= 0) {
 				if(context.this_slot == trigger::slot_contents::nation)
@@ -3394,6 +3422,10 @@ struct effect_body {
 			context.compiled_effect.push_back(effect::sub_unit_from);
 			context.compiled_effect.push_back(trigger::payload(value.type_).value);
 		} else if(is_fixed_token_ci(value.value.data(), value.value.data() + value.value.length(), "current")) {
+			if(context.main_slot.has_battle_province) {
+				context.compile_battle_province([&] { sub_unit(value, err, line, context); });
+				return;
+			}
 			if(context.main_slot != trigger::slot_contents::province) {
 				err.accumulated_errors +=
 					"sub_unit effect used in an incorrect scope type " + slot_contents_to_string(context.main_slot) + " (" + err.file_name + ", line " + std::to_string(line) + ")\n";

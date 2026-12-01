@@ -23,6 +23,14 @@ struct fixed_election_event {
 	dcon::issue_id issue_group; //6,1
 	uint8_t padding = 0; //7,1
 };
+struct battle_event {
+	int32_t weight;
+	dcon::national_event_id id;
+	dcon::trigger_key condition;
+	dcon::free_national_event_id national_history;
+	dcon::free_provincial_event_id provincial_history;
+};
+
 struct fixed_province_event {
 	int16_t chance; //0,2
 	dcon::provincial_event_id id; //2,2
@@ -107,8 +115,8 @@ struct global_national_state {
 
 	std::vector<fixed_event> on_yearly_pulse;
 	std::vector<fixed_event> on_quarterly_pulse;
-	std::vector<fixed_province_event> on_battle_won;
-	std::vector<fixed_province_event> on_battle_lost;
+	std::vector<battle_event> on_battle_won;
+	std::vector<battle_event> on_battle_lost;
 	std::vector<fixed_event> on_surrender;
 	std::vector<fixed_event> on_new_great_nation;
 	std::vector<fixed_event> on_lost_great_nation;

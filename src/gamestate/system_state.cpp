@@ -5224,7 +5224,9 @@ void state::single_game_tick() {
 		);
 		military::update_siege_progress(*this);
 		military::update_naval_battles(*this);
+		event::update_battle_events(*this);
 		military::update_land_battles(*this);
+		event::update_battle_events(*this);
 
 		military::advance_mobilizations(*this);
 
@@ -5520,6 +5522,10 @@ void state::single_game_tick() {
 		}
 		assert(lua_gettop(lua_game_loop_environment) == 0);
 	}
+
+	// Late AI cleanup can finish a battle after the regular event phase.
+	// Deliver those outcomes before publishing the tick or writing an autosave.
+	event::update_battle_events(*this);
 
 	/*
 	* END OF DAY: update cached data

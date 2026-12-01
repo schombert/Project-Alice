@@ -26,13 +26,25 @@ struct trigger_building_context {
 
 	float factor = 0.0f;
 
-	trigger::slot_contents main_slot = trigger::slot_contents::empty;
-	trigger::slot_contents this_slot = trigger::slot_contents::empty;
+	script_scope main_slot = trigger::slot_contents::empty;
+	script_scope this_slot = trigger::slot_contents::empty;
 	trigger::slot_contents from_slot = trigger::slot_contents::empty;
 
-	trigger_building_context(scenario_building_context& outer_context, trigger::slot_contents main_slot,
-			trigger::slot_contents this_slot, trigger::slot_contents from_slot)
+	trigger_building_context(scenario_building_context& outer_context, script_scope main_slot,
+			script_scope this_slot, trigger::slot_contents from_slot)
 			: outer_context(outer_context), main_slot(main_slot), this_slot(this_slot), from_slot(from_slot) { }
+
+	template<typename Compile>
+	void compile_battle_province(Compile&& compile) {
+		compiled_trigger.push_back(trigger::battle_province_scope);
+		auto payload = compiled_trigger.size();
+		compiled_trigger.push_back(1);
+		auto previous = main_slot;
+		main_slot = trigger::slot_contents::province;
+		compile();
+		main_slot = previous;
+		compiled_trigger[payload] = uint16_t(compiled_trigger.size() - payload);
+	}
 
 	void add_float_to_payload(float f) {
 		union {
@@ -1474,6 +1486,10 @@ struct trigger_body {
 		context.add_float_to_payload(value);
 	}
 	void province_id(association_type a, int32_t value, error_handler& err, int32_t line, trigger_building_context& context) {
+		if(context.main_slot.has_battle_province) {
+			context.compile_battle_province([&] { province_id(a, value, err, line, context); });
+			return;
+		}
 		if(context.main_slot == trigger::slot_contents::province) {
 			context.compiled_trigger.push_back(uint16_t(trigger::province_id | association_to_bool_code(a)));
 		} else {
@@ -3501,6 +3517,10 @@ struct trigger_body {
 	}
 	void has_province_modifier(association_type a, std::string_view value, error_handler& err, int32_t line,
 			trigger_building_context& context) {
+		if(context.main_slot.has_battle_province) {
+			context.compile_battle_province([&] { has_province_modifier(a, value, err, line, context); });
+			return;
+		}
 		if(auto it = context.outer_context.map_of_modifiers.find(std::string(value));
 				it != context.outer_context.map_of_modifiers.end()) {
 			if(context.main_slot == trigger::slot_contents::province) {
