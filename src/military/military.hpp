@@ -418,8 +418,6 @@ float navy_attrition_modifiers(const sys::state& state, dcon::navy_id a, dcon::p
 float local_army_weight(sys::state& state, dcon::province_id prov);
 float local_army_weight_max(sys::state& state, dcon::province_id prov);
 float local_enemy_army_weight_max(sys::state& state, dcon::province_id prov, dcon::nation_id nation);
-float attrition_amount(sys::state& state, dcon::navy_id a);
-float attrition_amount(sys::state& state, dcon::army_id a);
 float peacetime_attrition_limit(sys::state& state, dcon::nation_id n, dcon::province_id prov);
 
 
@@ -513,6 +511,8 @@ float get_effective_battle_attacker_recon(const sys::state& state, dcon::land_ba
 float get_army_recon_eff(sys::state& state, dcon::army_id army);
 float get_army_siege_eff(sys::state& state, dcon::army_id army);
 dcon::nation_id tech_nation_for_army(const sys::state& state, dcon::army_id army);
+
+void update_navies_outside_range(sys::state& state);
 
 // Deletes the ship and removes it from any battle it may be in
 void delete_ship_safe(sys::state& state, dcon::ship_id ship);

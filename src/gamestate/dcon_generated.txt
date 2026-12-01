@@ -2510,8 +2510,8 @@ object {
 		tag{ save }
 	}
 	property{
-		name{ days_outside_naval_range }
-		type{ uint8_t }
+		name{ outside_naval_range_since }
+		type{ sys::date }
 		tag{ save }
 	}
 	property{

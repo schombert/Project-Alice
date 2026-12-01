@@ -5277,7 +5277,14 @@ void state::single_game_tick() {
 			economy::prune_factories(*this);
 			break;
 		case 2:
-			province::update_blockaded_cache(*this);
+			concurrency::parallel_invoke(
+			[&](){
+				military::update_navies_outside_range(*this);
+			},
+			[&](){
+				province::update_blockaded_cache(*this);
+			}
+			);
 			break;
 		case 3:
 			military::monthly_leaders_update(*this);

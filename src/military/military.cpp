@@ -4003,10 +4003,11 @@ void merge_navies_impl(sys::state& state, dcon::navy_id a, dcon::navy_id b) {
 	if(!a_leader && b_leader) {
 		state.world.navy_set_admiral_from_navy_leadership(a, b_leader);
 	}
+	sys::date a_since = state.world.navy_get_outside_naval_range_since(a);
+	sys::date b_since = state.world.navy_get_outside_naval_range_since(b);
+	sys::date new_out_of_range_since = (a_since.value > b_since.value && b_since.value != 0 ? b_since : a_since );
 
-	uint8_t highest_days_out_of_range = std::max(state.world.navy_get_days_outside_naval_range(b), state.world.navy_get_days_outside_naval_range(a));
-
-	state.world.navy_set_days_outside_naval_range(a, highest_days_out_of_range);
+	state.world.navy_set_outside_naval_range_since(a, new_out_of_range_since);
 
 	auto regs = state.world.navy_get_navy_membership(b);
 	while(regs.begin() != regs.end()) {
@@ -6783,25 +6784,15 @@ float navy_attrition_modifiers(const sys::state& state, dcon::navy_id a, dcon::p
 	The raw values used are monthly, but scaled down to be daily so it can be applied daily
 	*/
 
-	auto navy_controller = state.world.navy_get_controller_from_navy_control(a);
-	if(province::is_land(state, prov) || province::sea_province_is_adjacent_to_accessible_coast(state, prov, navy_controller)) {
+	sys::date outside_rng_since = state.world.navy_get_outside_naval_range_since(a);
+	if (outside_rng_since == sys::date{}) {
 		return 0.0f;
 	}
-	uint32_t months_outside_naval_rng = state.world.navy_get_days_outside_naval_range(a) / sys::month_approx_days;
-	if(province::province_is_deep_waters(state, prov)) {
-		return navy_deep_sea_base_daily_attrition + (float(months_outside_naval_rng) * navy_months_outside_range_daily_attrition);
-	}
-
-	for(auto p : state.world.nation_get_province_control(navy_controller)) {
-		if(auto nb_level = p.get_province().get_building_level(uint8_t(economy::province_building_type::naval_base)); nb_level > 0) {
-			auto dist = province::naval_range_distance(state, p.get_province(), prov, navy_controller);
-			if(dist.is_reachable && dist.distance <= state.defines.supply_range * (1.0f + state.world.nation_get_modifier_values(navy_controller, sys::national_mod_offsets::supply_range))) {
-				return 0.0f;
-			}
-		}
-	}
-	return navy_deep_sea_base_daily_attrition + (float(months_outside_naval_rng) * navy_months_outside_range_daily_attrition);
+	assert(state.current_date.value >= outside_rng_since.value);
+	uint32_t months_outside_naval_rng = (state.current_date.value - outside_rng_since.value) / sys::month_approx_days;
+	return navy_outside_range_base_daily_attrition + float(months_outside_naval_rng) * navy_months_outside_range_daily_attrition;
 }
+// Checks if it is at all possible in any scenario for the navy to receive attrition. Not the same as will_recieve_attrition
 bool navy_eligible_for_attrition(const sys::state& state, dcon::navy_id a) {
 	return !bool(state.world.navy_get_battle_from_navy_battle_participation(a));
 }
@@ -6964,13 +6955,7 @@ void apply_daily_attrition_to_navy(sys::state& state, dcon::navy_id navy) {
 			float final_attrition_value = navy_attr_mod + ship_attrition_modifiers(state, ship.get_ship());
 			reduce_ship_strength_safe(state, ship.get_ship(), final_attrition_value);
 		}
-		// increment days outside naval range counter. Check to avoid overflow in egde cases
-		auto current_days_outside_rng = state.world.navy_get_days_outside_naval_range(navy);
-		if(current_days_outside_rng != std::numeric_limits<uint8_t>::max()) {
-			state.world.navy_set_days_outside_naval_range(navy, uint8_t(current_days_outside_rng + 1));
-		}
 	}
-
 }
 void apply_daily_attrition(sys::state& state) {
 	concurrency::parallel_for(uint32_t(0), state.world.navy_size(), [&](uint32_t i) {
@@ -7060,6 +7045,48 @@ void apply_regiment_damage(sys::state& state) {
 			}
 		}
 	}
+}
+void update_single_navy_outside_range(sys::state& state, dcon::navy_id navy, dcon::province_id navy_location)
+{
+	assert(navy_location);
+	auto navy_controller = state.world.navy_get_controller_from_navy_control(navy);;
+	bool is_in_range = state.world.navy_get_outside_naval_range_since(navy) == sys::date{};
+	// cheapest checks
+	if(province::is_land(state, navy_location) || province::sea_province_is_adjacent_to_accessible_coast(state, navy_location, navy_controller)) {
+		state.world.navy_set_outside_naval_range_since(navy, sys::date{});
+		return;
+	}
+	// Fairly cheap check
+	if(province::province_is_deep_waters(state, navy_location)) {
+		if (is_in_range){
+			state.world.navy_set_outside_naval_range_since(navy, state.current_date);
+		}
+		return;
+	}
+	// Expensive check
+	for(auto p : state.world.nation_get_province_control(navy_controller)) {
+		if(auto nb_level = p.get_province().get_building_level(uint8_t(economy::province_building_type::naval_base)); nb_level > 0) {
+			auto dist = province::naval_range_distance(state, p.get_province(), navy_location, navy_controller);
+			if(dist.is_reachable && dist.distance <= state.defines.supply_range * (1.0f + state.world.nation_get_modifier_values(navy_controller, sys::national_mod_offsets::supply_range))) {
+				state.world.navy_set_outside_naval_range_since(navy, sys::date{});
+				return;
+			}
+		}
+	}
+	if (is_in_range) {
+		state.world.navy_set_outside_naval_range_since(navy, state.current_date);
+	}
+}
+// Should run monthly to catch non-movement changes (port being occupied etc). navy_arrives_in_province will take care of updating it on every movement
+void update_navies_outside_range(sys::state& state) {
+	concurrency::parallel_for(uint32_t(0), state.world.navy_size(), [&](uint32_t i) {
+		auto navy = dcon::navy_id{dcon::navy_id::value_base_t(i) };
+		bool valid = state.world.navy_is_valid(navy);
+		if (valid) {
+			auto prov = state.world.navy_get_location_from_navy_location(navy);
+			update_single_navy_outside_range(state, navy, prov);
+		}
+	});
 }
 
 uint16_t unit_type_to_battle_regiment_type(unit_type utype) {
@@ -8944,7 +8971,9 @@ void navy_arrives_in_province(sys::state& state, dcon::navy_id n, dcon::province
 	auto prev_location = state.world.navy_get_location_from_navy_location(n);
 	bool is_sea_prov = province::is_sea(state, p);
 	// Schedule a supply route paths update if the location was changed from the previous one, and updates supply routes passing through destination and previous location if they are enemies with the army owner
+	// and update the time outside range
 	if(prev_location != p) {
+		update_single_navy_outside_range(state, n, p);
 		auto navy_owner = state.world.navy_get_controller_from_navy_control(n);
 		logistics::schedule_prov_enemy_supply_paths_update(state, p, navy_owner);
 		for(auto sup_route : state.world.navy_get_navy_supply_route(n)) {
@@ -8969,17 +8998,7 @@ void navy_arrives_in_province(sys::state& state, dcon::navy_id n, dcon::province
 		}
 
 	}
-
 	state.world.navy_set_location_from_navy_location(n, p);
-	if(!is_sea_prov) {
-		state.world.navy_set_days_outside_naval_range(n, uint8_t(0));
-	}
-	else {
-		auto owner_nation = state.world.navy_get_controller_from_navy_control(n);
-		if(province::sea_province_is_adjacent_to_accessible_coast(state, p, owner_nation)) {
-			state.world.navy_set_days_outside_naval_range(n, uint8_t(0));
-		}
-	}
 	auto ships = state.world.navy_get_navy_membership(n);
 	if(!state.world.navy_get_is_retreating(n) && is_sea_prov && ships.begin() != ships.end()) {
 		auto owner_nation = state.world.navy_get_controller_from_navy_control(n);
@@ -11006,7 +11025,7 @@ void split_navy(sys::state& state, dcon::nation_id source, dcon::navy_id navy, s
 	if(ships_to_split.size() > 0) {
 		auto new_u = fatten(state.world, state.world.create_navy());
 		new_u.set_controller_from_navy_control(state.world.navy_get_controller_from_navy_control(navy));
-		new_u.set_days_outside_naval_range(state.world.navy_get_days_outside_naval_range(navy));
+		new_u.set_outside_naval_range_since(state.world.navy_get_outside_naval_range_since(navy));
 
 		for(auto t : ships_to_split) {
 			state.world.ship_set_navy_from_navy_membership(t, new_u);
