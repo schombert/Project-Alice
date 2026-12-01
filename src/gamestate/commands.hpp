@@ -1143,6 +1143,7 @@ void delete_army(sys::state& state, dcon::nation_id source, dcon::army_id a);
 bool can_delete_army(sys::state& state, dcon::nation_id source, dcon::army_id a);
 
 void delete_navy(sys::state& state, dcon::nation_id source, dcon::navy_id a);
+template<actor as>
 bool can_delete_navy(sys::state& state, dcon::nation_id source, dcon::navy_id a);
 
 

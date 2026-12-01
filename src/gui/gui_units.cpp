@@ -939,7 +939,7 @@ public:
 		disabled = false;
 
 		for(auto unit : navies) {
-			if(!command::can_delete_navy(state, state.local_player_nation, unit)) {
+			if(!command::can_delete_navy<command::actor::player>(state, state.local_player_nation, unit)) {
 				disabled = true;
 			}
 		}
@@ -1059,7 +1059,7 @@ public:
 		if constexpr(std::is_same_v<T, dcon::army_id>) {
 			disabled = !command::can_delete_army(state, state.local_player_nation, content);
 		} else {
-			disabled = !command::can_delete_navy(state, state.local_player_nation, content);
+			disabled = !command::can_delete_navy<command::actor::player>(state, state.local_player_nation, content);
 		}
 	}
 
@@ -3527,7 +3527,7 @@ public:
 				}
 			}
 			for(auto navy : state.selected_navies) {
-				if(command::can_delete_navy(state, state.local_player_nation, navy)) {
+				if(command::can_delete_navy<command::actor::player>(state, state.local_player_nation, navy)) {
 					command::delete_navy(state, state.local_player_nation, navy);
 				}
 			}
@@ -3695,7 +3695,7 @@ public:
 		if(std::holds_alternative<dcon::army_id>(foru)) {
 			disabled = !command::can_delete_army(state, state.local_player_nation, std::get<dcon::army_id>(foru));
 		} else if(std::holds_alternative<dcon::navy_id>(foru)) {
-			disabled = !command::can_delete_navy(state, state.local_player_nation, std::get<dcon::navy_id>(foru));
+			disabled = !command::can_delete_navy<command::actor::player>(state, state.local_player_nation, std::get<dcon::navy_id>(foru));
 		}
 	}
 	void button_action(sys::state& state) noexcept override {

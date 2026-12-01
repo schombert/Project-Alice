@@ -5010,16 +5010,22 @@ void delete_navy(sys::state& state, dcon::nation_id source, dcon::navy_id a) {
 	add_to_command_queue(state, p);
 
 }
-
+template<actor as>
 bool can_delete_navy(sys::state& state, dcon::nation_id source, dcon::navy_id a) {
-	if(!state.current_scene.game_in_progress) {
-		return false;
+	if constexpr(as == actor::player) {
+		auto controller = state.world.navy_get_controller_from_navy_control(a);
+		if(!state.current_scene.game_in_progress || controller != source) {
+			return false;
+		}
 	}
 	auto embarked = state.world.navy_get_army_transport(a);
-	return state.world.navy_get_controller_from_navy_control(a) == source && !state.world.navy_get_is_retreating(a) &&
+	return !state.world.navy_get_is_retreating(a) &&
 		embarked.begin() == embarked.end() && !bool(state.world.navy_get_battle_from_navy_battle_participation(a)) &&
 		province::has_naval_access_to_province(state, source, state.world.navy_get_location_from_navy_location(a));
 }
+template bool can_delete_navy<actor::ai>(sys::state& state, dcon::nation_id source, dcon::navy_id a);
+template bool can_delete_navy<actor::player>(sys::state& state, dcon::nation_id source, dcon::navy_id a);
+
 void execute_delete_navy(sys::state& state, dcon::nation_id source, dcon::navy_id a) {
 	if(source == state.local_player_nation) {
 		state.ui_state.invoke_on_ui_thread([](sys::state& state, ui::ui_function_argument arg) {
@@ -7105,7 +7111,7 @@ bool can_perform_command(sys::state& state, command_data& c) {
 	case command_type::delete_navy:
 	{
 		auto& data = c.get_payload<command::navy_movement_data>();
-		return can_delete_navy(state, source, data.n);
+		return can_delete_navy<actor::player>(state, source, data.n);
 	}
 
 	case command_type::naval_retreat:

@@ -4786,7 +4786,12 @@ object {
 		name{ is_in_common_war_with }
 		type{ array{nation_id}{bitfield} }
 	}
-
+    property {
+        name{ uint32_buffer_1 }
+        type{ uint32_t }
+        tag{ keep_after_state_reload }
+        tag { mp_checksum_excluded }
+    }
 	property {
 		name{ commodity_float_buffer_1 } 
 		type{ array{commodity_id}{float} }

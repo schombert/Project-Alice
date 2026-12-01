@@ -476,32 +476,37 @@ void update_ships(sys::state& state) {
 		military::cleanup_navy(state, s);
 	}
 }
-void delete_nation_bad_ships(sys::state& state, dcon::nation_id n, uint32_t max_to_delete) {
-	for (auto na : state.world.nation_get_navy_control(n)) {
-		auto navy = na.get_navy();
-		if (command::can_delete_navy(state, n, navy)) {
-			for (auto s : navy.get_navy_membership()) {
-				auto ship = s.get_ship();
-				float ship_str = ship.get_strength();
-				bool is_transport = state.military_definitions.unit_base_definitions[ship.get_type()].type == military::unit_type::transport;
-				// don't delete transports to prevent the ai from kneecapping itself. They also work just fine at low strength
-				if (!is_transport && ship.get_days_low_supply() > uint32_t(state.defines.naval_low_supply_damage_days_delay) + ai_ship_low_supply_days_delete_threshold && ship_str < ai_ship_strength_delete_threshold) {
-					military::delete_ship_safe(state, ship);
-					max_to_delete--;
-					if (max_to_delete == 0) {
-						return;
-					}
-				}
-			}
-		}
-	}
-}
+
 void delete_bad_ships(sys::state& state) {
-	for(auto n : state.world.in_nation) {
-		bool exists = nations::exists(state, n);
-		auto navies = n.get_navy_control();
-		if(exists && !n.get_is_player_controlled() && navies.begin() != navies.end()) {
-			delete_nation_bad_ships(state, n, ai_max_ship_delete_per_month);
+	auto set_num_deleted = [&](auto nations, auto val) {
+		state.world.nation_set_uint32_buffer_1(nations, val);
+	};
+	auto get_num_deleted = [&](auto nations) {
+		return state.world.nation_get_uint32_buffer_1(nations);
+	};
+	state.world.execute_serial_over_nation([&](auto nations) {
+		set_num_deleted(nations, ve::int_vector{ 0 });
+	});
+	uint32_t ship_size = state.world.ship_size();
+	// Iterate in reverse order cause of deletions
+	for (uint32_t i = ship_size; i-- > 0; ) {
+		dcon::ship_id ship{ dcon::ship_id::value_base_t(i) };
+		bool valid = state.world.ship_is_valid(ship);
+		auto navy = state.world.ship_get_navy_from_navy_membership(ship);
+		auto owner = state.world.navy_get_controller_from_navy_control(navy);
+		bool player_controlled = state.world.nation_get_is_player_controlled(owner);
+		float ship_str = state.world.ship_get_strength(ship);
+		uint8_t days_low_supply = state.world.ship_get_days_low_supply(ship);
+		uint32_t num_deleted = get_num_deleted(owner);
+		if (valid && !player_controlled && num_deleted < ai_max_ship_delete_per_month && days_low_supply > uint32_t(state.defines.naval_low_supply_damage_days_delay) + ai_ship_low_supply_days_delete_threshold && ship_str < ai_ship_strength_delete_threshold) {
+			auto type = state.world.ship_get_type(ship);
+			bool is_transport = state.military_definitions.unit_base_definitions[type].type == military::unit_type::transport;
+			if (!is_transport && command::can_delete_navy<command::actor::ai>(state, owner, navy)) {
+				// It should not be possible for the navy to be in a battle when deleted due to the prev check, so we skip calling the safe delete function
+				assert(!state.world.navy_get_battle_from_navy_battle_participation(navy));
+				state.world.delete_ship(ship);
+				set_num_deleted(owner, num_deleted + 1);
+			}
 		}
 	}
 }
