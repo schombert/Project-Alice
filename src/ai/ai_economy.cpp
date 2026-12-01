@@ -17,6 +17,7 @@
 #include "economy_constants.hpp"
 #include "logistics.hpp"
 #include "nations_templates.hpp"
+#include "military_templates.hpp"
 
 namespace ai {
 
@@ -709,20 +710,39 @@ void update_ai_econ_construction(sys::state& state) {
 constexpr uint32_t days_of_reserve_military_goods = 365 * 3;
 
 void update_stockpile_targets(sys::state& state) {
+	// This buffer should be unused at this time
+	auto set_army_navy_consumption = [&](auto nation, dcon::unit_supply_and_build_commodity_id com_id, auto val) {
+		state.world.nation_set_unit_supply_and_build_commodity_float_buffer_1(nation, com_id, val);
+	};
+	auto get_army_navy_consumption = [&](auto nation, dcon::unit_supply_and_build_commodity_id com_id) {
+		return state.world.nation_get_unit_supply_and_build_commodity_float_buffer_1(nation, com_id);
+	};
 	nations::parallel_for_each_existing_nation(state, [&](dcon::nation_id nid) {
 		if(state.world.nation_get_is_player_controlled(nid)) {
 			return;
 		}
-		static thread_local tagged_vector<float, dcon::unit_supply_and_build_commodity_id> army_navy_consumption;
-		army_navy_consumption.resize(state.world.unit_supply_and_build_commodity_size());
-		state.world.for_each_unit_supply_and_build_commodity([&](dcon::unit_supply_and_build_commodity_id id) { army_navy_consumption[id] = 0.0f;  });
-
-		economy::estimate_nation_army_and_navy_consumption(state, nid, army_navy_consumption);
+		auto accumulate = [&](dcon::commodity_id base_com_id, float amount) {
+			auto com_id = state.world.commodity_get_unit_supply_and_build_commodity(base_com_id);
+			assert(com_id);
+			set_army_navy_consumption(nid, com_id, get_army_navy_consumption(nid, com_id) + amount);
+		};
+		state.world.for_each_unit_supply_and_build_commodity([&](dcon::unit_supply_and_build_commodity_id id) { set_army_navy_consumption(nid, id, 0.0f);  });
+		for(auto a : state.world.nation_get_army_control(nid)) {
+			for(auto r : a.get_army().get_army_membership()) {
+				military::accumulate_subunit_daily_goods_requirements<military::unit_consumption_type::supply>(state, nid, r.get_regiment().id, accumulate);
+				military::accumulate_subunit_daily_goods_requirements<military::unit_consumption_type::reinforcement>(state, nid, r.get_regiment().id, accumulate);
+			}
+		}
+		for(auto a : state.world.nation_get_navy_control(nid)) {
+			for(auto r : a.get_navy().get_navy_membership()) {
+				military::accumulate_subunit_daily_goods_requirements<military::unit_consumption_type::supply>(state, nid, r.get_ship().id, accumulate);
+				military::accumulate_subunit_daily_goods_requirements<military::unit_consumption_type::reinforcement>(state, nid, r.get_ship().id, accumulate);
+			}
+		}
 		state.world.for_each_unit_supply_and_build_commodity([&](dcon::unit_supply_and_build_commodity_id com_id) {
 			auto base_com_id = economy::unit_commodity_get_base_commodity(state, com_id);
-			float expected_consume = army_navy_consumption[com_id];
+			float expected_consume = get_army_navy_consumption(nid, com_id);
 			state.world.nation_set_stockpile_targets(nid, base_com_id, expected_consume * days_of_reserve_military_goods);
-
 		});
 	});
 }
