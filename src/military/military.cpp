@@ -1527,6 +1527,42 @@ void regenerate_ship_scores(sys::state& state) {
 	});
 }
 
+uint32_t naval_construction_limit::available_slots(uint32_t requested) const {
+	return capacity < 0 ? requested : uint32_t(std::clamp<int64_t>(capacity - used, 0, requested));
+}
+
+naval_construction_limit get_naval_construction_limit(sys::state const& state, dcon::nation_id nation, dcon::unit_type_id type) {
+	auto const& def = state.military_definitions.unit_base_definitions[type];
+	if(def.limit_per_port < 0 || def.is_land)
+		return {};
+
+	naval_construction_limit limit;
+	limit.capacity = 0;
+	// Ownership determines national capacity. Control and overseas restrictions apply to the build site.
+	if(def.limit_per_port > 0 && def.min_port_level >= 0) {
+		for(auto ownership : state.world.nation_get_province_ownership_as_nation(nation)) {
+			auto port = ownership.get_province();
+			if(province::prov_is_coastal(state, port.id) && port.get_building_level(uint8_t(economy::province_building_type::naval_base)) >= def.min_port_level) {
+				limit.capacity += def.limit_per_port;
+			}
+		}
+	}
+
+	for(auto control : state.world.nation_get_navy_control(nation)) {
+		for(auto membership : control.get_navy().get_navy_membership()) {
+			if(membership.get_ship().get_type() == type) {
+				++limit.used;
+			}
+		}
+	}
+	for(auto construction : state.world.nation_get_province_naval_construction(nation)) {
+		if(construction.get_type() == type) {
+			++limit.used;
+		}
+	}
+	return limit;
+}
+
 int32_t naval_supply_points(sys::state& state, dcon::nation_id n) {
 	return int32_t(state.world.nation_get_naval_supply_points(n));
 }

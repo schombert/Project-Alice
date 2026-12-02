@@ -8,6 +8,7 @@
 #include "ve_scalar_extensions.hpp"
 #include "province.hpp"
 #include "logistics.hpp"
+#include "military.hpp"
 #include "logistics_templates.hpp"
 #include "advanced_province_buildings.hpp"
 #include "province_templates.hpp"
@@ -583,6 +584,10 @@ void display_unit_stats(sys::state& state, text::columnar_layout& contents, dcon
 		}
 		text::add_line(state, contents, "unit_supply_consumption", text::variable_type::x, text::format_percentage(stats.supply_consumption, 0));
 		text::add_line(state, contents, "unit_supply_load", text::variable_type::x, state.military_definitions.unit_base_definitions[unit_type].supply_consumption_score);
+		auto limit = military::get_naval_construction_limit(state, controller, unit_type);
+		if(limit.capacity >= 0) {
+			text::add_line(state, contents, "unit_naval_construction_limit", text::variable_type::x, int64_t(limit.used), text::variable_type::y, limit.capacity);
+		}
 	}
 
 }
