@@ -190,7 +190,8 @@ inline uint8_t const* deserialize(uint8_t const* ptr_in, ankerl::unordered_dense
 	return ptr_in + sizeof(uint32_t) + sizeof(vec.values()[0]) * length;
 }
 
-constexpr inline uint32_t save_file_version = 45;
+// Naval attrition now stores a date on fleets and low-supply days on ships.
+constexpr inline uint32_t save_file_version = 46;
 // Version 185 is used by the independent naval construction limit change.
 constexpr inline uint32_t scenario_file_version = 141 + save_file_version;
 

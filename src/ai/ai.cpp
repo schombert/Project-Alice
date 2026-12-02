@@ -22,6 +22,14 @@
 
 namespace ai {
 
+// Amount of days in addition to define: naval_low_supply_damage_days_delay to wait to get supplies before deleting a ship. Also must be below the strength indicated by ai_ship_strength_delete_threshold to be deleted
+constexpr uint32_t ai_ship_low_supply_days_delete_threshold = 50;
+constexpr float ai_ship_strength_delete_threshold = 0.3f;
+// How many ships is the ai allowed to delete per month due to low supply?
+constexpr uint32_t ai_max_ship_delete_per_month = 10;
+
+
+
 void take_ai_decisions(sys::state& state) {
 	using decision_nation_pair = std::pair<dcon::decision_id, dcon::nation_id>;
 	concurrency::combinable<std::vector<decision_nation_pair, dcon::cache_aligned_allocator<decision_nation_pair>>> decisions_taken;
@@ -469,6 +477,40 @@ void update_ships(sys::state& state) {
 	}
 }
 
+void delete_bad_ships(sys::state& state) {
+	auto set_num_deleted = [&](auto nations, auto val) {
+		state.world.nation_set_uint32_buffer_1(nations, val);
+	};
+	auto get_num_deleted = [&](auto nations) {
+		return state.world.nation_get_uint32_buffer_1(nations);
+	};
+	state.world.execute_serial_over_nation([&](auto nations) {
+		set_num_deleted(nations, ve::int_vector{ 0 });
+	});
+	uint32_t ship_size = state.world.ship_size();
+	// Iterate in reverse order cause of deletions
+	for (uint32_t i = ship_size; i-- > 0; ) {
+		dcon::ship_id ship{ dcon::ship_id::value_base_t(i) };
+		bool valid = state.world.ship_is_valid(ship);
+		auto navy = state.world.ship_get_navy_from_navy_membership(ship);
+		auto owner = state.world.navy_get_controller_from_navy_control(navy);
+		bool player_controlled = state.world.nation_get_is_player_controlled(owner);
+		float ship_str = state.world.ship_get_strength(ship);
+		uint8_t days_low_supply = state.world.ship_get_days_low_supply(ship);
+		uint32_t num_deleted = get_num_deleted(owner);
+		if (valid && !player_controlled && num_deleted < ai_max_ship_delete_per_month && days_low_supply > uint32_t(state.defines.naval_low_supply_damage_days_delay) + ai_ship_low_supply_days_delete_threshold && ship_str < ai_ship_strength_delete_threshold) {
+			auto type = state.world.ship_get_type(ship);
+			bool is_transport = state.military_definitions.unit_base_definitions[type].type == military::unit_type::transport;
+			if (!is_transport && command::can_delete_navy<command::actor::ai>(state, owner, navy)) {
+				// It should not be possible for the navy to be in a battle when deleted due to the prev check, so we skip calling the safe delete function
+				assert(!state.world.navy_get_battle_from_navy_battle_participation(navy));
+				state.world.delete_ship(ship);
+				set_num_deleted(owner, num_deleted + 1);
+			}
+		}
+	}
+}
+
 void build_ships(sys::state& state) {
 	for(auto n : state.world.in_nation) {
 		if(!n.get_is_player_controlled() && n.get_province_naval_construction().begin() == n.get_province_naval_construction().end()) {
@@ -574,7 +616,6 @@ void build_ships(sys::state& state) {
 				}
 			}
 
-			int32_t used_points = n.get_used_naval_supply_points();
 			auto rem_free = target_naval_supply_points - (fleet_cap_in_transports + fleet_cap_in_small + fleet_cap_in_big + constructing_fleet_cap);
 			fleet_cap_in_small = std::max(fleet_cap_in_small, 1);
 			fleet_cap_in_big = std::max(fleet_cap_in_big, 1);
@@ -979,7 +1020,7 @@ void distribute_guards(sys::state& state, dcon::nation_id n) {
 		if(c.get_province() == cap)
 			cls = province_class::border;
 
-		for(auto padj : c.get_province().get_province_adjacency()) {
+		for(auto padj : c.get_province().get_province_adjacency_as_connected_provinces()) {
 			auto other = padj.get_connected_provinces(0) == c.get_province() ? padj.get_connected_provinces(1) : padj.get_connected_provinces(0);
 			auto n_controller = other.get_nation_from_province_control();
 			auto ovr = n_controller.get_overlord_as_subject().get_ruler();
@@ -1084,7 +1125,7 @@ void distribute_guards(sys::state& state, dcon::nation_id n) {
 					for(uint32_t k = uint32_t(guards_list.size()); k-- > 0;) {
 						auto guard_loc = state.world.army_get_location_from_army_location(guards_list[k]);
 
-						if(military::relative_attrition_amount(state, guards_list[k], p) >= 2.f)
+						if(military::relative_monthly_attrition_amount(state, guards_list[k], p) >= 2.f)
 							continue; //too heavy
 
 						/*

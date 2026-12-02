@@ -1,5 +1,6 @@
 #include <string_view>
 #include "catch2/catch.hpp"
+#include "ai.hpp"
 #include "commands.hpp"
 #include "effect_parsing.hpp"
 #include "effects.hpp"
@@ -330,7 +331,7 @@ TEST_CASE("Scripted naval bytecode requires a newly compiled scenario cache", "[
 	native_string mod_path = NATIVE("scripted naval fixture");
 	// The mod path in a real cache is followed by a compressed scenario section.
 	std::vector<uint8_t> file(sys::sizeof_scenario_header(header) + sys::sizeof_mod_path(mod_path) + sizeof(uint32_t));
-	for(auto obsolete_version : { 184u, 185u }) {
+	for(auto obsolete_version : { 184u, 185u, 186u }) {
 		header.version = obsolete_version;
 		sys::write_mod_path(sys::write_scenario_header(file.data(), header), mod_path);
 		auto obsolete = sys::extract_mod_information(file.data(), file.size());
@@ -350,6 +351,7 @@ TEST_CASE_METHOD(scripted_navy_fixture, "An inland scripted fleet keeps its loca
 	run(key, trigger::to_generic(recipient));
 	auto navy = dcon::navy_id{ 0 };
 	check_scripted_fleet(*state, navy, recipient, inland, cruiser);
+	CHECK(state->world.navy_get_outside_naval_range_since(navy) == sys::date{});
 	CHECK_FALSE(military::will_recieve_attrition(*state, navy));
 	CHECK(command::can_move_navy(*state, recipient, navy, sea).empty());
 	military::eject_ships(*state, inland);
@@ -357,6 +359,56 @@ TEST_CASE_METHOD(scripted_navy_fixture, "An inland scripted fleet keeps its loca
 	CHECK(state->world.navy_get_path(navy).size() == 0);
 	military::update_naval_supply_points(*state);
 	CHECK(military::naval_supply_points_used(*state, recipient) == 3);
+}
+
+TEST_CASE_METHOD(scripted_navy_fixture, "Scripted naval grants initialize range and persist attrition state", "[scripted_navy]") {
+	state->current_date = sys::date(18);
+	auto& world = state->world;
+	auto war = world.create_war();
+	world.war_participant_set_is_attacker(world.force_create_war_participant(war, recipient), true);
+	world.force_create_war_participant(war, owner);
+	world.force_create_province_adjacency(port, inland, sea);
+	auto ocean_key = compile("sub_unit = { type = test_cruiser value = 12 } }", scripted_slot::nation);
+	run(ocean_key, trigger::to_generic(recipient));
+	for(auto province : { sea, port, inland }) {
+		auto scheduled = world.province_get_nation_routes_to_be_updated(province);
+		REQUIRE(scheduled.size() == uint32_t{ 1 });
+		CHECK(scheduled.at(0) == owner);
+	}
+
+	// Verify the land destinations separately from the sea-triggered invalidation.
+	auto land_key = compile("sub_unit = { type = test_cruiser value = 10 } "
+			"sub_unit = { type = test_cruiser value = 11 } }", scripted_slot::nation);
+	run(land_key, trigger::to_generic(recipient));
+	auto ocean_fleet = dcon::navy_id{ 0 };
+	check_scripted_fleet(*state, ocean_fleet, recipient, sea, cruiser);
+	check_scripted_fleet(*state, dcon::navy_id{ 1 }, recipient, port, cruiser);
+	check_scripted_fleet(*state, dcon::navy_id{ 2 }, recipient, inland, cruiser);
+	CHECK(world.navy_get_outside_naval_range_since(ocean_fleet) == state->current_date);
+	CHECK(world.navy_get_outside_naval_range_since(dcon::navy_id{ 1 }) == sys::date{});
+	CHECK(world.navy_get_outside_naval_range_since(dcon::navy_id{ 2 }) == sys::date{});
+	CHECK(military::will_recieve_attrition(*state, ocean_fleet));
+	CHECK_FALSE(military::will_recieve_attrition(*state, dcon::navy_id{ 1 }));
+	CHECK_FALSE(military::will_recieve_attrition(*state, dcon::navy_id{ 2 }));
+
+	auto ship = (*world.navy_get_navy_membership(ocean_fleet).begin()).get_ship();
+	CHECK(ship.get_days_low_supply() == uint8_t{ 0 });
+	ai::delete_bad_ships(*state);
+	CHECK(world.ship_size() == 3);
+	CHECK(world.navy_size() == 3);
+	ship.set_days_low_supply(uint8_t{ 4 });
+
+	auto restored = std::make_unique<sys::state>();
+	std::vector<uint8_t> scenario(sys::sizeof_scenario_section(*state).total_size);
+	auto scenario_end = sys::write_scenario_section(scenario.data(), *state);
+	REQUIRE(scenario_end == scenario.data() + scenario.size());
+	REQUIRE(sys::read_scenario_section(scenario.data(), scenario_end, *restored) == scenario_end);
+	std::vector<uint8_t> save(sys::sizeof_save_section(*state));
+	auto end = sys::write_save_section(save.data(), *state);
+	REQUIRE(end == save.data() + save.size());
+	REQUIRE(sys::read_save_section(save.data(), end, *restored) == end);
+	CHECK(restored->world.navy_get_outside_naval_range_since(ocean_fleet) == sys::date(18));
+	CHECK(restored->world.ship_get_days_low_supply(ship.id) == uint8_t{ 4 });
 }
 
 TEST_CASE_METHOD(scripted_navy_fixture, "Scripted naval grants persist and enter naval supply totals", "[scripted_navy]") {
