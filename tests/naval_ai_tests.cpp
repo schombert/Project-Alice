@@ -1,6 +1,7 @@
 #include "catch2/catch.hpp"
 #include "ai.hpp"
 #include "commands.hpp"
+#include "military.hpp"
 #include "province.hpp"
 #include "system_state.hpp"
 
@@ -218,4 +219,25 @@ TEST_CASE_METHOD(naval_ai_fixture, "Naval AI retains combat budget and the port-
 		CHECK(orders_for(cheap_light) == std::vector{ port });
 		CHECK(orders_for(heavy_light).empty());
 	}
+}
+
+
+TEST_CASE_METHOD(naval_ai_fixture, "Naval AI retains transport minimum under a global supply penalty", "[naval_ai]") {
+	auto transport = add_type(military::unit_type::transport, 10.f, 1, 4);
+	auto preferred = add_type(military::unit_type::transport, 20.f, 2, 4);
+	auto combat = add_type(military::unit_type::big_ship, 10.f, 1);
+	auto port = add_port(1);
+	add_ships(transport, 9);
+	military::update_naval_supply_points(*state);
+	state->world.nation_set_naval_supply_points(owner, 30);
+
+	REQUIRE(state->world.nation_get_used_naval_supply_points(owner) == 36);
+	REQUIRE(military::get_over_naval_cap_penalty_modifier(*state, owner) == Approx(0.8f));
+	REQUIRE(command::can_start_naval_unit_construction(*state, owner, port, transport));
+	REQUIRE(command::can_start_naval_unit_construction(*state, owner, port, combat));
+
+	ai::build_ships(*state);
+	CHECK(orders_for(transport) == std::vector{ port });
+	CHECK(orders_for(preferred).empty());
+	CHECK(orders_for(combat).empty());
 }
