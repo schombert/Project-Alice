@@ -27,8 +27,10 @@ struct battle_event {
 	int32_t weight;
 	dcon::national_event_id id;
 	dcon::trigger_key condition;
-	dcon::free_national_event_id national_history;
-	dcon::free_provincial_event_id provincial_history;
+	dcon::national_event_id scripted_national;
+	dcon::provincial_event_id scripted_provincial;
+	dcon::free_national_event_id free_national;
+	dcon::free_provincial_event_id free_provincial;
 };
 
 struct fixed_province_event {

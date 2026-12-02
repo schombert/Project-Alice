@@ -1,3 +1,4 @@
+#include <charconv>
 #include "parsers_declarations.hpp"
 #include "system_state.hpp"
 #include "rebels.hpp"
@@ -2013,7 +2014,15 @@ void s_on_quarterly_pulse::any_value(std::string_view chance, association_type, 
 
 static void add_battle_action(std::vector<std::pair<int32_t, int32_t>>& actions, std::string_view chance, int32_t event,
 		error_handler& err, int32_t line) {
-	auto weight = parse_int(chance, line, err);
+	auto digits = chance;
+	if(digits.starts_with('+'))
+		digits.remove_prefix(1);
+	int32_t weight = 0;
+	auto result = std::from_chars(digits.data(), digits.data() + digits.size(), weight);
+	if(result.ec != std::errc{} || result.ptr != digits.data() + digits.size() || (chance.starts_with('+') && weight < 0)) {
+		err.bad_int(chance, line);
+		return;
+	}
 	if(weight > 0) {
 		actions.emplace_back(event, weight);
 	} else if(weight < 0) {

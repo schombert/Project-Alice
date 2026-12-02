@@ -104,7 +104,8 @@ bool event_has_options(sys::state& state, T id) {
 	return b;
 }
 
-void trigger_national_event(sys::state& state, dcon::national_event_id e, dcon::nation_id n, uint32_t r_lo, uint32_t r_hi, int32_t primary_slot, slot_type pt, int32_t from_slot, slot_type ft) {
+static void deliver_national_event(sys::state& state, dcon::national_event_id e, dcon::nation_id n, uint32_t r_lo, uint32_t r_hi,
+		int32_t primary_slot, slot_type pt, int32_t from_slot, slot_type ft, bool already_open) {
 	if(!state.world.national_event_get_name(e) && !state.world.national_event_get_immediate_effect(e) && !event_has_options(state, e))
 		return; // event without data
 	if(ft == slot_type::province)
@@ -113,11 +114,6 @@ void trigger_national_event(sys::state& state, dcon::national_event_id e, dcon::
 	const pending_human_n_event pending{r_lo, r_hi + 1, primary_slot, from_slot, state.current_date, e, n, pt, ft};
 	battle_event_scope scope(pending.battle_province());
 	auto script_primary = pending.script_primary_slot();
-	bool already_open = pt == slot_type::battle && state.world.nation_get_is_player_controlled(n)
-		&& !state.world.national_event_get_allow_multiple_instances(e)
-		&& std::any_of(state.pending_n_event.begin(), state.pending_n_event.end(), [&](auto const& open) {
-			return open.e == e && open.n == n;
-		});
 
 	if(!already_open && state.world.national_event_get_is_major(e)) {
 		notification::post(state, notification::message{
@@ -207,6 +203,10 @@ void trigger_national_event(sys::state& state, dcon::national_event_id e, dcon::
 			effect::execute(state, opt[0].effect, script_primary, trigger::to_generic(n), from_slot, r_lo, r_hi + 1);
 		}
 	}
+}
+void trigger_national_event(sys::state& state, dcon::national_event_id e, dcon::nation_id n, uint32_t r_lo, uint32_t r_hi,
+		int32_t primary_slot, slot_type pt, int32_t from_slot, slot_type ft) {
+	deliver_national_event(state, e, n, r_lo, r_hi, primary_slot, pt, from_slot, ft, false);
 }
 void trigger_national_event(sys::state& state, dcon::national_event_id e, dcon::nation_id n, uint32_t r_hi, uint32_t r_lo, int32_t from_slot, slot_type ft) {
 	trigger_national_event(state, e, n, r_hi, r_lo, trigger::to_generic(n), slot_type::nation, from_slot, ft);
@@ -489,6 +489,27 @@ bool would_be_duplicate_instance(sys::state& state, dcon::national_event_id e, d
 	return false;
 }
 
+static bool battle_popup_already_open(sys::state const& state, nations::battle_event const& entry, dcon::nation_id recipient) {
+	if(!state.world.nation_get_is_player_controlled(recipient) || state.world.national_event_get_allow_multiple_instances(entry.id))
+		return false;
+
+	auto has_national = [&](auto const& pending, auto id) {
+		return id && std::any_of(pending.begin(), pending.end(), [&](auto const& open) {
+			return open.e == id && open.n == recipient;
+		});
+	};
+	auto has_provincial = [&](auto const& pending, auto id) {
+		return id && std::any_of(pending.begin(), pending.end(), [&](auto const& open) {
+			return open.e == id && state.world.province_get_nation_from_province_ownership(open.p) == recipient;
+		});
+	};
+	return std::any_of(state.pending_n_event.begin(), state.pending_n_event.end(), [&](auto const& open) {
+		return open.n == recipient && (open.e == entry.id || open.e == entry.scripted_national);
+	}) || has_national(state.pending_f_n_event, entry.free_national)
+		|| has_provincial(state.pending_p_event, entry.scripted_provincial)
+		|| has_provincial(state.pending_f_p_event, entry.free_provincial);
+}
+
 static void dispatch_battle_event(sys::state& state, std::vector<nations::battle_event> const& pool,
 		dcon::nation_id recipient, dcon::province_id province, uint32_t battle_seed) {
 	battle_event_scope scope(province);
@@ -509,12 +530,12 @@ static void dispatch_battle_event(sys::state& state, std::vector<nations::battle
 	auto draw = random.high % total;
 	for(auto entry : eligible) {
 		if(draw < uint32_t(entry->weight)) {
-			if(entry->national_history)
-				state.world.free_national_event_set_has_been_triggered(entry->national_history, true);
-			if(entry->provincial_history)
-				state.world.free_provincial_event_set_has_been_triggered(entry->provincial_history, true);
-			trigger_national_event(state, entry->id, recipient, uint32_t(random.low), uint32_t(random.low >> 32),
-				trigger::to_generic(province), slot_type::battle, empty_from, slot_type::none);
+			if(entry->free_national && state.world.free_national_event_get_only_once(entry->free_national))
+				state.world.free_national_event_set_has_been_triggered(entry->free_national, true);
+			if(entry->free_provincial && state.world.free_provincial_event_get_only_once(entry->free_provincial))
+				state.world.free_provincial_event_set_has_been_triggered(entry->free_provincial, true);
+			deliver_national_event(state, entry->id, recipient, uint32_t(random.low), uint32_t(random.low >> 32),
+				trigger::to_generic(province), slot_type::battle, empty_from, slot_type::none, battle_popup_already_open(state, *entry, recipient));
 			return;
 		}
 		draw -= uint32_t(entry->weight);
@@ -526,6 +547,8 @@ void update_battle_events(sys::state& state) {
 	while(!state.battle_selections.empty()) {
 		ready.clear();
 		ready.swap(state.battle_selections);
+		auto future_n_count = state.future_n_event.size();
+		auto future_p_count = state.future_p_event.size();
 		for(auto const& selection : ready) {
 			if(!state.world.nation_is_valid(selection.recipient) || !state.world.province_is_valid(selection.province))
 				continue;
@@ -533,12 +556,15 @@ void update_battle_events(sys::state& state) {
 			auto const& pool = selection.won ? defs.on_battle_won : defs.on_battle_lost;
 			dispatch_battle_event(state, pool, selection.recipient, selection.province, selection.seed);
 		}
+		// Run zero-delay scripted follow-ups at this same safe boundary.
+		// They can enqueue outcomes of their own for the next batch.
+		if(state.future_n_event.size() != future_n_count || state.future_p_event.size() != future_p_count)
+			update_future_events(state);
 	}
 }
 
 void update_future_events(sys::state& state) {
 	for(uint32_t i = 0; i < uint32_t(state.defines.alice_max_event_iterations); i++) {
-		update_battle_events(state);
 		bool fired_n = false;
 		uint32_t n_n_events = uint32_t(state.future_n_event.size());
 		for(int32_t j = int32_t(n_n_events - 1); j >= 0; j--) {

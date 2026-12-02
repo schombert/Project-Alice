@@ -558,7 +558,8 @@ constexpr inline uint16_t x_empty_neighbor_province_scope_nation = first_scope_c
 constexpr inline uint16_t battle_province_scope = first_scope_code + 0x0046;
 constexpr inline uint16_t battle_owner_scope = first_scope_code + 0x0047;
 constexpr inline uint16_t battle_controller_scope = first_scope_code + 0x0048;
-constexpr inline uint16_t first_invalid_code = first_scope_code + 0x0049;
+constexpr inline uint16_t battle_this_province_scope = first_scope_code + 0x0049;
+constexpr inline uint16_t first_invalid_code = first_scope_code + 0x004A;
 
 
 inline constexpr int8_t data_sizes[] = {

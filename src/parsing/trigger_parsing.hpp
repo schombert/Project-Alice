@@ -726,6 +726,10 @@ struct trigger_body {
 		}
 	}
 	void is_colonial(association_type a, bool value, error_handler& err, int32_t line, trigger_building_context& context) {
+		if(context.main_slot.has_battle_province) {
+			context.compile_battle_province([&] { is_colonial(a, value, err, line, context); });
+			return;
+		}
 		if(context.main_slot == trigger::slot_contents::province) {
 			context.compiled_trigger.push_back(uint16_t(trigger::is_colonial_province | trigger::no_payload | association_to_bool_code(a, value)));
 		} else if(context.main_slot == trigger::slot_contents::state) {
@@ -2454,6 +2458,10 @@ struct trigger_body {
 		}
 	}
 	void terrain(association_type a, std::string_view value, error_handler& err, int32_t line, trigger_building_context& context) {
+		if(context.main_slot.has_battle_province) {
+			context.compile_battle_province([&] { terrain(a, value, err, line, context); });
+			return;
+		}
 		if(auto it = context.outer_context.map_of_terrain_types.find(std::string(value));
 				it != context.outer_context.map_of_terrain_types.end()) {
 			if(context.main_slot == trigger::slot_contents::pop) {
@@ -4414,6 +4422,10 @@ struct trigger_body {
 		}
 	}
 	void is_coastal(association_type a, bool value, error_handler& err, int32_t line, trigger_building_context& context) {
+		if(context.main_slot.has_battle_province) {
+			context.compile_battle_province([&] { is_coastal(a, value, err, line, context); });
+			return;
+		}
 		if(context.main_slot == trigger::slot_contents::state) {
 			context.compiled_trigger.push_back(
 					uint16_t(trigger::is_coastal_state | trigger::no_payload | association_to_bool_code(a, value)));
@@ -4685,6 +4697,10 @@ struct trigger_body {
 	}
 	void controlled_by(association_type a, std::string_view value, error_handler& err, int32_t line,
 			trigger_building_context& context) {
+		if(context.main_slot.has_battle_province) {
+			context.compile_battle_province([&] { controlled_by(a, value, err, line, context); });
+			return;
+		}
 		if(context.main_slot == trigger::slot_contents::province) {
 			if(is_this(value)) {
 				if(context.this_slot == trigger::slot_contents::nation)
@@ -5414,9 +5430,9 @@ struct trigger_body {
 		if(auto it = context.outer_context.map_of_stored_triggers.find(std::string(value)); it != context.outer_context.map_of_stored_triggers.end()) {
 			dcon::stored_trigger_id st;
 			for(auto r : it->second) {
-				if((r.main_slot == context.main_slot || r.main_slot == trigger::slot_contents::empty)
+				if((r.main_slot.type == context.main_slot.type || r.main_slot == trigger::slot_contents::empty)
 					&& (r.from_slot == context.from_slot || r.from_slot == trigger::slot_contents::empty)
-					&& (r.this_slot == context.this_slot || r.this_slot == trigger::slot_contents::empty)) {
+					&& (r.this_slot.type == context.this_slot.type || r.this_slot == trigger::slot_contents::empty)) {
 
 					if(!st) {
 						st = r.id;

@@ -3406,6 +3406,14 @@ struct effect_body {
 
 	void sub_unit(ef_sub_unit const& value, error_handler& err, int32_t line, effect_building_context& context) {
 		if(is_this(value.value)) {
+			if(context.main_slot == trigger::slot_contents::nation && context.this_slot.has_battle_province) {
+				// Keep the current nation and pass the site as THIS to this leaf only.
+				context.compiled_effect.push_back(effect::battle_this_province_scope);
+				context.compiled_effect.push_back(1 + effect::data_sizes[effect::sub_unit_this] + 1);
+				context.compiled_effect.push_back(effect::sub_unit_this);
+				context.compiled_effect.push_back(trigger::payload(value.type_).value);
+				return;
+			}
 			if(context.main_slot != trigger::slot_contents::nation || context.this_slot != trigger::slot_contents::province) {
 				err.accumulated_errors +=
 					"sub_unit effect used in an incorrect scope type " + slot_contents_to_string(context.main_slot) + " (" + err.file_name + ", line " + std::to_string(line) + ")\n";
@@ -3414,6 +3422,9 @@ struct effect_body {
 			context.compiled_effect.push_back(effect::sub_unit_this);
 			context.compiled_effect.push_back(trigger::payload(value.type_).value);
 		} else if(is_from(value.value)) {
+			if(context.main_slot == trigger::slot_contents::nation && context.this_slot.has_battle_province &&
+				context.from_slot == trigger::slot_contents::empty)
+				return;
 			if(context.main_slot != trigger::slot_contents::nation || context.from_slot != trigger::slot_contents::province) {
 				err.accumulated_errors +=
 					"sub_unit effect used in an incorrect scope type " + slot_contents_to_string(context.main_slot) + " (" + err.file_name + ", line " + std::to_string(line) + ")\n";

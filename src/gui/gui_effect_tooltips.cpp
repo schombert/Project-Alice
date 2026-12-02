@@ -1274,6 +1274,12 @@ uint32_t es_battle_province_scope(EFFECT_DISPLAY_PARAMS) {
 	show_limit(ws, tval, layout, target, this_slot, from_slot, indentation);
 	return display_subeffects(ws, tval, layout, target, this_slot, from_slot, r_hi, r_lo, indentation + indentation_amount);
 }
+uint32_t es_battle_this_province_scope(EFFECT_DISPLAY_PARAMS) {
+	auto province = event::battle_event_scope::province();
+	if(!province)
+		return 0;
+	return display_subeffects(ws, tval, layout, primary_slot, trigger::to_generic(province), from_slot, r_hi, r_lo, indentation);
+}
 uint32_t es_from_scope_pop(EFFECT_DISPLAY_PARAMS) {
 	{
 		auto box = text::open_layout_box(layout, indentation);
@@ -7458,6 +7464,7 @@ es_x_empty_neighbor_province_scope_nation,
 es_battle_province_scope,
 es_battle_province_scope,
 es_battle_province_scope,
+es_battle_this_province_scope,
 };
 
 uint32_t internal_make_effect_description(EFFECT_DISPLAY_PARAMS) {

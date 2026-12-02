@@ -1276,6 +1276,12 @@ uint32_t es_battle_province_scope(EFFECT_PARAMTERS) {
 	}
 	return apply_subeffects(tval, ws, target, this_slot, from_slot, r_hi, r_lo, els);
 }
+uint32_t es_battle_this_province_scope(EFFECT_PARAMTERS) {
+	auto province = event::battle_event_scope::province();
+	if(!province)
+		return 0;
+	return apply_subeffects(tval, ws, primary_slot, trigger::to_generic(province), from_slot, r_hi, r_lo, els);
+}
 uint32_t es_sea_zone_scope(EFFECT_PARAMTERS) {
 	auto pid = fatten(ws.world, trigger::to_prov(primary_slot));
 	for(auto adj : pid.get_province_adjacency_as_connected_provinces()) {
@@ -5565,6 +5571,7 @@ inline constexpr uint32_t(*effect_functions[])(EFFECT_PARAMTERS) = {
 	es_battle_province_scope,
 	es_battle_province_scope,
 	es_battle_province_scope,
+	es_battle_this_province_scope,
 	// constexpr inline uint16_t first_invalid_code = first_scope_code + 0x0045;
 };
 

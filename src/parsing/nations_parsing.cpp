@@ -1187,8 +1187,7 @@ void scan_province_event(token_generator& gen, error_handler& err, scenario_buil
 				trigger::slot_contents::empty};
 		auto event_result = parse_generic_event(gen, err, e_context);
 		auto new_id = context.state.world.create_free_provincial_event();
-		if(event_result.fire_only_once)
-			context.map_of_provincial_events.at(scan_result.id).ordinary_once = new_id;
+		context.map_of_provincial_events.at(scan_result.id).ordinary_free = new_id;
 		auto fid = fatten(context.state.world, new_id);
 		fid.set_description(event_result.desc_);
 		fid.set_immediate_effect(event_result.immediate_);
@@ -1237,8 +1236,7 @@ void scan_country_event(token_generator& gen, error_handler& err, scenario_build
 				trigger::slot_contents::empty};
 		auto event_result = parse_generic_event(gen, err, e_context);
 		auto new_id = context.state.world.create_free_national_event();
-		if(event_result.fire_only_once)
-			context.map_of_national_events.at(scan_result.id).ordinary_once = new_id;
+		context.map_of_national_events.at(scan_result.id).ordinary_free = new_id;
 		auto fid = fatten(context.state.world, new_id);
 		fid.set_description(event_result.desc_);
 		fid.set_name(event_result.title_);
@@ -1445,8 +1443,9 @@ sys::event_option make_event_option(token_generator& gen, error_handler& err, ev
 // same ID keep their own slot types for scripted calls and periodic scans.
 static auto commit_battle_events(error_handler& err, scenario_building_context& context) {
 	ankerl::unordered_dense::map<int32_t, nations::battle_event> registered;
-	auto commit_pool = [&](auto const& actions, auto& pool) {
-		for(auto const& [legacy_id, weight] : actions) {
+	auto compile_pool = [&](auto const& actions) {
+		for(auto const& action : actions) {
+			auto legacy_id = action.first;
 			auto [it, inserted] = registered.try_emplace(legacy_id);
 			auto& candidate = it->second;
 			if(inserted) {
@@ -1458,10 +1457,6 @@ static auto commit_battle_events(error_handler& err, scenario_building_context& 
 					err.accumulated_errors += "Ambiguous battle on-action event id " + std::to_string(legacy_id) + "\n";
 				} else if(national || provincial) {
 					auto generator = national ? nat->second.generator_state : prov->second.generator_state;
-					if(national)
-						candidate.national_history = nat->second.ordinary_once;
-					else
-						candidate.provincial_history = prov->second.ordinary_once;
 					err.file_name = (national ? nat->second.original_file : prov->second.original_file) + " [battle on-action]";
 					constexpr script_scope root{trigger::slot_contents::nation, true};
 					event_building_context event_context{context, root, root, trigger::slot_contents::empty};
@@ -1483,15 +1478,10 @@ static auto commit_battle_events(error_handler& err, scenario_building_context& 
 					err.accumulated_warnings += "Battle on-action event id " + std::to_string(legacy_id) + " referenced but never defined.\n";
 				}
 			}
-			if(candidate.id) {
-				auto entry = candidate;
-				entry.weight = weight;
-				pool.push_back(entry);
-			}
 		}
 	};
-	commit_pool(context.battle_won_actions, context.state.national_definitions.on_battle_won);
-	commit_pool(context.battle_lost_actions, context.state.national_definitions.on_battle_lost);
+	compile_pool(context.battle_won_actions);
+	compile_pool(context.battle_lost_actions);
 	return registered;
 }
 
@@ -1652,12 +1642,38 @@ void commit_pending_events(error_handler& err, scenario_building_context& contex
 	auto battle_events = commit_battle_events(err, context);
 	if(!battle_events.empty())
 		compile_pending_event_bodies(err, context);
+	// A later battle variant can introduce an ordinary call to an earlier one.
+	// Link ordinary identities only after all such calls have been registered.
+	auto link_battle_pool = [&](auto const& actions, auto& pool) {
+		for(auto const& [legacy_id, weight] : actions) {
+			auto entry = battle_events.at(legacy_id);
+			if(!entry.id)
+				continue;
+			entry.weight = weight;
+			if(auto nat = context.map_of_national_events.find(legacy_id);
+				nat != context.map_of_national_events.end() && nat->second.text_assigned) {
+				entry.scripted_national = nat->second.id;
+				entry.free_national = nat->second.ordinary_free;
+			} else {
+				auto const& ordinary = context.map_of_provincial_events.at(legacy_id);
+				entry.scripted_provincial = ordinary.id;
+				entry.free_provincial = ordinary.ordinary_free;
+			}
+			pool.push_back(entry);
+		}
+	};
+	link_battle_pool(context.battle_won_actions, context.state.national_definitions.on_battle_won);
+	link_battle_pool(context.battle_lost_actions, context.state.national_definitions.on_battle_lost);
+	auto has_battle_variant = [&](int32_t legacy_id) {
+		auto it = battle_events.find(legacy_id);
+		return it != battle_events.end() && bool(it->second.id);
+	};
 
 	for(auto& e : context.map_of_national_events) {
 		if(!e.second.just_in_case_placeholder) {
 			if(!e.second.text_assigned) {
 				err.accumulated_warnings += "Event id: " + std::to_string(e.first) + " referenced but never defined. \n";
-			} else if(!e.second.processed && !battle_events.contains(e.first)) {
+			} else if(!e.second.processed && !has_battle_variant(e.first)) {
 				err.accumulated_warnings += "Event id: " + std::to_string(e.first) + " defined but never triggered. \n";
 			}
 		}
@@ -1666,7 +1682,7 @@ void commit_pending_events(error_handler& err, scenario_building_context& contex
 		if(!e.second.just_in_case_placeholder) {
 			if(!e.second.text_assigned) {
 				err.accumulated_warnings += "Event id: " + std::to_string(e.first) + " referenced but never defined. \n";
-			} else if(!e.second.processed && !battle_events.contains(e.first)) {
+			} else if(!e.second.processed && !has_battle_variant(e.first)) {
 				err.accumulated_warnings += "Event id: " + std::to_string(e.first) + " defined but never triggered. \n";
 			}
 		}

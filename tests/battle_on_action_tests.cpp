@@ -136,6 +136,16 @@ struct battle_action_fixture {
 }
 
 TEST_CASE_METHOD(battle_action_fixture, "Land outcome keeps country, battle province and empty FROM", "[battle_on_action]") {
+	auto terrain = state->world.create_modifier();
+	context.map_of_terrain_types.emplace("battle_fixture_terrain", parsers::terrain_type{terrain});
+	state->world.province_set_terrain(land, terrain);
+	state->world.province_set_is_coast(land, true);
+	state->world.province_set_is_colonial(land, true);
+	parsers::error_handler stored_err("battle stored trigger");
+	std::string_view stored = "main_parameter = nation this_parameter = nation tag = TEX";
+	parsers::token_generator stored_gen(stored.data(), stored.data() + stored.size());
+	parsers::make_stored_trigger("texas_recipient", stored_gen, stored_err, context);
+	REQUIRE(stored_err.accumulated_errors.empty());
 	parse(R"(
 		on_battle_won = { 100 = 501 10 = 502 0 = 504 -1 = 504 }
 		on_battle_lost = { 10 = 503 }
@@ -145,7 +155,8 @@ TEST_CASE_METHOD(battle_action_fixture, "Land outcome keeps country, battle prov
 			trigger = {
 				tag = TEX war_with = MEX province_id = 20
 				owner = { tag = MEX } controller = { tag = OTH }
-				THIS = { tag = TEX province_id = 20 }
+				THIS = { test = texas_recipient province_id = 20 terrain = battle_fixture_terrain }
+				is_coastal = yes is_colonial = yes controlled_by = OTH NOT = { controlled_by = THIS }
 				NOT = { FROM = { tag = MEX } }
 			}
 			immediate = {
@@ -303,21 +314,169 @@ TEST_CASE_METHOD(battle_action_fixture, "Scenario and save retain player battle 
 TEST_CASE_METHOD(battle_action_fixture, "Battle activation shares ordinary fire-only-once history", "[battle_on_action]") {
 	parse("on_battle_won = { 1 = 540 }", R"(
 		country_event = { id = 540 fire_only_once = yes trigger = { tag = TEX }
+			immediate = { set_country_flag = executed }
 			option = { name = ordinary_and_battle set_country_flag = ordinary_marked } }
 	)");
 	auto& pool = state->national_definitions.on_battle_won;
 	REQUIRE(pool.size() == 1u);
-	auto history = pool.front().national_history;
+	auto history = pool.front().free_national;
 	REQUIRE(bool(history));
 	CHECK_FALSE(state->world.free_national_event_get_has_been_triggered(history));
+	event::trigger_national_event(*state, history, texas, 1, 2);
+	REQUIRE(state->pending_f_n_event.size() == 1u);
+	state->world.nation_set_flag_variables(texas, context.map_of_national_flags.at("executed"), false);
 	state->battle_selections.push_back({3, texas, land, true});
+	event::update_battle_events(*state);
+	CHECK(flag(texas, "executed"));
+	CHECK(state->pending_n_event.empty());
+	CHECK(state->world.free_national_event_get_has_been_triggered(history));
+	state->pending_f_n_event.clear();
+	state->world.free_national_event_set_has_been_triggered(history, false);
+	state->battle_selections.push_back({4, texas, land, true});
 	event::update_battle_events(*state);
 	REQUIRE(state->pending_n_event.size() == 1u);
 	CHECK(state->world.free_national_event_get_has_been_triggered(history));
-	event::take_option(*state, state->pending_n_event.front(), 0);
-	state->battle_selections.push_back({4, texas, land, true});
+}
+
+TEST_CASE_METHOD(battle_action_fixture, "Shared scripted battle ID keeps ordinary calls and on-actions distinct", "[battle_on_action]") {
+	parse("on_surrender = { 1 = 590 } on_battle_won = { 1 = 590 1 = 591 }", R"(
+		country_event = { id = 590 is_triggered_only = yes trigger = { tag = TEX }
+			immediate = { set_country_flag = shared_immediate FROM = { set_country_flag = ordinary_from } }
+			option = { name = choose owner = { set_country_flag = chosen_scope } } }
+		country_event = { id = 591 is_triggered_only = yes trigger = { tag = MEX }
+			immediate = {
+				TEX = { country_event = { id = 590 days = 2 } }
+				OTH = { country_event = 592 }
+			}
+			option = { name = schedule } }
+		country_event = { id = 592 is_triggered_only = yes
+			immediate = { FROM = { set_country_flag = same_tick_followup } }
+			option = { name = followup } }
+	)");
+	auto const& ordinary = state->national_definitions.on_surrender;
+	auto const& battle = state->national_definitions.on_battle_won;
+	REQUIRE(ordinary.size() == 1u);
+	REQUIRE(battle.size() == 2u);
+	CHECK(ordinary.front().id != battle.front().id);
+	CHECK(ordinary.front().id == battle.front().scripted_national);
+
+	event::fire_fixed_event(*state, ordinary, texas.index(), event::slot_type::nation, texas, mexico.index(), event::slot_type::nation);
+	REQUIRE(state->pending_n_event.size() == 1u);
+	CHECK(state->pending_n_event.front().e == ordinary.front().id);
+	CHECK(flag(mexico, "ordinary_from"));
+	state->world.nation_set_flag_variables(texas, context.map_of_national_flags.at("shared_immediate"), false);
+	state->battle_selections.push_back({21, texas, land, true});
+	state->battle_selections.push_back({22, mexico, land, true});
 	event::update_battle_events(*state);
-	CHECK(state->pending_n_event.size() == 1u);
+	CHECK(flag(texas, "shared_immediate"));
+	CHECK(flag(mexico, "same_tick_followup"));
+	REQUIRE(state->pending_n_event.size() == 1u);
+	REQUIRE(state->future_n_event.size() == 1u);
+	CHECK(state->future_n_event.front().e == ordinary.front().id);
+	CHECK(state->future_n_event.front().pt == event::slot_type::nation);
+	CHECK(state->future_n_event.front().from_slot == mexico.index());
+	event::take_option(*state, state->pending_n_event.front(), 0);
+	CHECK(flag(texas, "chosen_scope"));
+	CHECK_FALSE(flag(mexico, "chosen_scope"));
+
+	state->battle_selections.push_back({23, texas, land, true});
+	event::update_battle_events(*state);
+	REQUIRE(state->pending_n_event.size() == 1u);
+	CHECK(state->pending_n_event.front().e == battle.front().id);
+	CHECK(state->pending_n_event.front().ft == event::slot_type::none);
+	event::take_option(*state, state->pending_n_event.front(), 0);
+	CHECK(flag(mexico, "chosen_scope"));
+
+	state->current_date = state->current_date + 2;
+	event::update_future_events(*state);
+	REQUIRE(state->pending_n_event.size() == 1u);
+	CHECK(state->pending_n_event.front().e == ordinary.front().id);
+}
+
+TEST_CASE_METHOD(battle_action_fixture, "Removing the last war defender uses the actual battle side", "[battle_on_action]") {
+	parse("on_battle_won = { 1 = 600 } on_battle_lost = { 1 = 601 }", R"(
+		country_event = { id = 600 is_triggered_only = yes option = { name = winner } }
+		country_event = { id = 601 is_triggered_only = yes option = { name = loser } }
+	)");
+	auto contest = war(texas, other, true);
+	bool war_attacker_is_attacker = GENERATE(true, false);
+	SECTION("land") {
+		auto battle = land_battle(contest, true);
+		state->world.land_battle_set_war_attacker_is_attacker(battle, war_attacker_is_attacker);
+		military::cleanup_army(*state, dcon::army_id{0});
+		REQUIRE(state->world.land_battle_is_valid(battle));
+		military::cleanup_army(*state, dcon::army_id{2});
+		REQUIRE_FALSE(state->world.land_battle_is_valid(battle));
+		military::cleanup_army(*state, dcon::army_id{2});
+		REQUIRE(state->battle_selections.size() == 3u);
+		CHECK(state->battle_selections[1].recipient == ally);
+		CHECK(state->battle_selections[1].won);
+	}
+	SECTION("naval") {
+		auto battle = naval_battle(contest);
+		state->world.naval_battle_set_war_attacker_is_attacker(battle, war_attacker_is_attacker);
+		military::cleanup_navy(*state, dcon::navy_id{1});
+		REQUIRE(state->world.naval_battle_is_valid(battle));
+		military::cleanup_navy(*state, dcon::navy_id{2});
+		REQUIRE_FALSE(state->world.naval_battle_is_valid(battle));
+		military::cleanup_navy(*state, dcon::navy_id{2});
+		REQUIRE(state->battle_selections.size() == 2u);
+	}
+	CHECK(state->battle_selections.front().recipient == texas);
+	CHECK(state->battle_selections.front().won);
+	CHECK(state->battle_selections.back().recipient == other);
+	CHECK_FALSE(state->battle_selections.back().won);
+}
+
+TEST_CASE_METHOD(battle_action_fixture, "War cancellation does not award either battle hook", "[battle_on_action]") {
+	parse("on_battle_won = { 1 = 610 } on_battle_lost = { 1 = 610 }", R"(
+		country_event = { id = 610 is_triggered_only = yes option = { name = outcome } }
+	)");
+	auto contest = war(texas, other);
+	auto land_id = land_battle(contest);
+	auto sea_id = naval_battle(contest);
+	military::cleanup_war(*state, contest, military::war_result::draw);
+	CHECK_FALSE(state->world.land_battle_is_valid(land_id));
+	CHECK_FALSE(state->world.naval_battle_is_valid(sea_id));
+	CHECK(state->battle_selections.empty());
+}
+
+TEST_CASE_METHOD(battle_action_fixture, "Last national army removal awards the rebel side", "[battle_on_action]") {
+	parse("on_battle_won = { 1 = 615 } on_battle_lost = { 1 = 615 }", R"(
+		country_event = { id = 615 is_triggered_only = yes option = { name = outcome } }
+	)");
+	auto& world = state->world;
+	auto reb = world.create_nation();
+	tag("REB", reb);
+	state->national_definitions.rebel_id = world.nation_get_identity_from_identity_holder(reb);
+	auto faction = world.create_rebel_faction();
+	auto battle = world.create_land_battle();
+	world.land_battle_set_location_from_land_battle_location(battle, land);
+	world.land_battle_set_war_attacker_is_attacker(battle, true);
+	world.land_battle_set_start_date(battle, state->current_date);
+	auto national_army = world.create_army();
+	world.army_set_location_from_army_location(national_army, land);
+	world.army_set_controller_from_army_control(national_army, texas);
+	world.army_set_battle_from_army_battle_participation(national_army, battle);
+	auto rebel_army = world.create_army();
+	world.army_set_location_from_army_location(rebel_army, land);
+	world.army_set_controller_from_army_rebel_control(rebel_army, faction);
+	world.army_set_battle_from_army_battle_participation(rebel_army, battle);
+	military::cleanup_army(*state, national_army);
+	REQUIRE_FALSE(world.land_battle_is_valid(battle));
+	REQUIRE(state->battle_selections.size() == 2u);
+	CHECK(state->battle_selections.front().recipient == reb);
+	CHECK(state->battle_selections.front().won);
+	CHECK(state->battle_selections.back().recipient == texas);
+	CHECK_FALSE(state->battle_selections.back().won);
+}
+
+TEST_CASE_METHOD(battle_action_fixture, "Battle weights reject malformed and overflowing tokens", "[battle_on_action]") {
+	parse("on_battle_won = { 2147483648 = 620 2x = 620 0 = 620 +2 = 620 }", R"(
+		country_event = { id = 620 is_triggered_only = yes option = { name = selected } }
+	)", false, "2147483648");
+	REQUIRE(state->national_definitions.on_battle_won.size() == 1u);
+	CHECK(state->national_definitions.on_battle_won.front().weight == 2);
 }
 
 TEST_CASE_METHOD(battle_action_fixture, "Voluntary retreat snapshots the last unit and forgets earlier departures", "[battle_on_action]") {

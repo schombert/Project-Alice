@@ -346,7 +346,7 @@ struct pending_oob_file {
 struct pending_nat_event {
 	std::string original_file;
 	dcon::national_event_id id;
-	dcon::free_national_event_id ordinary_once;
+	dcon::free_national_event_id ordinary_free;
 	trigger::slot_contents main_slot;
 	trigger::slot_contents this_slot;
 	trigger::slot_contents from_slot;
@@ -389,7 +389,7 @@ struct saved_stored_condition {
 struct pending_prov_event {
 	std::string original_file;
 	dcon::provincial_event_id id;
-	dcon::free_provincial_event_id ordinary_once;
+	dcon::free_provincial_event_id ordinary_free;
 	trigger::slot_contents main_slot;
 	trigger::slot_contents this_slot;
 	trigger::slot_contents from_slot;
