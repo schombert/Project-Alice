@@ -141,7 +141,7 @@ TEST_CASE_METHOD(battle_action_fixture, "Land outcome keeps country, battle prov
 	state->world.province_set_terrain(land, terrain);
 	state->world.province_set_is_coast(land, true);
 	state->world.province_set_is_colonial(land, true);
-	state->world.force_create_province_adjacency(land, capital);
+	state->world.force_create_province_adjacency(land, capital, dcon::province_id{});
 	state->world.pop_set_province_from_pop_location(state->world.create_pop(), land);
 	context.original_id_to_prov_id_map[19] = capital;
 	parsers::error_handler stored_err("battle stored trigger");
