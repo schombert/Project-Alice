@@ -4,6 +4,7 @@
 #include "trigger_parsing.hpp"
 #include "text.hpp"
 #include "money.hpp"
+#include <charconv>
 
 namespace economy {
 dcon::modifier_id get_province_selector_modifier(sys::state& state);
@@ -3402,17 +3403,22 @@ struct effect_body {
 			context.compiled_effect.push_back(effect::sub_unit_current);
 			context.compiled_effect.push_back(trigger::payload(value.type_).value);
 		} else {
-			auto ivalue = parse_int(value.value, line, err);
-			if(0 <= ivalue && size_t(ivalue) < context.outer_context.original_id_to_prov_id_map.size()) {
-				auto prov_id = context.outer_context.original_id_to_prov_id_map[ivalue];
-				context.compiled_effect.push_back(effect::sub_unit_int);
-				context.compiled_effect.push_back(trigger::payload(value.type_).value);
-				context.compiled_effect.push_back(trigger::payload(prov_id).value);
-			} else {
+			int32_t original_id = 0;
+			auto last = value.value.data() + value.value.size();
+			auto parsed = std::from_chars(value.value.data(), last, original_id);
+			auto const& provinces = context.outer_context.original_id_to_prov_id_map;
+			if(parsed.ec != std::errc{} || parsed.ptr != last || original_id < 0 ||
+					size_t(original_id) >= provinces.size() || !provinces[original_id]) {
 				err.accumulated_errors +=
 					"sub_unit effect given an invalid province id (" + err.file_name + ", line " + std::to_string(line) + ")\n";
 				return;
 			}
+			auto code = effect::sub_unit_int;
+			if(context.main_slot == trigger::slot_contents::nation)
+				code |= effect::sub_unit_nation_scope;
+			context.compiled_effect.push_back(code);
+			context.compiled_effect.push_back(trigger::payload(value.type_).value);
+			context.compiled_effect.push_back(trigger::payload(provinces[original_id]).value);
 		}
 	}
 	void set_variable(ef_set_variable const& value, error_handler& err, int32_t line, effect_building_context& context) {

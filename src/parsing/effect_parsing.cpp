@@ -1619,7 +1619,7 @@ void ef_province_event::id(association_type t, int32_t value, error_handler& err
 			id_ = context.outer_context.state.world.create_provincial_event();
 			it->second.id = id_;
 			it->second.main_slot = trigger::slot_contents::province;
-			it->second.this_slot = trigger::slot_contents::nation;
+			it->second.this_slot = trigger::slot_contents::province;
 			it->second.from_slot = context.this_slot;
 			it->second.just_in_case_placeholder = false;
 		}
