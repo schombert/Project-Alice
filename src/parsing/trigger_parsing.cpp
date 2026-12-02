@@ -34,6 +34,10 @@ void tr_scope_not(token_generator& gen, error_handler& err, trigger_building_con
 	context.compiled_trigger[payload_size_offset] = uint16_t(context.compiled_trigger.size() - payload_size_offset);
 }
 void tr_scope_any_neighbor_province(token_generator& gen, error_handler& err, trigger_building_context& context) {
+	if(context.main_slot.has_battle_province) {
+		context.compile_battle_province([&] { tr_scope_any_neighbor_province(gen, err, context); });
+		return;
+	}
 	if(context.main_slot == trigger::slot_contents::province) {
 		context.compiled_trigger.push_back(uint16_t(trigger::x_neighbor_province_scope | trigger::is_existence_scope));
 		context.compiled_trigger.push_back(uint16_t(1));
@@ -265,6 +269,10 @@ void tr_scope_any_sphere_member(token_generator& gen, error_handler& err, trigge
 	}
 }
 void tr_scope_any_pop(token_generator& gen, error_handler& err, trigger_building_context& context) {
+	if(context.main_slot.has_battle_province) {
+		context.compile_battle_province([&] { tr_scope_any_pop(gen, err, context); });
+		return;
+	}
 	if(context.main_slot == trigger::slot_contents::nation) {
 		context.compiled_trigger.push_back(uint16_t(trigger::x_pop_scope_nation | trigger::is_existence_scope));
 	} else if(context.main_slot == trigger::slot_contents::province) {

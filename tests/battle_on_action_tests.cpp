@@ -141,6 +141,9 @@ TEST_CASE_METHOD(battle_action_fixture, "Land outcome keeps country, battle prov
 	state->world.province_set_terrain(land, terrain);
 	state->world.province_set_is_coast(land, true);
 	state->world.province_set_is_colonial(land, true);
+	state->world.force_create_province_adjacency(land, capital);
+	state->world.pop_set_province_from_pop_location(state->world.create_pop(), land);
+	context.original_id_to_prov_id_map[19] = capital;
 	parsers::error_handler stored_err("battle stored trigger");
 	std::string_view stored = "main_parameter = nation this_parameter = nation tag = TEX";
 	parsers::token_generator stored_gen(stored.data(), stored.data() + stored.size());
@@ -157,6 +160,8 @@ TEST_CASE_METHOD(battle_action_fixture, "Land outcome keeps country, battle prov
 				owner = { tag = MEX } controller = { tag = OTH }
 				THIS = { test = texas_recipient province_id = 20 terrain = battle_fixture_terrain }
 				is_coastal = yes is_colonial = yes controlled_by = OTH NOT = { controlled_by = THIS }
+				any_neighbor_province = { province_id = 19 }
+				any_pop = { always = yes }
 				NOT = { FROM = { tag = MEX } }
 			}
 			immediate = {

@@ -2015,11 +2015,12 @@ void s_on_quarterly_pulse::any_value(std::string_view chance, association_type, 
 static void add_battle_action(std::vector<std::pair<int32_t, int32_t>>& actions, std::string_view chance, int32_t event,
 		error_handler& err, int32_t line) {
 	auto digits = chance;
-	if(digits.starts_with('+'))
+	bool explicit_plus = digits.starts_with('+');
+	if(explicit_plus)
 		digits.remove_prefix(1);
 	int32_t weight = 0;
 	auto result = std::from_chars(digits.data(), digits.data() + digits.size(), weight);
-	if(result.ec != std::errc{} || result.ptr != digits.data() + digits.size() || (chance.starts_with('+') && weight < 0)) {
+	if(result.ec != std::errc{} || result.ptr != digits.data() + digits.size() || (explicit_plus && digits.starts_with('-'))) {
 		err.bad_int(chance, line);
 		return;
 	}
