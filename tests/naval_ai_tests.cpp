@@ -106,6 +106,85 @@ TEST_CASE_METHOD(naval_ai_fixture, "Naval AI keeps the type and port tie breaker
 	CHECK(orders_for(second_type).empty());
 }
 
+TEST_CASE("Naval AI incremental selection agrees with ranked port search", "[naval_ai]") {
+	// Try each ID ordering, including when a later candidate improves the
+	// fallback and when two eligible types have the same hull.
+	std::array<size_t, 4> order{ 0, 1, 2, 3 };
+	do {
+		CAPTURE(order);
+		naval_ai_fixture fixture;
+		auto& state = *fixture.state;
+		std::array<float, 4> hulls{ 10.f, 20.f, 20.f, 30.f };
+		std::array<int32_t, 4> levels{ 1, 2, 2, 3 };
+		std::vector<dcon::unit_type_id> types;
+		for(auto index : order)
+			types.push_back(fixture.add_type(military::unit_type::big_ship, hulls[index], levels[index], 20));
+
+		auto near_port = fixture.add_port(1, 0.9f);
+		auto far_port = fixture.add_port(2, 0.1f);
+		auto const& definitions = state.military_definitions.unit_base_definitions;
+		std::sort(types.begin(), types.end(), [&](dcon::unit_type_id a, dcon::unit_type_id b) {
+			auto a_hull = definitions[a].defence_or_hull;
+			auto b_hull = definitions[b].defence_or_hull;
+			return a_hull == b_hull ? a.index() < b.index() : a_hull > b_hull;
+		});
+		dcon::unit_type_id expected_type;
+		dcon::province_id expected_port;
+		for(auto type : types) {
+			for(auto port : { near_port, far_port }) {
+				if(command::can_start_naval_unit_construction(state, fixture.owner, port, type)) {
+					expected_type = type;
+					expected_port = port;
+					break;
+				}
+			}
+			if(expected_type)
+				break;
+		}
+		REQUIRE(expected_type);
+		ai::build_ships(state);
+		for(auto type : types)
+			CHECK(fixture.orders_for(type) == (type == expected_type ? std::vector{ expected_port } : std::vector<dcon::province_id>{}));
+	} while(std::next_permutation(order.begin(), order.end()));
+}
+
+TEST_CASE_METHOD(naval_ai_fixture, "Naval AI refreshes fallback eligibility between cycles", "[naval_ai]") {
+	auto fallback = add_type(military::unit_type::big_ship, 10.f, 0, 20);
+	auto preferred = add_type(military::unit_type::big_ship, 20.f, 2, 20);
+	add_type(military::unit_type::big_ship, 30.f, 3, 20);
+	auto& definitions = state->military_definitions.unit_base_definitions;
+	definitions[preferred].active = false;
+	definitions[preferred].can_build_overseas = false;
+	auto near_port = add_port(2, 0.9f);
+	auto far_port = add_port(1, 0.1f);
+	state->world.province_set_continent(near_port, state->world.create_modifier());
+	state->world.province_set_connected_region_id(near_port, 1);
+	REQUIRE(province::is_overseas(*state, near_port));
+
+	auto check_cycle = [&](dcon::unit_type_id type, dcon::province_id port) {
+		ai::build_ships(*state);
+		auto orders = state->world.nation_get_province_naval_construction(owner);
+		REQUIRE(orders.end() - orders.begin() == 1);
+		auto order = *orders.begin();
+		CHECK(order.get_type() == type);
+		CHECK(order.get_province().id == port);
+		state->world.delete_province_naval_construction(order.id);
+	};
+	check_cycle(fallback, near_port);
+	state->world.nation_set_active_unit(owner, preferred, true);
+	check_cycle(fallback, near_port);
+	state->world.province_set_building_level(far_port, uint8_t(economy::province_building_type::naval_base), 2);
+	check_cycle(preferred, far_port);
+	auto other = state->world.create_nation();
+	state->world.province_set_nation_from_province_control(far_port, other);
+	check_cycle(fallback, near_port);
+	state->world.nation_set_capital(owner, near_port);
+	check_cycle(preferred, near_port);
+	state->world.province_set_nation_from_province_ownership(near_port, other);
+	state->world.province_set_nation_from_province_control(far_port, owner);
+	check_cycle(fallback, far_port);
+}
+
 TEST_CASE_METHOD(naval_ai_fixture, "Naval AI respects overseas and occupation restrictions when falling back", "[naval_ai]") {
 	auto fallback = add_type(military::unit_type::light_ship, 10.f, 1);
 	auto preferred = add_type(military::unit_type::light_ship, 20.f, 1);
