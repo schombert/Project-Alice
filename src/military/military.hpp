@@ -456,9 +456,12 @@ template<typename T>
 void update_movement_arrival_days_on_unit(sys::state& state, dcon::province_id to, dcon::province_id from, T army);
 
 
+using battle_participants = std::array<std::vector<dcon::nation_id>, 2>; // defender, attacker
+
 struct naval_battle_last_retreat {
 	dcon::nation_id last_retreat_attacker;
 	dcon::nation_id last_retreat_defender;
+	battle_participants leaving_at_end;
 };
 
 template <apply_attrition_on_arrival attrition_tick = apply_attrition_on_arrival::no>
@@ -472,7 +475,8 @@ bool try_retreat(sys::state& state, dcon::navy_id n, retreat_type retreat_type);
 
 void retreat(sys::state& state, dcon::army_id n, const std::vector<dcon::province_id>& retreat_path, bool end_finished_battle);
 
-void end_battle(sys::state& state, dcon::naval_battle_id b, battle_result result, dcon::nation_id lead_attacker = dcon::nation_id{ }, dcon::nation_id lead_defender = dcon::nation_id{ });
+void end_battle(sys::state& state, dcon::naval_battle_id b, battle_result result, dcon::nation_id lead_attacker = dcon::nation_id{ }, dcon::nation_id lead_defender = dcon::nation_id{ },
+		battle_participants participants = {});
 void end_battle(sys::state& state, dcon::land_battle_id b, battle_result result, dcon::nation_id extra_notify = dcon::nation_id{ });
 
 void invalidate_unowned_wargoals(sys::state& state);
