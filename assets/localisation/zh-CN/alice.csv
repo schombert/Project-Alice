@@ -1121,7 +1121,6 @@ alice_mw_create_lp;我们需要?R$x$?W?Y领导力点数?W来添加
 alice_mw_controls_1;?Y右键点击?W以提拔?G所有?W可能的陆军将领
 alice_mw_controls_2;?Y右键点击?W以提拔?G所有?W可能的海军将领
 alice_daily_leadership_tt;$poptype$给予?G$value$?W领导力点数（占人口的?Y$fraction$?W，最佳为?Y$optimal$%?W）。溢出的领导力点数会自动消耗以产生新的将领。
-unit_current_supply;昨天本部队收到所需补给的 ?Y$val$%?W。\n当前的补给消耗中获得：
 alice_crisis_inactive;当前没有可用危机
 alice_crisis_finding_attacker;为当前危机寻找进攻者
 alice_crisis_finding_defender;为当前危机寻找防御者
@@ -2037,7 +2036,7 @@ unit_current_supply_high;: ?Y$val$?W/?Y$value$?! ?l（?W?G$total$%?W?l 满足）
 unit_current_supply_mid;: ?Y$val$?!/?Y$value$?! ?l（?O$total$%?W?l 满足）（?Y$x$?W 补给线损失）（?Y$y$?W 吞吐）
 unit_current_supply_low;: ?Y$val$?!/?Y$value$?! ?l（?R$total$%?W?l 满足）（?Y$x$?W 补给线损失）（?Y$y$?W 吞吐）
 unit_current_reinforcement_land;此单位昨天获得所需增援的 ?Y$val$%?W。\n当前可用增援：
-unit_current_reinforcement_naval;此单位昨天获得所需增援的 ?Y$val$%?W。\n当前可用维修：
+unit_current_reinforcement_naval;此单位昨天获得所需维修的 ?Y$val$%?W。\n海军因规模上限损失物资 ?Y$penalty$%?W。\n按当前维修消耗，最多获得：
 province_market_government_stockpiles;政府库存：?Y$val$?!
 trade_route_base_distance;贸易基础距离：?Y$val$?! 公里。评估两地建立路线可能。
 trade_route_local_average_population;此地区平均男性壮年人口：?Y$val$?!。评估当地港口的重要性。
@@ -2211,3 +2210,7 @@ term_clamp_high_with;上限：?Y$x$?W 来自上家 ?Y$value$?W
 expected_import_price;预期进口价
 expected_export_price;预期出口价
 trade_volume_speed_multiplier;速度乘数
+unit_current_supply_land;本单位昨天获得所需补给 ?Y$val$%?W。\n当前补给消耗中可用：
+unit_current_supply_naval;本单位昨天获得所需补给 ?Y$val$%?W。\n海军因上限而损失物资 ?Y$penalty$%?W。\n当前补给消耗中可用：
+leader_entry_tt;?G左击?W以选择。星号表示已被指派。
+show_assigned_leaders_tt;在将领列表中显示已指派的
