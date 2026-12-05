@@ -512,34 +512,68 @@ void delete_bad_ships(sys::state& state) {
 }
 
 void build_ships(sys::state& state) {
+	auto const& definitions = state.military_definitions.unit_base_definitions;
+	auto better_hull = [&](dcon::unit_type_id candidate, dcon::unit_type_id current) {
+		if(!current)
+			return true;
+		auto candidate_hull = definitions[candidate].defence_or_hull;
+		auto current_hull = definitions[current].defence_or_hull;
+		if(candidate_hull != current_hull)
+			return candidate_hull > current_hull;
+		return candidate.index() < current.index();
+	};
+	struct category_summary {
+		dcon::unit_type_id preferred;
+		int32_t min_supply = 0;
+	};
+
+	std::vector<dcon::province_id> owned_ports;
 	for(auto n : state.world.in_nation) {
 		if(!n.get_is_player_controlled() && n.get_province_naval_construction().begin() == n.get_province_naval_construction().end()) {
 			auto disarm = n.get_disarmed_until();
 			if(disarm && state.current_date < disarm)
 				continue;
 
-			dcon::unit_type_id best_transport;
-			dcon::unit_type_id best_light;
-			dcon::unit_type_id best_big;
+			owned_ports.clear();
+			for(auto p : n.get_province_ownership()) {
+				if(p.get_province().get_is_coast() && p.get_province().get_nation_from_province_control() == n) {
+					owned_ports.push_back(p.get_province().id);
+				}
+			}
+			if(owned_ports.empty())
+				continue;
 
-			for(uint32_t i = 2; i < state.military_definitions.unit_base_definitions.size(); ++i) {
-				dcon::unit_type_id j{ dcon::unit_type_id::value_base_t(i) };
-				if(!n.get_active_unit(j) && !state.military_definitions.unit_base_definitions[j].active)
+			auto cap = n.get_capital().id;
+			std::sort(owned_ports.begin(), owned_ports.end(), [&](dcon::province_id a, dcon::province_id b) {
+				auto a_dist = province::sorting_distance(state, a, cap);
+				auto b_dist = province::sorting_distance(state, b, cap);
+				if(a_dist != b_dist)
+					return a_dist < b_dist;
+				else
+					return a.index() < b.index();
+			});
+
+			category_summary transports;
+			category_summary light_ships;
+			category_summary big_ships;
+			auto record_candidate = [&](category_summary& category, dcon::unit_type_id type) {
+				auto supply = definitions[type].supply_consumption_score;
+				category.min_supply = category.preferred ? std::min(category.min_supply, supply) : supply;
+				if(better_hull(type, category.preferred))
+					category.preferred = type;
+			};
+			for(uint32_t i = 2; i < definitions.size(); ++i) {
+				dcon::unit_type_id type{ dcon::unit_type_id::value_base_t(i) };
+				auto const& definition = definitions[type];
+				if(!definition.active && !n.get_active_unit(type))
 					continue;
 
-				if(state.military_definitions.unit_base_definitions[j].type == military::unit_type::transport) {
-					if(!best_transport || state.military_definitions.unit_base_definitions[best_transport].defence_or_hull < state.military_definitions.unit_base_definitions[j].defence_or_hull) {
-						best_transport = j;
-					}
-				} else if(state.military_definitions.unit_base_definitions[j].type == military::unit_type::light_ship) {
-					if(!best_light || state.military_definitions.unit_base_definitions[best_light].defence_or_hull < state.military_definitions.unit_base_definitions[j].defence_or_hull) {
-						best_light = j;
-					}
-				} else if(state.military_definitions.unit_base_definitions[j].type == military::unit_type::big_ship) {
-					if(!best_big || state.military_definitions.unit_base_definitions[best_big].defence_or_hull < state.military_definitions.unit_base_definitions[j].defence_or_hull) {
-						best_big = j;
-					}
-				}
+				if(definition.type == military::unit_type::transport)
+					record_candidate(transports, type);
+				else if(definition.type == military::unit_type::light_ship)
+					record_candidate(light_ships, type);
+				else if(definition.type == military::unit_type::big_ship)
+					record_candidate(big_ships, type);
 			}
 
 			int32_t num_transports = 0;
@@ -564,93 +598,103 @@ void build_ships(sys::state& state) {
 				}
 			}
 
-			static std::vector<dcon::province_id> owned_ports;
-			owned_ports.clear();
-			for(auto p : n.get_province_ownership()) {
-				if(p.get_province().get_is_coast() && p.get_province().get_nation_from_province_control() == n) {
-					owned_ports.push_back(p.get_province().id);
+			// Cache the port-level bounds only for this nation and cycle, and
+			// only if fallback needs them. These bounds can rule classes out;
+			// current construction eligibility is still checked by the command.
+			int32_t highest_port_level = -1;
+			int32_t highest_domestic_port_level = -1;
+			auto has_port_level = [&](military::unit_definition const& definition) {
+				if(highest_port_level < 0) {
+					for(auto port : owned_ports) {
+						int32_t level = state.world.province_get_building_level(port, uint8_t(economy::province_building_type::naval_base));
+						highest_port_level = std::max(highest_port_level, level);
+						if(level > highest_domestic_port_level && !province::is_overseas(state, port))
+							highest_domestic_port_level = level;
+					}
 				}
-			}
-			auto cap = n.get_capital().id;
-			std::sort(owned_ports.begin(), owned_ports.end(), [&](dcon::province_id a, dcon::province_id b) {
-				auto a_dist = province::sorting_distance(state, a, cap);
-				auto b_dist = province::sorting_distance(state, b, cap);
-				if(a_dist != b_dist)
-					return a_dist < b_dist;
-				else
-					return a.index() < b.index();
-			});
+				auto max_level = definition.can_build_overseas ? highest_port_level : highest_domestic_port_level;
+				return max_level >= 0 && max_level >= definition.min_port_level;
+			};
+
+			// Choose one class per category for this cycle, even if a later
+			// order for that class is no longer legal.
+			auto build_category = [&](category_summary const& category, auto needs_more, auto on_enqueue) {
+				// For combat, any unlocked class fits iff the cheapest one fits.
+				// Select for buildability first, then apply budget to the winner.
+				if(!category.preferred || !needs_more(category.min_supply))
+					return;
+
+				auto find_port = [&](dcon::unit_type_id type, auto first) {
+					return std::find_if(first, owned_ports.end(), [&](dcon::province_id port) {
+						return command::can_start_naval_unit_construction(state, n, port, type);
+					});
+				};
+				auto type = category.preferred;
+				auto port = find_port(type, owned_ports.begin());
+				if(port == owned_ports.end()) {
+					auto unit_category = definitions[type].type;
+					type = dcon::unit_type_id{};
+					for(uint32_t i = 2; i < definitions.size(); ++i) {
+						dcon::unit_type_id candidate{ dcon::unit_type_id::value_base_t(i) };
+						auto const& definition = definitions[candidate];
+						if(definition.type != unit_category || candidate == category.preferred ||
+							!better_hull(candidate, type) || (!definition.active && !n.get_active_unit(candidate)) ||
+							!has_port_level(definition))
+							continue;
+
+						auto candidate_port = find_port(candidate, owned_ports.begin());
+						if(candidate_port != owned_ports.end()) {
+							type = candidate;
+							port = candidate_port;
+						}
+					}
+				}
+				if(!type)
+					return;
+
+				auto supply_points = definitions[type].supply_consumption_score;
+				if(!needs_more(supply_points))
+					return;
+				do {
+					command::execute_start_naval_unit_construction(state, n, *port, type);
+					on_enqueue(supply_points);
+					if(!needs_more(supply_points))
+						break;
+					port = find_port(type, port + 1);
+				} while(port != owned_ports.end());
+			};
 
 			// Depending on the strategy, the AI will prioritize different fleet size
 			auto target_naval_supply_points = calculate_desired_navy_size(state, n);
 
 			int32_t constructing_fleet_cap = 0;
-			if(best_transport) {
-				if(fleet_cap_in_transports * 3 < target_naval_supply_points) {
-					auto overseas_allowed = state.military_definitions.unit_base_definitions[best_transport].can_build_overseas;
-					auto level_req = state.military_definitions.unit_base_definitions[best_transport].min_port_level;
-					auto supply_pts = state.military_definitions.unit_base_definitions[best_transport].supply_consumption_score;
-
-					for(uint32_t j = 0; j < owned_ports.size() && (fleet_cap_in_transports + constructing_fleet_cap) * 3 < target_naval_supply_points; ++j) {
-						if((overseas_allowed || !province::is_overseas(state, owned_ports[j]))
-							&& state.world.province_get_building_level(owned_ports[j], uint8_t(economy::province_building_type::naval_base)) >= level_req) {
-							assert(command::can_start_naval_unit_construction(state, n, owned_ports[j], best_transport));
-							command::execute_start_naval_unit_construction(state, n, owned_ports[j], best_transport);
-							constructing_fleet_cap += supply_pts;
-						}
-					}
-				} else if(num_transports < 10) {
-					auto overseas_allowed = state.military_definitions.unit_base_definitions[best_transport].can_build_overseas;
-					auto level_req = state.military_definitions.unit_base_definitions[best_transport].min_port_level;
-					auto supply_pts = state.military_definitions.unit_base_definitions[best_transport].supply_consumption_score;
-
-					for(uint32_t j = 0; j < owned_ports.size() && num_transports < 10; ++j) {
-						if((overseas_allowed || !province::is_overseas(state, owned_ports[j]))
-							&& state.world.province_get_building_level(owned_ports[j], uint8_t(economy::province_building_type::naval_base)) >= level_req) {
-							assert(command::can_start_naval_unit_construction(state, n, owned_ports[j], best_transport));
-							command::execute_start_naval_unit_construction(state, n, owned_ports[j], best_transport);
-							++num_transports;
-							constructing_fleet_cap += supply_pts;
-						}
-					}
-				}
+			if(fleet_cap_in_transports * 3 < target_naval_supply_points) {
+				build_category(transports,
+					[&](int32_t) { return (fleet_cap_in_transports + constructing_fleet_cap) * 3 < target_naval_supply_points; },
+					[&](int32_t supply_points) { constructing_fleet_cap += supply_points; });
+			} else if(num_transports < 10) {
+				build_category(transports,
+					[&](int32_t) { return num_transports < 10; },
+					[&](int32_t supply_points) {
+						++num_transports;
+						constructing_fleet_cap += supply_points;
+					});
 			}
 
 			auto rem_free = target_naval_supply_points - (fleet_cap_in_transports + fleet_cap_in_small + fleet_cap_in_big + constructing_fleet_cap);
 			fleet_cap_in_small = std::max(fleet_cap_in_small, 1);
 			fleet_cap_in_big = std::max(fleet_cap_in_big, 1);
 
-			auto free_big_points = best_light ? rem_free * fleet_cap_in_small / (fleet_cap_in_small + fleet_cap_in_big) : rem_free;
-			auto free_small_points = best_big ? rem_free * fleet_cap_in_big / (fleet_cap_in_small + fleet_cap_in_big) : rem_free;
+			// Keep the combat budget split based on unlocked categories.
+			auto free_big_points = light_ships.preferred ? rem_free * fleet_cap_in_small / (fleet_cap_in_small + fleet_cap_in_big) : rem_free;
+			auto free_small_points = big_ships.preferred ? rem_free * fleet_cap_in_big / (fleet_cap_in_small + fleet_cap_in_big) : rem_free;
 
-			if(best_light) {
-				auto overseas_allowed = state.military_definitions.unit_base_definitions[best_light].can_build_overseas;
-				auto level_req = state.military_definitions.unit_base_definitions[best_light].min_port_level;
-				auto supply_pts = state.military_definitions.unit_base_definitions[best_light].supply_consumption_score;
-
-				for(uint32_t j = 0; j < owned_ports.size() && supply_pts <= free_small_points; ++j) {
-					if((overseas_allowed || !province::is_overseas(state, owned_ports[j]))
-						&& state.world.province_get_building_level(owned_ports[j], uint8_t(economy::province_building_type::naval_base)) >= level_req) {
-						assert(command::can_start_naval_unit_construction(state, n, owned_ports[j], best_light));
-						command::execute_start_naval_unit_construction(state, n, owned_ports[j], best_light);
-						free_small_points -= supply_pts;
-					}
-				}
-			}
-			if(best_big) {
-				auto overseas_allowed = state.military_definitions.unit_base_definitions[best_big].can_build_overseas;
-				auto level_req = state.military_definitions.unit_base_definitions[best_big].min_port_level;
-				auto supply_pts = state.military_definitions.unit_base_definitions[best_big].supply_consumption_score;
-
-				for(uint32_t j = 0; j < owned_ports.size() && supply_pts <= free_big_points; ++j) {
-					if((overseas_allowed || !province::is_overseas(state, owned_ports[j]))
-						&& state.world.province_get_building_level(owned_ports[j], uint8_t(economy::province_building_type::naval_base)) >= level_req) {
-						assert(command::can_start_naval_unit_construction(state, n, owned_ports[j], best_big));
-						command::execute_start_naval_unit_construction(state, n, owned_ports[j], best_big);
-						free_big_points -= supply_pts;
-					}
-				}
-			}
+			build_category(light_ships,
+				[&](int32_t supply_points) { return supply_points <= free_small_points; },
+				[&](int32_t supply_points) { free_small_points -= supply_points; });
+			build_category(big_ships,
+				[&](int32_t supply_points) { return supply_points <= free_big_points; },
+				[&](int32_t supply_points) { free_big_points -= supply_points; });
 		}
 	}
 }
