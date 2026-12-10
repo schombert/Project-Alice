@@ -98,7 +98,7 @@ TEST_CASE("Naval construction limit survives parsing and scenario serialization"
 	parsers::scenario_building_context context{ *state };
 	parsers::error_handler err("synthetic units");
 	auto& defs = state->military_definitions.unit_base_definitions;
-	for(auto input : { "type = naval }", "type = naval limit_per_port = -7 }", "type = naval limit_per_port = 0 }",
+	for(auto input : { "type = naval }", "type = naval limit_per_port = -7 min_port_level = -1 }", "type = naval limit_per_port = 0 }",
 			"type = naval limit_per_port = 4 }" }) {
 		parsers::token_generator gen(input, input + std::strlen(input));
 		defs.emplace_back(parsers::parse_unit_definition(gen, err, context));
@@ -114,7 +114,9 @@ TEST_CASE("Naval construction limit survives parsing and scenario serialization"
 	auto const& restored_defs = restored->military_definitions.unit_base_definitions;
 	REQUIRE(restored_defs.size() == size_t(4));
 	CHECK(restored_defs[dcon::unit_type_id{ 0 }].limit_per_port == -1);
+	CHECK(restored_defs[dcon::unit_type_id{ 0 }].min_port_level == 0);
 	CHECK(restored_defs[dcon::unit_type_id{ 1 }].limit_per_port == -7);
+	CHECK(restored_defs[dcon::unit_type_id{ 1 }].min_port_level == -1);
 	CHECK(restored_defs[dcon::unit_type_id{ 2 }].limit_per_port == 0);
 	CHECK(restored_defs[dcon::unit_type_id{ 3 }].limit_per_port == 4);
 }
@@ -174,10 +176,12 @@ TEST_CASE_METHOD(naval_construction_fixture, "Naval capacity depends on owned po
 	auto& other_def = state->military_definitions.unit_base_definitions[other_type];
 	other_def.min_port_level = 0;
 	other_def.limit_per_port = 2;
-	add_port(owner, 0);
+	auto level_zero_port = add_port(owner, 0);
 	CHECK(capacity(owner, other_type) == 6);
+	CHECK(command::can_start_naval_unit_construction(*state, owner, level_zero_port, other_type));
 	other_def.min_port_level = -1;
-	CHECK(capacity(owner, other_type) == 0);
+	CHECK(capacity(owner, other_type) == 6);
+	CHECK(command::can_start_naval_unit_construction(*state, owner, level_zero_port, other_type));
 }
 
 TEST_CASE_METHOD(naval_construction_fixture, "National ship limits count queues, completions and existing fleets", "[naval_construction]") {

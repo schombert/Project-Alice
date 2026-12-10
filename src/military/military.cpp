@@ -1539,7 +1539,7 @@ naval_construction_limit get_naval_construction_limit(sys::state const& state, d
 	naval_construction_limit limit;
 	limit.capacity = 0;
 	// Ownership determines national capacity. Control and overseas restrictions apply to the build site.
-	if(def.limit_per_port > 0 && def.min_port_level >= 0) {
+	if(def.limit_per_port > 0) {
 		for(auto ownership : state.world.nation_get_province_ownership_as_nation(nation)) {
 			auto port = ownership.get_province();
 			if(province::prov_is_coastal(state, port.id) && port.get_building_level(uint8_t(economy::province_building_type::naval_base)) >= def.min_port_level) {
