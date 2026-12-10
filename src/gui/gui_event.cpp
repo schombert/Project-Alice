@@ -1,4 +1,5 @@
 #include "gui_event.hpp"
+#include "battle_event_scope.hpp"
 #include "gui_leaders.hpp"
 #include "gui_politics_window.hpp"
 #include "gui_templates.hpp"
@@ -232,7 +233,7 @@ void populate_event_submap(sys::state& state, text::substitution_map& sub, std::
 		target_nation = e.n;
 		target_pop = int32_t(state.world.nation_get_demographics(target_nation, demographics::total));
 		target_capital = state.world.nation_get_capital(target_nation);
-		target_province = target_capital;
+		target_province = e.pt == event::slot_type::battle ? e.battle_province() : target_capital;
 		if(e.pt != event::slot_type::state)
 			target_state = state.world.province_get_state_membership(target_province);
 		else
@@ -482,7 +483,8 @@ void event_option_button::update_tooltip(sys::state& state, int32_t x, int32_t y
 		if(index == 0) {
 			text::add_line(state, contents, "event_taken_auto", text::variable_type::date, phe.date + (int32_t)state.defines.alice_event_taken_auto_days);
 		}
-		effect_description(state, contents, state.world.national_event_get_options(phe.e)[index].effect, phe.primary_slot,
+		event::battle_event_scope scope(phe.battle_province());
+		effect_description(state, contents, state.world.national_event_get_options(phe.e)[index].effect, phe.script_primary_slot(),
 				trigger::to_generic(phe.n), phe.from_slot, phe.r_lo, phe.r_hi);
 	} else if(std::holds_alternative<event::pending_human_f_n_event>(content)) {
 		auto const& phe = std::get<event::pending_human_f_n_event>(content);
@@ -577,7 +579,8 @@ void event_desc_text::on_update(sys::state& state) noexcept {
 		auto phe = std::get<event::pending_human_n_event>(content);
 		auto imm = state.world.national_event_get_immediate_effect(phe.e);
 		if(imm) {
-			effect_description(state, contents, imm, phe.primary_slot, trigger::to_generic(phe.n), phe.from_slot, phe.r_lo, phe.r_hi);
+			event::battle_event_scope scope(phe.battle_province());
+			effect_description(state, contents, imm, phe.script_primary_slot(), trigger::to_generic(phe.n), phe.from_slot, phe.r_lo, phe.r_hi);
 			for(auto& l : delegate->internal_layout.contents) {
 				if(l.color == (delegate->black_text ? text::text_color::white : text::text_color::black)) //Invert colours
 					l.color = delegate->black_text ? text::text_color::black : text::text_color::white;

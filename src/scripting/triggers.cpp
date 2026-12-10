@@ -1,4 +1,5 @@
 #include "triggers.hpp"
+#include "battle_event_scope.hpp"
 #include "system_state.hpp"
 #include "demographics.hpp"
 #include "military_templates.hpp"
@@ -1081,6 +1082,23 @@ TRIGGER_FUNCTION(tf_this_scope) {
 }
 TRIGGER_FUNCTION(tf_from_scope) {
 	return apply_subtriggers<return_type, from_type, this_type, from_type>(tval, ws, from_slot, this_slot, from_slot);
+}
+TRIGGER_FUNCTION(tf_battle_province_scope) {
+	auto province = event::battle_event_scope::province();
+	if(!province)
+		return return_type(false);
+	auto target = to_generic(province);
+	switch(tval[0] & trigger::code_mask) {
+	case trigger::battle_owner_scope:
+		target = to_generic(ws.world.province_get_nation_from_province_ownership(province));
+		break;
+	case trigger::battle_controller_scope:
+		target = to_generic(ws.world.province_get_nation_from_province_control(province));
+		break;
+	}
+	if(target == -1)
+		return return_type((tval[0] & trigger::is_existence_scope) == 0);
+	return apply_subtriggers<return_type, int32_t, this_type, from_type>(tval, ws, target, this_slot, from_slot);
 }
 TRIGGER_FUNCTION(tf_sea_zone_scope) {
 	/*
@@ -5815,6 +5833,9 @@ struct trigger_container {
 			tf_x_country_scope, //constexpr inline uint16_t x_country_scope = first_scope_code + 0x0031;
 			tf_x_neighbor_province_scope_state, //constexpr inline uint16_t x_neighbor_province_scope_state = first_scope_code + 0x0032;
 			tf_x_provinces_in_variable_region_proper, //constexpr inline uint16_t x_provinces_in_variable_region_proper = first_scope_code + 0x0033;
+			tf_battle_province_scope<return_type, primary_type, this_type, from_type>,
+			tf_battle_province_scope<return_type, primary_type, this_type, from_type>,
+			tf_battle_province_scope<return_type, primary_type, this_type, from_type>,
 	};
 };
 

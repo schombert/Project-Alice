@@ -346,6 +346,7 @@ struct pending_oob_file {
 struct pending_nat_event {
 	std::string original_file;
 	dcon::national_event_id id;
+	dcon::free_national_event_id ordinary_free;
 	trigger::slot_contents main_slot;
 	trigger::slot_contents this_slot;
 	trigger::slot_contents from_slot;
@@ -367,15 +368,28 @@ struct pending_nat_event {
 		: original_file(original_file), id(id), main_slot(main_slot), this_slot(this_slot), from_slot(from_slot), generator_state(generator_state),
 		text_assigned(true), just_in_case_placeholder(just_in_case_placeholder) { }
 };
+// Replacing a battle root by an ordinary scope drops its province marker.
+struct script_scope {
+	trigger::slot_contents type;
+	bool has_battle_province = false;
+
+	constexpr script_scope(trigger::slot_contents type, bool has_battle_province = false)
+		: type(type), has_battle_province(has_battle_province) {}
+	constexpr operator trigger::slot_contents() const { return type; }
+	constexpr bool operator==(script_scope const&) const = default;
+	constexpr bool operator==(trigger::slot_contents value) const { return type == value; }
+};
+
 struct saved_stored_condition {
 	dcon::stored_trigger_id id;
-	trigger::slot_contents main_slot = trigger::slot_contents::empty;
-	trigger::slot_contents this_slot = trigger::slot_contents::empty;
+	script_scope main_slot = trigger::slot_contents::empty;
+	script_scope this_slot = trigger::slot_contents::empty;
 	trigger::slot_contents from_slot = trigger::slot_contents::empty;
 };
 struct pending_prov_event {
 	std::string original_file;
 	dcon::provincial_event_id id;
+	dcon::free_provincial_event_id ordinary_free;
 	trigger::slot_contents main_slot;
 	trigger::slot_contents this_slot;
 	trigger::slot_contents from_slot;
@@ -439,6 +453,8 @@ struct scenario_building_context {
 	ankerl::unordered_dense::map<std::string, dcon::region_id> map_of_region_names;
 	ankerl::unordered_dense::map<int32_t, pending_nat_event> map_of_national_events;
 	ankerl::unordered_dense::map<int32_t, pending_prov_event> map_of_provincial_events;
+	std::vector<std::pair<int32_t, int32_t>> battle_won_actions; // legacy ID, weight
+	std::vector<std::pair<int32_t, int32_t>> battle_lost_actions;
 	ankerl::unordered_dense::map<std::string, dcon::leader_images_id> map_of_leader_graphics;
 	ankerl::unordered_dense::map<std::string, std::vector<saved_stored_condition>> map_of_stored_triggers;
 	ankerl::unordered_dense::map<std::string, dcon::national_focus_id> map_of_national_focuses;
@@ -2586,8 +2602,8 @@ struct scan_event {
 struct event_building_context {
 	scenario_building_context& outer_context;
 
-	trigger::slot_contents main_slot = trigger::slot_contents::empty;
-	trigger::slot_contents this_slot = trigger::slot_contents::empty;
+	script_scope main_slot = trigger::slot_contents::empty;
+	script_scope this_slot = trigger::slot_contents::empty;
 	trigger::slot_contents from_slot = trigger::slot_contents::empty;
 };
 

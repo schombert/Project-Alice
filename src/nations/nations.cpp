@@ -2041,6 +2041,8 @@ void cleanup_nation(sys::state& state, dcon::nation_id n) {
 	});
 
 	// transfer flags and variables to new holder
+	// A replacement holder can immediately reuse the eliminated nation's ID.
+	std::erase_if(state.battle_selections, [n](auto const& selection) { return selection.recipient == n; });
 	state.world.delete_nation(n);
 	auto new_ident_holder = state.world.create_nation();
 	state.world.try_create_identity_holder(new_ident_holder, old_ident);

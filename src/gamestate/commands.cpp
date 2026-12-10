@@ -4,6 +4,7 @@
 #include "economy_stats.hpp"
 #include "construction.hpp"
 #include "effects.hpp"
+#include "events.hpp"
 #include "gui_event.hpp"
 #include "serialization.hpp"
 #include "system_state.hpp"
@@ -8348,6 +8349,7 @@ void execute_command(sys::state& state, command_data& c) {
 		break;
 	}
 	}
+	event::update_battle_events(state);
 	state.tick_end_counter.fetch_add(1, std::memory_order::seq_cst);
 }
 

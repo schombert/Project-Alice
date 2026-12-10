@@ -1,3 +1,4 @@
+#include <optional>
 #include "military.hpp"
 #include "military_templates.hpp"
 #include "dcon_generated_ids.hpp"
@@ -6046,7 +6047,37 @@ void delete_regiment_safe_wrapper(sys::state& state, dcon::regiment_id reg) {
 	}
 }
 
+static std::optional<bool> battle_war_side(sys::state const& state, dcon::war_id war, dcon::nation_id nation,
+		bool war_attacker_is_attacker) {
+	if(war && nation) {
+		for(auto member : state.world.nation_get_war_participant(nation)) {
+			if(member.get_war() == war)
+				return member.get_is_attacker() == war_attacker_is_attacker;
+		}
+	}
+	return std::nullopt;
+}
+
+static std::optional<bool> land_battle_side(sys::state const& state, dcon::land_battle_id battle, dcon::army_id army) {
+	auto nation = state.world.army_get_controller_from_army_control(army);
+	auto orientation = state.world.land_battle_get_war_attacker_is_attacker(battle);
+	if(auto war = state.world.land_battle_get_war_from_land_battle_in_war(battle); war)
+		return battle_war_side(state, war, nation, orientation);
+	if(nation)
+		return !orientation;
+	if(state.world.army_get_controller_from_army_rebel_control(army))
+		return orientation;
+	return std::nullopt;
+}
+
+static std::optional<bool> naval_battle_side(sys::state const& state, dcon::naval_battle_id battle, dcon::navy_id navy) {
+	return battle_war_side(state, state.world.naval_battle_get_war_from_naval_battle_in_war(battle),
+			state.world.navy_get_controller_from_navy_control(navy), state.world.naval_battle_get_war_attacker_is_attacker(battle));
+}
+
 void cleanup_army(sys::state& state, dcon::army_id n) {
+	if(!state.world.army_is_valid(n))
+		return;
 
 	auto regs = state.world.army_get_army_membership(n);
 	while(regs.begin() != regs.end()) {
@@ -6057,38 +6088,24 @@ void cleanup_army(sys::state& state, dcon::army_id n) {
 	if(b) {
 		state.world.army_set_is_retreating(n, true); // prevents army from re-entering battles
 
-		bool should_end = true;
-		auto controller = state.world.army_get_controller_from_army_control(n);
-		if(bool(controller)) {
-			// TODO: Do they have to be in common war or can they just be "hostile against"?
-			bool has_other = false;
-			bool has_rebels = false;
+		if(auto side = land_battle_side(state, b, n); side) {
+			bool ally_remains = false;
+			bool opponent_remains = false;
 			for(auto bp : state.world.land_battle_get_army_battle_participation_as_battle(b)) {
-				if(bp.get_army() != n) {
-					has_other = true;
-					if(are_on_same_side_in_common_war(state, controller, bp.get_army().get_controller_from_army_control())) {
-						should_end = false;
-					} else if(bp.get_army().get_controller_from_army_rebel_control()) {
-						has_rebels = true;
+				if(bp.get_army() == n)
+					continue;
+				if(auto remaining_side = land_battle_side(state, b, bp.get_army()); remaining_side) {
+					if(remaining_side == side) {
+						ally_remains = true;
+						break;
 					}
+					opponent_remains = true;
 				}
 			}
-			// continue fighting rebels
-			if(has_other && has_rebels)
-				should_end = false;
-		} else if(state.world.army_get_controller_from_army_rebel_control(n)) {
-			for(auto bp : state.world.land_battle_get_army_battle_participation_as_battle(b)) {
-				if(bp.get_army() != n && bp.get_army().get_army_rebel_control()) {
-					should_end = false;
-				}
+			if(!ally_remains) {
+				auto winner = *side ? battle_result::defender_won : battle_result::attacker_won;
+				end_battle(state, b, opponent_remains ? winner : battle_result::indecisive);
 			}
-		} else {
-
-		}
-
-		if(should_end) {
-			bool as_attacker = state.world.land_battle_get_war_attacker_is_attacker(b);
-			end_battle(state, b, as_attacker ? battle_result::defender_won : battle_result::attacker_won);
 		}
 	}
 
@@ -6096,6 +6113,8 @@ void cleanup_army(sys::state& state, dcon::army_id n) {
 }
 
 void cleanup_navy(sys::state& state, dcon::navy_id n) {
+	if(!state.world.navy_is_valid(n))
+		return;
 
 	auto shps = state.world.navy_get_navy_membership(n);
 	while(shps.begin() != shps.end()) {
@@ -6106,21 +6125,28 @@ void cleanup_navy(sys::state& state, dcon::navy_id n) {
 		cleanup_army(state, (*em.begin()).get_army());
 	}
 
-	auto controller = state.world.navy_get_controller_from_navy_control(n);
 	auto b = state.world.navy_get_battle_from_navy_battle_participation(n);
 
 	state.world.navy_set_is_retreating(n, true); // prevents navy from re-entering battles
-	if(b && controller) {
-		bool should_end = true;
-		// TODO: Do they have to be in common war or can they just be "hostile against"?
-		for(auto bp : state.world.naval_battle_get_navy_battle_participation_as_battle(b)) {
-			if(bp.get_navy() != n && are_on_same_side_in_common_war(state, controller, state.world.navy_get_controller_from_navy_control(bp.get_navy()))) {
-				should_end = false;
+	if(b) {
+		if(auto side = naval_battle_side(state, b, n); side) {
+			bool ally_remains = false;
+			bool opponent_remains = false;
+			for(auto bp : state.world.naval_battle_get_navy_battle_participation_as_battle(b)) {
+				if(bp.get_navy() == n)
+					continue;
+				if(auto remaining_side = naval_battle_side(state, b, bp.get_navy()); remaining_side) {
+					if(remaining_side == side) {
+						ally_remains = true;
+						break;
+					}
+					opponent_remains = true;
+				}
 			}
-		}
-		if(should_end) {
-			bool as_attacker = state.world.naval_battle_get_war_attacker_is_attacker(b);
-			end_battle(state, b, as_attacker ? battle_result::defender_won : battle_result::attacker_won);
+			if(!ally_remains) {
+				auto winner = *side ? battle_result::defender_won : battle_result::attacker_won;
+				end_battle(state, b, opponent_remains ? winner : battle_result::indecisive);
+			}
 		}
 	}
 
@@ -6188,7 +6214,31 @@ bool nation_participating_in_battle(sys::state& state, dcon::naval_battle_id bat
 
 
 
+static bool queues_battle_events(sys::state const& state, battle_result result) {
+	return result != battle_result::indecisive &&
+		(!state.national_definitions.on_battle_won.empty() || !state.national_definitions.on_battle_lost.empty());
+}
+
+static void queue_battle_outcome(sys::state& state, battle_participants& participants, battle_result result,
+		dcon::province_id province, uint32_t battle_seed) {
+	if(participants[0].empty() || participants[1].empty())
+		return;
+	auto queue_side = [&](auto& nations, auto const& pool, uint32_t seed, bool won) {
+		if(pool.empty())
+			return;
+		std::sort(nations.begin(), nations.end(), [](auto a, auto b) { return a.index() < b.index(); });
+		nations.erase(std::unique(nations.begin(), nations.end()), nations.end());
+		for(auto nation : nations)
+			state.battle_selections.push_back({seed, nation, province, won});
+	};
+	bool attacker_won = result == battle_result::attacker_won;
+	queue_side(participants[attacker_won], state.national_definitions.on_battle_won, battle_seed, true);
+	queue_side(participants[!attacker_won], state.national_definitions.on_battle_lost, battle_seed ^ 0x80000000u, false);
+}
+
 void end_battle(sys::state& state, dcon::land_battle_id b, battle_result result, dcon::nation_id extra_notify) {
+	if(!state.world.land_battle_is_valid(b))
+		return;
 	auto war = state.world.land_battle_get_war_from_land_battle_in_war(b);
 	auto location = state.world.land_battle_get_location_from_land_battle_location(b);
 
@@ -6208,6 +6258,24 @@ void end_battle(sys::state& state, dcon::land_battle_id b, battle_result result,
 	auto d_nation = get_land_battle_lead_defender(state, b);
 
 	bool notify = nation_participating_in_battle(state, b, state.local_player_nation) || state.local_player_nation == extra_notify;
+	battle_participants participants;
+	if(queues_battle_events(state, result)) {
+		auto rebel_nation = state.world.national_identity_get_nation_from_identity_holder(state.national_definitions.rebel_id);
+		for(auto member : state.world.land_battle_get_army_battle_participation(b)) {
+			auto army = member.get_army();
+			auto nation = dcon::nation_id(army.get_controller_from_army_control());
+			if(!nation && army.get_controller_from_army_rebel_control())
+				nation = rebel_nation;
+			if(nation) {
+				if(auto side = land_battle_side(state, b, army); side)
+					participants[*side].push_back(nation);
+			}
+		}
+		// In the decisive voluntary retreat the last army has already detached.
+		if(extra_notify && (!war || battle_war_side(state, war, extra_notify,
+				state.world.land_battle_get_war_attacker_is_attacker(b))))
+			participants[result != battle_result::attacker_won].push_back(extra_notify);
+	}
 
 	for(auto n : state.world.land_battle_get_army_battle_participation(b)) {
 		auto nation_owner = state.world.army_get_controller_from_army_control(n.get_army());
@@ -6238,8 +6306,6 @@ void end_battle(sys::state& state, dcon::land_battle_id b, battle_result result,
 
 	/*
 	On finishing a battle:
-	Each winning combatant get a random `on_battle_won` event, and each losing combatant gets a random `on_battle_lost` event
-
 	War score is gained based on the difference in losses (in absolute terms) divided by 5 plus 0.1 to a minimum of 0.1
 	*/
 
@@ -6414,10 +6480,17 @@ void end_battle(sys::state& state, dcon::land_battle_id b, battle_result result,
 		}
 	}
 
+	auto battle_seed = uint32_t(b.index()) ^ (uint32_t(location.index()) << 16);
+	if(war)
+		battle_seed ^= uint32_t(state.world.war_get_number_of_battles(war)) * 0x9E3779B9u;
 	state.world.delete_land_battle(b);
+	queue_battle_outcome(state, participants, result, location, battle_seed);
 }
 
-void end_battle(sys::state& state, dcon::naval_battle_id b, battle_result result, dcon::nation_id lead_attacker, dcon::nation_id lead_defender) {
+void end_battle(sys::state& state, dcon::naval_battle_id b, battle_result result, dcon::nation_id lead_attacker,
+		dcon::nation_id lead_defender, battle_participants participants) {
+	if(!state.world.naval_battle_is_valid(b))
+		return;
  	auto war = state.world.naval_battle_get_war_from_naval_battle_in_war(b);
 	auto location = state.world.naval_battle_get_location_from_naval_battle_location(b);
 
@@ -6430,6 +6503,14 @@ void end_battle(sys::state& state, dcon::naval_battle_id b, battle_result result
 	}
 	if(!lead_defender) {
 		lead_defender = get_naval_battle_lead_defender(state, b);
+	}
+
+	if(queues_battle_events(state, result)) {
+		for(auto member : state.world.naval_battle_get_navy_battle_participation(b)) {
+			auto navy = member.get_navy();
+			if(auto side = naval_battle_side(state, b, navy); side)
+				participants[*side].push_back(navy.get_controller_from_navy_control());
+		}
 	}
 
 	for(auto n : state.world.naval_battle_get_navy_battle_participation(b)) {
@@ -6461,8 +6542,6 @@ void end_battle(sys::state& state, dcon::naval_battle_id b, battle_result result
 
 	/*
 	On finishing a naval battle:
-	Each winning combatant get a random `on_battle_won` event, and each losing combatant gets a random `on_battle_lost` event.
-
 	Both sides compute their scaled losses fraction, which is (1 + (sum over ship type: supply-consumption-score x strength-losses))
 	as a percentage of (total possible naval supply + 1). The scaled losses fraction of the loser / the sum of the scaled losses
 	forms the base of the prestige gain for the nation and the leader in charge on the winning side. The winning leader gets that
@@ -6597,7 +6676,10 @@ void end_battle(sys::state& state, dcon::naval_battle_id b, battle_result result
 		}
 	}
 
+	auto battle_seed = uint32_t(b.index()) ^ (uint32_t(location.index()) << 16) ^ 0xDA3E39CBu
+		^ (uint32_t(state.world.war_get_number_of_battles(war)) * 0x9E3779B9u);
 	state.world.delete_naval_battle(b);
+	queue_battle_outcome(state, participants, result, location, battle_seed);
 }
 
 inline constexpr float combat_modifier_table[] = { 0.0f, 0.02f, 0.04f, 0.06f, 0.08f, 0.10f, 0.12f, 0.16f, 0.20f, 0.25f, 0.30f,
@@ -8884,6 +8966,11 @@ void update_naval_battles(sys::state& state) {
 					}();
 
 				if(can_retreat) {
+					if((attacker_ships == 0 || defender_ships == 0)
+						&& queues_battle_events(state, battle_result::attacker_won)) {
+						if(auto side = naval_battle_side(state, b, navy); side)
+							last_retreat[b].leaving_at_end[*side].push_back(state.world.navy_get_controller_from_navy_control(navy));
+					}
 					// anonymize ship ID of the ships that are retreating out of the battle. Targets depend on the index of the slots vector so can't remove em fully
 					for(auto battle_ship : to_be_removed) {
 						assert((battle_ship->flags & ship_in_battle::mode_mask) == ship_in_battle::mode_retreated);
@@ -8926,7 +9013,8 @@ void update_naval_battles(sys::state& state) {
 			if(!lead_def) {
 				lead_def = last_retreat[b].last_retreat_defender;
 			}
-			end_battle(state, b, to_delete.get(b) == uint8_t(1) ? battle_result::attacker_won : battle_result::defender_won, lead_atk, lead_def);
+			end_battle(state, b, to_delete.get(b) == uint8_t(1) ? battle_result::attacker_won : battle_result::defender_won, lead_atk, lead_def,
+				std::move(last_retreat[b].leaving_at_end));
 		}
 	}
 

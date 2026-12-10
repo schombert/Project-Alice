@@ -791,7 +791,9 @@ void ef_scope_owner(token_generator& gen, error_handler& err, effect_building_co
 	auto old_limit_offset = context.limit_position;
 	auto old_main = context.main_slot;
 
-	if(context.main_slot == trigger::slot_contents::state) {
+	if(context.main_slot.has_battle_province) {
+		context.compiled_effect.push_back(uint16_t(effect::battle_owner_scope | effect::scope_has_limit));
+	} else if(context.main_slot == trigger::slot_contents::state) {
 		context.compiled_effect.push_back(uint16_t(effect::owner_scope_state | effect::scope_has_limit));
 	} else if(context.main_slot == trigger::slot_contents::province) {
 		context.compiled_effect.push_back(uint16_t(effect::owner_scope_province | effect::scope_has_limit));
@@ -830,7 +832,9 @@ void ef_scope_controller(token_generator& gen, error_handler& err, effect_buildi
 	auto old_limit_offset = context.limit_position;
 	auto old_main = context.main_slot;
 
-	if(context.main_slot == trigger::slot_contents::province) {
+	if(context.main_slot.has_battle_province) {
+		context.compiled_effect.push_back(uint16_t(effect::battle_controller_scope | effect::scope_has_limit));
+	} else if(context.main_slot == trigger::slot_contents::province) {
 		context.compiled_effect.push_back(uint16_t(effect::controller_scope | effect::scope_has_limit));
 	} else {
 		gen.discard_group();
@@ -963,6 +967,10 @@ void ef_scope_this(token_generator& gen, error_handler& err, effect_building_con
 }
 
 void ef_scope_from(token_generator& gen, error_handler& err, effect_building_context& context) {
+	if(context.this_slot.has_battle_province && context.from_slot == trigger::slot_contents::empty) {
+		gen.discard_group();
+		return;
+	}
 	auto old_limit_offset = context.limit_position;
 	auto old_main = context.main_slot;
 
@@ -1609,8 +1617,27 @@ dcon::effect_key make_effect(token_generator& gen, error_handler& err, effect_bu
 	return context.outer_context.state.commit_effect_data(context.compiled_effect);
 }
 
+template<typename EventMap>
+static bool accepts_battle_event_call(EventMap const& events, int32_t id, trigger::slot_contents scope,
+		error_handler& err, int32_t line, effect_building_context const& context) {
+	if(!context.this_slot.has_battle_province)
+		return true;
+	auto it = events.find(id);
+	if(it == events.end() || !it->second.id)
+		return true;
+	auto const& callee = it->second;
+	if(callee.main_slot == scope && callee.this_slot == scope && callee.from_slot == context.this_slot.type)
+		return true;
+	err.accumulated_errors += "Incompatible ordinary scope for battle event call to " + std::to_string(id)
+		+ " (" + err.file_name + " line " + std::to_string(line) + ")\n";
+	return false;
+}
+
 void ef_province_event::id(association_type t, int32_t value, error_handler& err, int32_t line,
 		effect_building_context& context) {
+	if(!accepts_battle_event_call(context.outer_context.map_of_provincial_events, value, trigger::slot_contents::province,
+			err, line, context))
+		return;
 	if(auto it = context.outer_context.map_of_provincial_events.find(value);
 			it != context.outer_context.map_of_provincial_events.end()) {
 		if(it->second.id) {
@@ -1619,7 +1646,7 @@ void ef_province_event::id(association_type t, int32_t value, error_handler& err
 			id_ = context.outer_context.state.world.create_provincial_event();
 			it->second.id = id_;
 			it->second.main_slot = trigger::slot_contents::province;
-			it->second.this_slot = trigger::slot_contents::nation;
+			it->second.this_slot = context.this_slot.has_battle_province ? trigger::slot_contents::province : trigger::slot_contents::nation;
 			it->second.from_slot = context.this_slot;
 			it->second.just_in_case_placeholder = false;
 		}
@@ -1631,6 +1658,9 @@ void ef_province_event::id(association_type t, int32_t value, error_handler& err
 }
 
 void ef_country_event::id(association_type t, int32_t value, error_handler& err, int32_t line, effect_building_context& context) {
+	if(!accepts_battle_event_call(context.outer_context.map_of_national_events, value, trigger::slot_contents::nation,
+			err, line, context))
+		return;
 	if(auto it = context.outer_context.map_of_national_events.find(value);
 			it != context.outer_context.map_of_national_events.end()) {
 		if(it->second.id) {
@@ -1652,6 +1682,9 @@ void ef_country_event::id(association_type t, int32_t value, error_handler& err,
 
 void effect_body::country_event(association_type t, int32_t value, error_handler& err, int32_t line,
 		effect_building_context& context) {
+	if(!accepts_battle_event_call(context.outer_context.map_of_national_events, value, trigger::slot_contents::nation,
+			err, line, context))
+		return;
 	if(context.main_slot == trigger::slot_contents::nation) {
 		if(context.this_slot == trigger::slot_contents::nation)
 			context.compiled_effect.push_back(uint16_t(effect::country_event_immediate_this_nation));
@@ -1727,6 +1760,13 @@ void effect_body::country_event(association_type t, int32_t value, error_handler
 
 void effect_body::province_event(association_type t, int32_t value, error_handler& err, int32_t line,
 		effect_building_context& context) {
+	if(!accepts_battle_event_call(context.outer_context.map_of_provincial_events, value, trigger::slot_contents::province,
+			err, line, context))
+		return;
+	if(context.main_slot.has_battle_province) {
+		context.compile_battle_province([&] { province_event(t, value, err, line, context); });
+		return;
+	}
 	if(context.main_slot == trigger::slot_contents::province) {
 		if(context.this_slot == trigger::slot_contents::nation)
 			context.compiled_effect.push_back(uint16_t(effect::province_event_immediate_this_nation));
