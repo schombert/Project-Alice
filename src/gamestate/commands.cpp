@@ -839,48 +839,27 @@ void start_naval_unit_construction(sys::state& state, dcon::nation_id source, dc
 }
 
 bool can_start_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::unit_type_id type, dcon::province_id template_province) {
-	/*
-	The province must be owned and controlled by the building nation, without an ongoing siege.
-	The unit type must be available from start / unlocked by the nation
-	*/
-	if(!state.current_scene.game_in_progress) {
+	if(!state.current_scene.game_in_progress || !source || !location || !type || size_t(type.index()) >= state.military_definitions.unit_base_definitions.size())
 		return false;
-	}
 
+	auto const& def = state.military_definitions.unit_base_definitions[type];
+	if(def.is_land || (!def.active && !state.world.nation_get_active_unit(source, type)))
+		return false;
 	if(state.world.province_get_nation_from_province_ownership(location) != source)
 		return false;
 	if(state.world.province_get_nation_from_province_control(location) != source)
 		return false;
-	if(state.world.nation_get_active_unit(source, type) == false &&
-			state.military_definitions.unit_base_definitions[type].active == false)
-		return false;
 	auto disarm = state.world.nation_get_disarmed_until(source);
 	if(disarm && state.current_date < disarm)
 		return false;
-
-	if(state.military_definitions.unit_base_definitions[type].is_land) {
+	if(!state.world.province_get_is_coast(location))
 		return false;
-	} else {
-		/*
-		The province must be coastal
-		The province must have a naval base of sufficient level, depending on the unit type
-		The province may not be overseas for some unit types
-		Some units have a maximum number per port where they can built that must be respected
-		*/
-		if(!state.world.province_get_is_coast(location))
-			return false;
+	if(state.world.province_get_building_level(location, uint8_t(economy::province_building_type::naval_base)) < def.min_port_level)
+		return false;
+	if(!def.can_build_overseas && province::is_overseas(state, location))
+		return false;
 
-		auto overseas_allowed = state.military_definitions.unit_base_definitions[type].can_build_overseas;
-		auto level_req = state.military_definitions.unit_base_definitions[type].min_port_level;
-
-		if(state.world.province_get_building_level(location, uint8_t(economy::province_building_type::naval_base)) < level_req)
-			return false;
-
-		if(!overseas_allowed && province::is_overseas(state, location))
-			return false;
-
-		return true;
-	}
+	return military::get_naval_construction_limit(state, source, type).can_build();
 }
 
 void execute_start_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::unit_type_id type, dcon::province_id template_province) {

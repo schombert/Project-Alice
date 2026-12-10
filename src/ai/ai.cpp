@@ -587,27 +587,19 @@ void build_ships(sys::state& state) {
 			int32_t constructing_fleet_cap = 0;
 			if(best_transport) {
 				if(fleet_cap_in_transports * 3 < target_naval_supply_points) {
-					auto overseas_allowed = state.military_definitions.unit_base_definitions[best_transport].can_build_overseas;
-					auto level_req = state.military_definitions.unit_base_definitions[best_transport].min_port_level;
 					auto supply_pts = state.military_definitions.unit_base_definitions[best_transport].supply_consumption_score;
 
 					for(uint32_t j = 0; j < owned_ports.size() && (fleet_cap_in_transports + constructing_fleet_cap) * 3 < target_naval_supply_points; ++j) {
-						if((overseas_allowed || !province::is_overseas(state, owned_ports[j]))
-							&& state.world.province_get_building_level(owned_ports[j], uint8_t(economy::province_building_type::naval_base)) >= level_req) {
-							assert(command::can_start_naval_unit_construction(state, n, owned_ports[j], best_transport));
+						if(command::can_start_naval_unit_construction(state, n, owned_ports[j], best_transport)) {
 							command::execute_start_naval_unit_construction(state, n, owned_ports[j], best_transport);
 							constructing_fleet_cap += supply_pts;
 						}
 					}
 				} else if(num_transports < 10) {
-					auto overseas_allowed = state.military_definitions.unit_base_definitions[best_transport].can_build_overseas;
-					auto level_req = state.military_definitions.unit_base_definitions[best_transport].min_port_level;
 					auto supply_pts = state.military_definitions.unit_base_definitions[best_transport].supply_consumption_score;
 
 					for(uint32_t j = 0; j < owned_ports.size() && num_transports < 10; ++j) {
-						if((overseas_allowed || !province::is_overseas(state, owned_ports[j]))
-							&& state.world.province_get_building_level(owned_ports[j], uint8_t(economy::province_building_type::naval_base)) >= level_req) {
-							assert(command::can_start_naval_unit_construction(state, n, owned_ports[j], best_transport));
+						if(command::can_start_naval_unit_construction(state, n, owned_ports[j], best_transport)) {
 							command::execute_start_naval_unit_construction(state, n, owned_ports[j], best_transport);
 							++num_transports;
 							constructing_fleet_cap += supply_pts;
@@ -624,28 +616,20 @@ void build_ships(sys::state& state) {
 			auto free_small_points = best_big ? rem_free * fleet_cap_in_big / (fleet_cap_in_small + fleet_cap_in_big) : rem_free;
 
 			if(best_light) {
-				auto overseas_allowed = state.military_definitions.unit_base_definitions[best_light].can_build_overseas;
-				auto level_req = state.military_definitions.unit_base_definitions[best_light].min_port_level;
 				auto supply_pts = state.military_definitions.unit_base_definitions[best_light].supply_consumption_score;
 
 				for(uint32_t j = 0; j < owned_ports.size() && supply_pts <= free_small_points; ++j) {
-					if((overseas_allowed || !province::is_overseas(state, owned_ports[j]))
-						&& state.world.province_get_building_level(owned_ports[j], uint8_t(economy::province_building_type::naval_base)) >= level_req) {
-						assert(command::can_start_naval_unit_construction(state, n, owned_ports[j], best_light));
+					if(command::can_start_naval_unit_construction(state, n, owned_ports[j], best_light)) {
 						command::execute_start_naval_unit_construction(state, n, owned_ports[j], best_light);
 						free_small_points -= supply_pts;
 					}
 				}
 			}
 			if(best_big) {
-				auto overseas_allowed = state.military_definitions.unit_base_definitions[best_big].can_build_overseas;
-				auto level_req = state.military_definitions.unit_base_definitions[best_big].min_port_level;
 				auto supply_pts = state.military_definitions.unit_base_definitions[best_big].supply_consumption_score;
 
 				for(uint32_t j = 0; j < owned_ports.size() && supply_pts <= free_big_points; ++j) {
-					if((overseas_allowed || !province::is_overseas(state, owned_ports[j]))
-						&& state.world.province_get_building_level(owned_ports[j], uint8_t(economy::province_building_type::naval_base)) >= level_req) {
-						assert(command::can_start_naval_unit_construction(state, n, owned_ports[j], best_big));
+					if(command::can_start_naval_unit_construction(state, n, owned_ports[j], best_big)) {
 						command::execute_start_naval_unit_construction(state, n, owned_ports[j], best_big);
 						free_big_points -= supply_pts;
 					}
