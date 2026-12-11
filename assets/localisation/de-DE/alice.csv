@@ -1195,3 +1195,4 @@ alice_pnt_dominant_religion;?YDominante Religion:?! $x$
 alice_pnt_dominant_ideology;?YDominante Ideologie:?! $x$
 ledger_ppp_gdp;BIP (KKP)
 ledger_ppp_gdp_per_capita;BIP (KKP) pro 1 Million Menschen
+scripted_naval_unit;$unit$ kann in $where$ erstellt werden, wenn Ziel und Empfänger gültig sind
