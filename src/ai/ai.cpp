@@ -522,9 +522,53 @@ void build_ships(sys::state& state) {
 			return candidate_hull > current_hull;
 		return candidate.index() < current.index();
 	};
-	struct category_summary {
-		dcon::unit_type_id preferred;
-		int32_t min_supply = 0;
+	// Share one definition scan across nations. A scenario reload can change
+	// the ratings without changing the number of types or nations.
+	auto& cache = state.military_definitions.naval_preferences;
+	std::vector<military::naval_preference_cache::rating> ratings;
+	military::naval_preference_cache::activation_set defaults;
+	std::vector<dcon::unit_type_id> unlockable;
+	for(uint32_t i = 2; i < definitions.size(); ++i) {
+		dcon::unit_type_id type{ dcon::unit_type_id::value_base_t(i) };
+		auto const& def = definitions[type];
+		if(def.type != military::unit_type::transport && def.type != military::unit_type::light_ship && def.type != military::unit_type::big_ship)
+			continue;
+		ratings.push_back({ type, def.type, def.defence_or_hull, def.supply_consumption_score });
+		if(def.active)
+			defaults.set(type.index());
+		else
+			unlockable.push_back(type);
+	}
+	if(cache.ratings != ratings) {
+		cache.ratings = std::move(ratings);
+		cache.nations.resize(0);
+	}
+	cache.nations.resize(state.world.nation_size());
+
+	// Check effective activations on demand. Tech rebuilds, nation copies
+	// and direct Lua writes need not pass through the same unlock function.
+	auto get_choices = [&](dcon::nation_id nation) -> military::naval_preference_cache::national_choices const& {
+		auto unlocked = defaults;
+		for(auto type : unlockable) {
+			if(state.world.nation_get_active_unit(nation, type))
+				unlocked.set(type.index());
+		}
+		auto& choices = cache.nations[nation];
+		if(choices.unlocked == unlocked)
+			return choices;
+
+		choices = {};
+		choices.unlocked = unlocked;
+		for(auto const& rating : cache.ratings) {
+			if(!unlocked.test(rating.id.index()))
+				continue;
+			auto& category = rating.category == military::unit_type::transport ? choices.transports :
+				rating.category == military::unit_type::light_ship ? choices.light_ships : choices.big_ships;
+			if(better_hull(rating.id, category.preferred))
+				category.preferred = rating.id;
+			category.cheapest_unlocked_cost = std::min(category.cheapest_unlocked_cost, rating.supply);
+		}
+		return choices;
 	};
 
 	std::vector<dcon::province_id> owned_ports;
@@ -553,28 +597,7 @@ void build_ships(sys::state& state) {
 					return a.index() < b.index();
 			});
 
-			category_summary transports;
-			category_summary light_ships;
-			category_summary big_ships;
-			auto record_candidate = [&](category_summary& category, dcon::unit_type_id type) {
-				auto supply = definitions[type].supply_consumption_score;
-				category.min_supply = category.preferred ? std::min(category.min_supply, supply) : supply;
-				if(better_hull(type, category.preferred))
-					category.preferred = type;
-			};
-			for(uint32_t i = 2; i < definitions.size(); ++i) {
-				dcon::unit_type_id type{ dcon::unit_type_id::value_base_t(i) };
-				auto const& definition = definitions[type];
-				if(!definition.active && !n.get_active_unit(type))
-					continue;
-
-				if(definition.type == military::unit_type::transport)
-					record_candidate(transports, type);
-				else if(definition.type == military::unit_type::light_ship)
-					record_candidate(light_ships, type);
-				else if(definition.type == military::unit_type::big_ship)
-					record_candidate(big_ships, type);
-			}
+			auto const& choices = get_choices(n.id);
 
 			int32_t num_transports = 0;
 			int32_t fleet_cap_in_transports = 0;
@@ -618,10 +641,8 @@ void build_ships(sys::state& state) {
 
 			// Choose one class per category for this cycle, even if a later
 			// order for that class is no longer legal.
-			auto build_category = [&](category_summary const& category, auto needs_more, auto on_enqueue) {
-				// For combat, any unlocked class fits iff the cheapest one fits.
-				// Select for buildability first, then apply budget to the winner.
-				if(!category.preferred || !needs_more(category.min_supply))
+			auto build_category = [&](dcon::unit_type_id preferred, auto needs_more, auto on_enqueue) {
+				if(!preferred)
 					return;
 
 				auto find_port = [&](dcon::unit_type_id type, auto first) {
@@ -629,17 +650,15 @@ void build_ships(sys::state& state) {
 						return command::can_start_naval_unit_construction(state, n, port, type);
 					});
 				};
-				auto type = category.preferred;
+				auto type = preferred;
 				auto port = find_port(type, owned_ports.begin());
 				if(port == owned_ports.end()) {
 					auto unit_category = definitions[type].type;
 					type = dcon::unit_type_id{};
-					for(uint32_t i = 2; i < definitions.size(); ++i) {
-						dcon::unit_type_id candidate{ dcon::unit_type_id::value_base_t(i) };
-						auto const& definition = definitions[candidate];
-						if(definition.type != unit_category || candidate == category.preferred ||
-							!better_hull(candidate, type) || (!definition.active && !n.get_active_unit(candidate)) ||
-							!has_port_level(definition))
+					for(auto const& rating : cache.ratings) {
+						auto candidate = rating.id;
+						if(rating.category != unit_category || candidate == preferred || !choices.unlocked.test(candidate.index()) ||
+							!better_hull(candidate, type) || !has_port_level(definitions[candidate]))
 							continue;
 
 						auto candidate_port = find_port(candidate, owned_ports.begin());
@@ -669,11 +688,11 @@ void build_ships(sys::state& state) {
 
 			int32_t constructing_fleet_cap = 0;
 			if(fleet_cap_in_transports * 3 < target_naval_supply_points) {
-				build_category(transports,
+				build_category(choices.transports.preferred,
 					[&](int32_t) { return (fleet_cap_in_transports + constructing_fleet_cap) * 3 < target_naval_supply_points; },
 					[&](int32_t supply_points) { constructing_fleet_cap += supply_points; });
 			} else if(num_transports < 10) {
-				build_category(transports,
+				build_category(choices.transports.preferred,
 					[&](int32_t) { return num_transports < 10; },
 					[&](int32_t supply_points) {
 						++num_transports;
@@ -686,15 +705,21 @@ void build_ships(sys::state& state) {
 			fleet_cap_in_big = std::max(fleet_cap_in_big, 1);
 
 			// Keep the combat budget split based on unlocked categories.
-			auto free_big_points = light_ships.preferred ? rem_free * fleet_cap_in_small / (fleet_cap_in_small + fleet_cap_in_big) : rem_free;
-			auto free_small_points = big_ships.preferred ? rem_free * fleet_cap_in_big / (fleet_cap_in_small + fleet_cap_in_big) : rem_free;
+			auto free_big_points = choices.light_ships.preferred ? rem_free * fleet_cap_in_small / (fleet_cap_in_small + fleet_cap_in_big) : rem_free;
+			auto free_small_points = choices.big_ships.preferred ? rem_free * fleet_cap_in_big / (fleet_cap_in_small + fleet_cap_in_big) : rem_free;
 
-			build_category(light_ships,
-				[&](int32_t supply_points) { return supply_points <= free_small_points; },
-				[&](int32_t supply_points) { free_small_points -= supply_points; });
-			build_category(big_ships,
-				[&](int32_t supply_points) { return supply_points <= free_big_points; },
-				[&](int32_t supply_points) { free_big_points -= supply_points; });
+			// Skip port and capacity probes if every unlocked combat class is
+			// over budget. Only the selected class's cost can authorize an order.
+			if(choices.light_ships.cheapest_unlocked_cost <= free_small_points) {
+				build_category(choices.light_ships.preferred,
+					[&](int32_t supply_points) { return supply_points <= free_small_points; },
+					[&](int32_t supply_points) { free_small_points -= supply_points; });
+			}
+			if(choices.big_ships.cheapest_unlocked_cost <= free_big_points) {
+				build_category(choices.big_ships.preferred,
+					[&](int32_t supply_points) { return supply_points <= free_big_points; },
+					[&](int32_t supply_points) { free_big_points -= supply_points; });
+			}
 		}
 	}
 }

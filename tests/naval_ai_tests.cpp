@@ -1,6 +1,7 @@
 #include "catch2/catch.hpp"
 #include "ai.hpp"
 #include "commands.hpp"
+#include "culture.hpp"
 #include "military.hpp"
 #include "province.hpp"
 #include "system_state.hpp"
@@ -148,6 +149,99 @@ TEST_CASE("Naval AI incremental selection agrees with ranked port search", "[nav
 	} while(std::next_permutation(order.begin(), order.end()));
 }
 
+TEST_CASE_METHOD(naval_ai_fixture, "Naval AI rebuilds unlocked preferences from current activations and base definitions", "[naval_ai]") {
+	auto first = add_type(military::unit_type::big_ship, 10.f, 1, 20);
+	auto second = add_type(military::unit_type::big_ship, 10.f, 1, 20);
+	auto& definitions = state->military_definitions.unit_base_definitions;
+	definitions[first].active = false;
+	definitions[second].active = false;
+	add_port(1);
+	state->world.nation_resize_unit_stats(uint32_t(definitions.size()));
+	state->world.nation_get_unit_stats(owner, second).defence_or_hull = 100.f;
+
+	auto check_cycle = [&](dcon::unit_type_id expected) {
+		ai::build_ships(*state);
+		auto orders = state->world.nation_get_province_naval_construction(owner);
+		if(!expected) {
+			CHECK(orders.begin() == orders.end());
+			return;
+		}
+		REQUIRE(orders.end() - orders.begin() == 1);
+		auto order = *orders.begin();
+		CHECK(order.get_type() == expected);
+		state->world.delete_province_naval_construction(order.id);
+	};
+	check_cycle({});
+	state->world.nation_set_active_unit(owner, second, true);
+	check_cycle(second);
+	state->world.nation_set_active_unit(owner, first, true);
+	check_cycle(first); // Base hull ties even though national hull differs.
+	check_cycle(first);
+	state->military_definitions.naval_preferences = {};
+	check_cycle(first);
+	state->world.nation_set_active_unit(owner, first, false);
+	check_cycle(second);
+	state->world.nation_set_active_unit(owner, second, false);
+	check_cycle({});
+
+	// Reconstruct activations as on load, keeping the previous preferences.
+	auto tech = state->world.create_technology();
+	auto inv = state->world.create_invention();
+	state->world.technology_resize_activate_unit(uint32_t(definitions.size()));
+	state->world.invention_resize_activate_unit(uint32_t(definitions.size()));
+	state->world.technology_resize_increase_building(economy::max_building_types);
+	state->world.invention_resize_increase_building(economy::max_building_types);
+	state->world.nation_resize_max_building_level(economy::max_building_types);
+	state->world.nation_resize_active_technologies(state->world.technology_size());
+	state->world.nation_resize_active_inventions(state->world.invention_size());
+	state->world.technology_set_activate_unit(tech, second, true);
+	state->world.invention_set_activate_unit(inv, first, true);
+	state->world.nation_set_active_technologies(owner, tech, true);
+	state->world.nation_set_active_inventions(owner, inv, true);
+	culture::clear_existing_tech_effects(*state);
+	culture::repopulate_technology_effects(*state);
+	check_cycle(second);
+	culture::repopulate_invention_effects(*state);
+	check_cycle(first);
+	culture::clear_existing_tech_effects(*state);
+	check_cycle({});
+
+	definitions[first].active = true;
+	check_cycle(first);
+	definitions[second].active = true;
+	check_cycle(first);
+	definitions[second].defence_or_hull = 11.f;
+	check_cycle(second);
+	definitions[second].supply_consumption_score = 22;
+	check_cycle({});
+	definitions[first].supply_consumption_score = 22;
+	check_cycle({});
+	definitions[second].supply_consumption_score = 20;
+	check_cycle(second);
+}
+
+TEST_CASE_METHOD(naval_ai_fixture, "Naval AI keeps unlocks separate when a nation joins a later cycle", "[naval_ai]") {
+	auto basic = add_type(military::unit_type::light_ship, 10.f, 1);
+	auto advanced = add_type(military::unit_type::light_ship, 20.f, 1);
+	state->military_definitions.unit_base_definitions[advanced].active = false;
+	auto home = add_port(1);
+	state->world.nation_set_active_unit(owner, advanced, true);
+	ai::build_ships(*state);
+	REQUIRE(orders_for(advanced) == std::vector{ home });
+	auto orders = state->world.nation_get_province_naval_construction(owner);
+	state->world.delete_province_naval_construction((*orders.begin()).id);
+
+	auto other = state->world.create_nation();
+	auto away = add_port(1);
+	state->world.province_set_nation_from_province_ownership(away, other);
+	state->world.province_set_nation_from_province_control(away, other);
+	state->world.nation_set_capital(other, away);
+	state->world.nation_set_naval_supply_points(other, 30);
+	ai::build_ships(*state);
+	CHECK(orders_for(advanced) == std::vector{ home });
+	CHECK(orders_for(basic) == std::vector{ away });
+}
+
 TEST_CASE_METHOD(naval_ai_fixture, "Naval AI refreshes fallback eligibility between cycles", "[naval_ai]") {
 	auto fallback = add_type(military::unit_type::big_ship, 10.f, 0, 20);
 	auto preferred = add_type(military::unit_type::big_ship, 20.f, 2, 20);
@@ -291,6 +385,12 @@ TEST_CASE_METHOD(naval_ai_fixture, "Naval AI retains combat budget and the port-
 		ai::build_ships(*state);
 		CHECK(orders_for(heavy_light) == std::vector{ port });
 		CHECK(orders_for(cheap_light).empty());
+	}
+	SECTION("An over-budget buildable fallback is not replaced by a cheaper class") {
+		add_type(military::unit_type::light_ship, 30.f, 2);
+		ai::build_ships(*state);
+		auto orders = state->world.nation_get_province_naval_construction(owner);
+		CHECK(orders.begin() == orders.end());
 	}
 	SECTION("A port-blocked preferred type can fall back within the budget") {
 		state->military_definitions.unit_base_definitions[heavy_light].min_port_level = 2;
