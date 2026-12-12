@@ -3607,14 +3607,14 @@ void mod_file::add_to_file_system(simple_fs::file_system& fs){
 	for(auto s : replace_paths) {
 		auto const replace_path = simple_fs::correct_slashes(simple_fs::utf8_to_native(s));
 		if(replace_path == NATIVE("history")) {
-			simple_fs::add_ignore_path(fs, simple_fs::list_roots(fs)[0] + NATIVE("\\history\\countries"));
-			simple_fs::add_ignore_path(fs, simple_fs::list_roots(fs)[0] + NATIVE("\\history\\diplomacy"));
-			simple_fs::add_ignore_path(fs, simple_fs::list_roots(fs)[0] + NATIVE("\\history\\provinces"));
-			simple_fs::add_ignore_path(fs, simple_fs::list_roots(fs)[0] + NATIVE("\\history\\units"));
-			simple_fs::add_ignore_path(fs, simple_fs::list_roots(fs)[0] + NATIVE("\\history\\wars"));
-		} else if(replace_path == NATIVE("history\\pops")
+			simple_fs::add_ignore_path(fs, simple_fs::list_roots(fs)[0] + NATIVE_DIR_SEPARATORS NATIVE("history") NATIVE_DIR_SEPARATORS NATIVE("countries"));
+			simple_fs::add_ignore_path(fs, simple_fs::list_roots(fs)[0] + NATIVE_DIR_SEPARATORS NATIVE("history") NATIVE_DIR_SEPARATORS NATIVE("diplomacy"));
+			simple_fs::add_ignore_path(fs, simple_fs::list_roots(fs)[0] + NATIVE_DIR_SEPARATORS NATIVE("history") NATIVE_DIR_SEPARATORS NATIVE("provinces"));
+			simple_fs::add_ignore_path(fs, simple_fs::list_roots(fs)[0] + NATIVE_DIR_SEPARATORS NATIVE("history") NATIVE_DIR_SEPARATORS NATIVE("units"));
+			simple_fs::add_ignore_path(fs, simple_fs::list_roots(fs)[0] + NATIVE_DIR_SEPARATORS NATIVE("history") NATIVE_DIR_SEPARATORS NATIVE("wars"));
+		} else if(replace_path == NATIVE("history") NATIVE_DIR_SEPARATORS NATIVE("pops")
 			|| replace_path == NATIVE("map")
-			|| replace_path == NATIVE("map\\terrain")) {
+			|| replace_path == NATIVE("map") NATIVE_DIR_SEPARATORS NATIVE("terrain")) {
 			//no
 		} else {
 			native_string path_block = simple_fs::list_roots(fs)[0];

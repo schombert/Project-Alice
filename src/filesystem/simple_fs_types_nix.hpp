@@ -7,9 +7,25 @@
 // all in the namespace simple_fs, all classes
 
 namespace simple_fs {
+// Index for each indexed directory
+enum class indexed_directory_type : uint8_t {
+	event_pictures = 0,
+	decision_pictures = 1,
+	count = 2
+};
+
+static const ankerl::unordered_dense::map<native_string_view, indexed_directory_type> indexed_directories_map{
+	{"/gfx/pictures/events",indexed_directory_type::event_pictures },
+	{"/gfx/pictures/decisions",indexed_directory_type::decision_pictures },
+};
+// all-lowercase name as key, the unopened file (whose name may have capitalized latters) and root name as value
+using indexed_directories = std::array<ankerl::unordered_dense::map<native_string, std::pair<unopened_file, native_string>>, uint8_t(indexed_directory_type::count)>;
+
 class file_system {
 	std::vector<native_string> ordered_roots;
 	std::vector<native_string> ignored_paths;
+	indexed_directories indexed_directories;
+
 
 	void operator=(file_system const& other) = delete;
 	void operator=(file_system&& other) = delete;
@@ -22,10 +38,12 @@ public:
 	// will be added relative to the location that the executable file exists in
 	friend void add_relative_root(file_system& fs, native_string_view root_path);
 	friend directory get_root(file_system const& fs);
+	friend void index_hot_directories(file_system& fs);
 	friend native_string extract_state(file_system const& fs);
 	friend void restore_state(file_system& fs, native_string_view data);
 	friend std::vector<directory> list_subdirectories(directory const& dir);
 	friend std::vector<unopened_file> list_files(directory const& dir, native_char const* extension);
+	friend std::vector<std::pair<unopened_file, native_string>> list_files_w_root(directory const& dir, native_char const* extension);
 	friend std::optional<unopened_file> peek_file(directory const& dir, native_string_view file_name);
 	friend void add_ignore_path(file_system& fs, native_string_view replaced_path);
 	friend std::vector<native_string> list_roots(file_system const& fs);
@@ -44,6 +62,7 @@ public:
 	friend std::optional<file> open_file(directory const& dir, native_string_view file_name);
 	friend std::optional<file> open_file(directory const& dir, std::vector<native_string_view> file_names);
 	friend std::vector<unopened_file> list_files(directory const& dir, native_char const* extension);
+	friend std::vector<std::pair<unopened_file, native_string>> list_files_w_root(directory const& dir, native_char const* extension);
 	friend std::vector<directory> list_subdirectories(directory const& dir);
 	friend std::optional<file> open_file(directory const& dir, native_string_view file_name);
 	friend std::optional<unopened_file> peek_file(directory const& dir, native_string_view file_name);
@@ -65,6 +84,7 @@ public:
 	friend std::optional<file> open_file(unopened_file const& f);
 	friend std::optional<file> open_file(directory const& dir, std::vector<native_string_view> file_names);
 	friend std::vector<unopened_file> list_files(directory const& dir, native_char const* extension);
+	friend std::vector<std::pair<unopened_file, native_string>> list_files_w_root(directory const& dir, native_char const* extension);
 	friend native_string get_full_name(unopened_file const& f);
 	friend native_string get_file_name(unopened_file const& f);
 };
