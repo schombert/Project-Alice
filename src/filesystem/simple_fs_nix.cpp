@@ -552,9 +552,6 @@ std::optional<file> open_file(directory const& dir, std::vector<native_string_vi
 
 std::optional<unopened_file> peek_file(directory const& dir, native_string_view file_name) {
 	if(dir.parent_system) {
-		if (file_name == "Administration.dds") {
-			int i = 5;
-		}
 		for(size_t i = dir.parent_system->ordered_roots.size(); i-- > 0;) {
 			const native_string& dir_name = dir.relative_path;
 			native_string full_path = dir.parent_system->ordered_roots[i] + dir_name + NATIVE_DIR_SEPARATOR + native_string(file_name);

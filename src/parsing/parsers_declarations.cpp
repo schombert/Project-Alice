@@ -2446,14 +2446,23 @@ void decision::picture(association_type, std::string_view value, error_handler& 
 	auto gfx = open_directory(root, NATIVE("gfx"));
 	auto pictures = open_directory(gfx, NATIVE("pictures"));
 	auto decisions = open_directory(pictures, NATIVE("decisions"));
-	if(!peek_file(decisions, simple_fs::utf8_to_native(value) + NATIVE(".dds")).has_value()
-	&& !peek_file(decisions, simple_fs::utf8_to_native(value) + NATIVE(".tga")).has_value()
-	&& !peek_file(decisions, simple_fs::utf8_to_native(value) + NATIVE(".png")).has_value()) {
+	auto native_value = simple_fs::utf8_to_native(value);
+	std::string name;
+	if (auto file = peek_file(decisions, native_value + NATIVE(".dds")); file) {
+		name = get_file_name(*file);
+	}
+	else if (file = peek_file(decisions, native_value + NATIVE(".tga")); file) {
+		name = get_file_name(*file);
+	}
+	else if (file = peek_file(decisions, native_value + NATIVE(".png")); file) {
+		name = get_file_name(*file);
+	}
+	else {
 		err.accumulated_warnings += "Picture " + std::string(value) + " does not exist " + " (" + err.file_name + ")\n";
 		return; // Picture not found
 	}
 
-	std::string file_name = simple_fs::remove_double_backslashes(std::string("gfx\\pictures\\decisions\\") + std::string(value) + ".tga");
+	std::string file_name = simple_fs::remove_double_backslashes(std::string("gfx\\pictures\\decisions\\") + name);
 	if(auto it = context.outer_context.gfx_context.map_of_names.find(file_name); it != context.outer_context.gfx_context.map_of_names.end()) {
 		context.outer_context.state.world.decision_set_image(context.id, it->second);
 	} else {
@@ -3278,12 +3287,13 @@ void generic_event::picture(association_type, std::string_view name, error_handl
 	auto events = open_directory(pictures, NATIVE("events"));
 
 	std::string file_name = simple_fs::remove_double_backslashes(std::string("gfx\\pictures\\events\\") + [&]() {
-		if(peek_file(events, simple_fs::utf8_to_native(name) + NATIVE(".tga"))) {
-			return std::string(name) + ".tga";
-		} else if(peek_file(events, simple_fs::utf8_to_native(name) + NATIVE(".dds"))) {
-			return std::string(name) + ".tga";
-		} else if(peek_file(events, simple_fs::utf8_to_native(name) + NATIVE(".png"))) {
-			return std::string(name) + ".tga";
+		native_string native_name = simple_fs::utf8_to_native(name);
+		if(auto file = peek_file(events, native_name + NATIVE(".tga")); file) {
+			return simple_fs::native_to_utf8(get_file_name(*file));
+		} else if(file = peek_file(events, native_name + NATIVE(".dds")); file) {
+			return simple_fs::native_to_utf8(get_file_name(*file));
+		} else if(file = peek_file(events, native_name + NATIVE(".png")); file) {
+			return simple_fs::native_to_utf8(get_file_name(*file));
 		} else {
 			return std::string("GFX_event_no_image.tga");
 		}

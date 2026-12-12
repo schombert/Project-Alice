@@ -328,14 +328,14 @@ void register_technology(std::string_view name, token_generator& gen, error_hand
 	auto gfx = open_directory(root, NATIVE("gfx"));
 	auto pictures = open_directory(gfx, NATIVE("pictures"));
 	auto tech = open_directory(pictures, NATIVE("tech"));
-
 	std::string file_name = simple_fs::remove_double_backslashes(std::string("gfx\\pictures\\tech\\") + [&]() {
-		if(peek_file(tech, simple_fs::utf8_to_native(name) + NATIVE(".tga"))) {
-			return std::string(name) + ".tga";
-		} else if(peek_file(tech, simple_fs::utf8_to_native(name) + NATIVE(".dds"))) {
-			return std::string(name) + ".tga";
-		} else if(peek_file(tech, simple_fs::utf8_to_native(name) + NATIVE(".png"))) {
-			return std::string(name) + ".png";
+		native_string native_name = simple_fs::utf8_to_native(name);
+		if(auto file = peek_file(tech, native_name + NATIVE(".tga")); file) {
+			return simple_fs::native_to_utf8( get_file_name(*file));
+		} else if(file = peek_file(tech, native_name + NATIVE(".dds")); file) {
+			return simple_fs::native_to_utf8( get_file_name(*file));
+		} else if(file = peek_file(tech, native_name + NATIVE(".png")); file) {
+			return simple_fs::native_to_utf8( get_file_name(*file));
 		} else {
 			return std::string("noimage.tga");
 		}

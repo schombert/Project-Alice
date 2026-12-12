@@ -2499,6 +2499,10 @@ bool has_naval_access_to_province(const sys::state& state, dcon::nation_id natio
 	if(controller == nation_as)
 		return true;
 
+	if (military::are_enemies(state, nation_as, controller)) {
+		return false;
+	}
+
 	if(state.world.nation_get_in_sphere_of(controller) == nation_as)
 		return true;
 
@@ -2547,14 +2551,12 @@ bool has_access_to_province(const sys::state& state, dcon::nation_id nation_as, 
 bool has_safe_access_to_province(sys::state& state, dcon::nation_id nation_as, dcon::province_id prov) {
 	auto controller = state.world.province_get_nation_from_province_control(prov);
 
-	if(!controller)
-		return !bool(state.world.province_get_rebel_faction_from_province_rebel_control(prov));
-
-	if(!nation_as) // rebels go everywhere
-		return true;
-
 	if(controller == nation_as)
 		return true;
+
+	if (military::are_enemies(state, nation_as, controller)) {
+		return false;
+	}
 
 	if(state.world.nation_get_in_sphere_of(controller) == nation_as)
 		return true;
@@ -2577,23 +2579,26 @@ bool has_supply_access_to_province(const sys::state& state, dcon::nation_id nati
 	assert(nation_as);
 
 	bool is_sea = province::is_sea(state, prov);// Sea provinces are always accessible. Blockades are resolved elsewhere
+	if (is_sea) {
+		return true;
+	}
+
 	auto controller = state.world.province_get_nation_from_province_control(prov);
+	// War check is fairly cheap. Do that before more expensive checks
+	if(military::are_enemies(state, nation_as, controller)) {
+		return false;
+	}
 	auto coverl = state.world.nation_get_overlord_as_subject(controller);
 	bool is_controller = (controller == nation_as);
 	bool is_spherelord = (state.world.nation_get_in_sphere_of(controller) == nation_as);
 	bool is_overlord = (state.world.overlord_get_ruler(coverl) == nation_as);
 
-	if(is_sea || is_controller || is_spherelord || is_overlord) {
+	if(is_spherelord || is_controller || is_overlord) {
 		return true;
 	}
 
 	if(military::has_military_access_to(state, nation_as, controller))
 		return true;
-
-	// War check is fairly cheap. Do that before more expensive checks
-	if(military::are_enemies(state, nation_as, controller)) {
-		return false;
-	}
 
 	if(military::are_on_same_side_in_common_war(state, nation_as, controller))
 		return true;
