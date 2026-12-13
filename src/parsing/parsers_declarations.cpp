@@ -2449,13 +2449,13 @@ void decision::picture(association_type, std::string_view value, error_handler& 
 	auto native_value = simple_fs::utf8_to_native(value);
 	std::string name;
 	if (auto file = peek_file(decisions, native_value + NATIVE(".dds")); file) {
-		name = get_file_name(*file);
+		name = simple_fs::native_to_utf8(get_file_name(*file));
 	}
 	else if (file = peek_file(decisions, native_value + NATIVE(".tga")); file) {
-		name = get_file_name(*file);
+		name = simple_fs::native_to_utf8(get_file_name(*file));
 	}
 	else if (file = peek_file(decisions, native_value + NATIVE(".png")); file) {
-		name = get_file_name(*file);
+		name = simple_fs::native_to_utf8(get_file_name(*file));
 	}
 	else {
 		err.accumulated_warnings += "Picture " + std::string(value) + " does not exist " + " (" + err.file_name + ")\n";
