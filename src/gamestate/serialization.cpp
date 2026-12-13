@@ -813,7 +813,6 @@ uint8_t const* read_handwritten_save_section(uint8_t const* ptr_in, uint8_t cons
 	if(!exclude_local_handwritten_fields) {
 		ptr_in = deserialize(ptr_in, state.unit_names);
 		ptr_in = deserialize(ptr_in, state.unit_names_indices);
-		ptr_in = memcpy_deserialize(ptr_in, state.local_player_nation);
 	}
 	ptr_in = memcpy_deserialize(ptr_in, state.current_date);
 	ptr_in = memcpy_deserialize(ptr_in, state.game_seed);
@@ -874,10 +873,9 @@ uint8_t const* read_save_section(uint8_t const* ptr_in, uint8_t const* section_e
 
 uint8_t* write_handwritten_save_section(uint8_t* ptr_in, sys::state& state, bool exclude_local_handwritten_fields = false) {
 	// hand-written contribution
-	ptr_in = serialize(ptr_in, state.unit_names);
-	ptr_in = serialize(ptr_in, state.unit_names_indices);
 	if(!exclude_local_handwritten_fields) {
-		ptr_in = memcpy_serialize(ptr_in, state.local_player_nation);
+		ptr_in = serialize(ptr_in, state.unit_names);
+		ptr_in = serialize(ptr_in, state.unit_names_indices);
 	}
 	ptr_in = memcpy_serialize(ptr_in, state.current_date);
 	ptr_in = memcpy_serialize(ptr_in, state.game_seed);
@@ -1402,7 +1400,7 @@ void write_save_file(sys::state& state, save_type type, std::string const& name,
 		state.cheat_data.supply_dump_buffer.clear();
 	}
 }
-bool try_read_save_file(sys::state& state, native_string_view name, bool ignore_checksum) {
+std::optional<save_header> try_read_save_file(sys::state& state, native_string_view name, bool ignore_checksum) {
 	auto dir = simple_fs::get_or_create_save_game_directory(state.mod_save_dir);
 	auto save_file = open_file(dir, name);
 	if(save_file) {
@@ -1418,7 +1416,7 @@ bool try_read_save_file(sys::state& state, native_string_view name, bool ignore_
 		}
 
 		if(header.version != sys::save_file_version) {
-			return false;
+			return std::optional<save_header>{};
 		}
 
 		//if(state.scenario_counter != header.count)
@@ -1429,7 +1427,7 @@ bool try_read_save_file(sys::state& state, native_string_view name, bool ignore_
 		// check the checksum if we dont want to ignore it, and refuse to load if it mismatches
 		if(!ignore_checksum) {
 			if(!state.scenario_checksum.is_equal(header.checksum))
-				return false;
+				return std::optional<save_header>{};
 		}
 		
 
@@ -1438,9 +1436,9 @@ bool try_read_save_file(sys::state& state, native_string_view name, bool ignore_
 		buffer_pos = with_decompressed_section(buffer_pos,
 				[&](uint8_t const* ptr_in, uint32_t length) { read_save_section(ptr_in, ptr_in + length, state); });
 
-		return true;
+		return std::optional<save_header>{header};
 	} else {
-		return false;
+		return std::optional<save_header>{};
 	}
 }
 

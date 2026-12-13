@@ -6293,16 +6293,11 @@ void execute_notify_reload(sys::state& state, command_data& command) {
 }
 
 bool can_notify_start_game(sys::state& state, dcon::nation_id source) {
-	if(state.network_mode == sys::network_mode_type::single_player) {
-		return bool(state.local_player_nation);
+	if(state.network_mode == sys::network_mode_type::single_player || state.network_mode == sys::network_mode_type::host) {
+		return !network::any_player_on_invalid_nation(state);
 	}
-	else if(state.network_mode == sys::network_mode_type::client) {
-		return true;
-	}
+	// Clients should blindly execute this when the host tells them to
 	else {
-		if(network::any_player_on_invalid_nation(state)) {
-			return false;
-		}
 		return true;
 	}
 }
@@ -6574,7 +6569,6 @@ void execute_load_save_game(sys::state& state, std::string_view filename, bool i
 	for(const auto n : state.world.in_nation)
 		if(state.world.nation_get_is_player_controlled(n))
 			no_ai_nations.push_back(n);
-	dcon::nation_id old_local_player_nation = state.local_player_nation;
 	state.clear_unsaved_data();
 	bool loaded_save = [&]() {
 		if(is_new_game) {
@@ -6588,7 +6582,7 @@ void execute_load_save_game(sys::state& state, std::string_view filename, bool i
 		} else {
 			// If the user has the show all saves setting on, try to load it no matter the consequence. The user has already been warned
 			bool ignore_checksum = state.user_settings.show_all_saves;
-			if(!sys::try_read_save_file(state, native_filename, ignore_checksum)) {
+			if(auto save_header = sys::try_read_save_file(state, native_filename, ignore_checksum); !save_header) {
 				auto msg = std::string("Save file ") + std::string(filename) + " could not be loaded.";
 				auto discard = state.error_windows.try_push(ui::error_window{ "Save Error", msg });
 				state.save_list_updated.store(true, std::memory_order::release); //update savefile list
@@ -6601,18 +6595,17 @@ void execute_load_save_game(sys::state& state, std::string_view filename, bool i
 					return true;
 				}
 			} else {
+				// In singleplayer, switch to the nation in the save header
+				auto new_nation = state.world.national_identity_get_nation_from_identity_holder(save_header->tag);
+				if(state.network_mode == sys::network_mode_type::single_player && new_nation) {
+					nations::switch_all_players(state, new_nation, state.local_player_nation);
+				}
 				return true;
 			}
 		}
 	}();
 	if(loaded_save) {
 		network::set_no_ai_nations_after_reload(state, no_ai_nations);
-		if(state.network_mode == sys::network_mode_type::single_player) {
-			nations::switch_all_players(state, state.local_player_nation, old_local_player_nation);
-		}
-		else if(state.network_mode == sys::network_mode_type::host) {
-			state.local_player_nation = old_local_player_nation;
-		}
 		state.fill_unsaved_data();
 	}
 	
