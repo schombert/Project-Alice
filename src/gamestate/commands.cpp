@@ -40,10 +40,6 @@ bool is_console_command(command_type t) {
 }
 // This overload will broadcast the command to all clients in MP and SP, if is_host_broadcast_command is true
 void add_to_command_queue(sys::state& state, command_data& p) {
-#ifndef NDEBUG
-	assert(command::can_perform_command(state, p));
-#endif
-
 	switch(p.header.type) {
 
 	case command_type::notify_player_joins:
