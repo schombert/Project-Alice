@@ -1194,3 +1194,4 @@ alice_pnt_dominant_religion;?Yالدين المهيمن:?! $x$
 alice_pnt_dominant_ideology;?Yالأيديولوجية المهيمنة:?! $x$
 ledger_ppp_gdp;الناتج المحلي الإجمالي (تعادل القوة الشرائية)
 ledger_ppp_gdp_per_capita;الناتج المحلي الإجمالي (تعادل القوة الشرائية) لكل مليون شخص
+scripted_naval_unit;يمكن إنشاء $unit$ في $where$ إذا كانت الوجهة والجهة المتلقية صالحتين

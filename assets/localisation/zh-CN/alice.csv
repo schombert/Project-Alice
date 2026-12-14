@@ -2214,3 +2214,4 @@ unit_current_supply_land;本单位昨天获得所需补给 ?Y$val$%?W。\n当前
 unit_current_supply_naval;本单位昨天获得所需补给 ?Y$val$%?W。\n海军因上限而损失物资 ?Y$penalty$%?W。\n当前补给消耗中可用：
 leader_entry_tt;?G左击?W以选择。星号表示已被指派。
 show_assigned_leaders_tt;在将领列表中显示已指派的
+scripted_naval_unit;若目的地和接收国均有效，则在$where$创建$unit$

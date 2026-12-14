@@ -1196,3 +1196,4 @@ alice_pnt_dominant_religion;?YReligione dominante:?! $x$
 alice_pnt_dominant_ideology;?YIdeologia dominante:?! $x$
 ledger_ppp_gdp;PIL(PPA)
 ledger_ppp_gdp_per_capita;PIL (PPP) per 1 milione di persone
+scripted_naval_unit;Crea $unit$ in $where$ se la destinazione e il destinatario sono validi
