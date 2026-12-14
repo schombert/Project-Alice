@@ -4,6 +4,8 @@
 #include "container_types_dcon.hpp"
 #include "container_types.hpp"
 #include "military_constants.hpp"
+#include <bitset>
+#include <limits>
 
 namespace military {
 
@@ -65,7 +67,33 @@ static_assert(sizeof(unit_definition) ==
 	+ sizeof(unit_definition::type)
 	+ sizeof(unit_definition::padding));
 
+// Derived construction preferences. These are local to the game state and
+// excluded from both the scenario and save sections.
+struct naval_preference_cache {
+	using activation_set = std::bitset<std::numeric_limits<dcon::unit_type_id::value_base_t>::max()>;
+	struct rating {
+		dcon::unit_type_id id;
+		unit_type category;
+		float hull;
+		int32_t supply;
+		bool operator==(rating const&) const = default;
+	};
+	struct category {
+		dcon::unit_type_id preferred;
+		int32_t cheapest_unlocked_cost = std::numeric_limits<int32_t>::max();
+	};
+	struct national_choices {
+		activation_set unlocked;
+		category transports;
+		category light_ships;
+		category big_ships;
+	};
+	std::vector<rating> ratings;
+	tagged_vector<national_choices, dcon::nation_id> nations;
+};
+
 struct global_military_state {
+	naval_preference_cache naval_preferences;
 	tagged_vector<unit_definition, dcon::unit_type_id> unit_base_definitions;
 
 	dcon::leader_trait_id first_background_trait;
