@@ -555,7 +555,11 @@ constexpr inline uint16_t random_by_modifier_scope = first_scope_code + 0x0043;
 constexpr inline uint16_t x_neighbor_province_scope_nation = first_scope_code + 0x0044;
 constexpr inline uint16_t x_empty_neighbor_province_scope_nation = first_scope_code + 0x0045;
 /* All scopes must be added before first_invalid_code*/
-constexpr inline uint16_t first_invalid_code = first_scope_code + 0x0046;
+constexpr inline uint16_t battle_province_scope = first_scope_code + 0x0046;
+constexpr inline uint16_t battle_owner_scope = first_scope_code + 0x0047;
+constexpr inline uint16_t battle_controller_scope = first_scope_code + 0x0048;
+constexpr inline uint16_t battle_this_province_scope = first_scope_code + 0x0049;
+constexpr inline uint16_t first_invalid_code = first_scope_code + 0x004A;
 
 
 inline constexpr int8_t data_sizes[] = {
@@ -1455,7 +1459,10 @@ constexpr inline uint16_t x_country_scope = first_scope_code + 0x0031;
 constexpr inline uint16_t x_neighbor_province_scope_state = first_scope_code + 0x0032;
 constexpr inline uint16_t x_provinces_in_variable_region_proper = first_scope_code + 0x0033;
 
-constexpr inline uint16_t first_invalid_code = first_scope_code + 0x0034;
+constexpr inline uint16_t battle_province_scope = first_scope_code + 0x0034;
+constexpr inline uint16_t battle_owner_scope = first_scope_code + 0x0035;
+constexpr inline uint16_t battle_controller_scope = first_scope_code + 0x0036;
+constexpr inline uint16_t first_invalid_code = first_scope_code + 0x0037;
 
 constexpr inline uint16_t placeholder_not_scope = code_mask;
 

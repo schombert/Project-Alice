@@ -1,4 +1,5 @@
 #include "effects.hpp"
+#include "battle_event_scope.hpp"
 #include "system_state.hpp"
 #include "ai.hpp"
 #include "demographics.hpp"
@@ -1252,6 +1253,34 @@ uint32_t es_from_scope_province(EFFECT_PARAMTERS) {
 }
 uint32_t es_from_scope_pop(EFFECT_PARAMTERS) {
 	return apply_subeffects(tval, ws, from_slot, this_slot, from_slot, r_hi, r_lo, els);
+}
+uint32_t es_battle_province_scope(EFFECT_PARAMTERS) {
+	auto province = event::battle_event_scope::province();
+	if(!province)
+		return 0;
+	auto target = trigger::to_generic(province);
+	switch(tval[0] & effect::code_mask) {
+	case effect::battle_owner_scope:
+		target = trigger::to_generic(ws.world.province_get_nation_from_province_ownership(province));
+		break;
+	case effect::battle_controller_scope:
+		target = trigger::to_generic(ws.world.province_get_nation_from_province_control(province));
+		break;
+	}
+	if(target == -1)
+		return 0;
+	if((tval[0] & effect::scope_has_limit) != 0) {
+		auto limit = trigger::payload(tval[2]).tr_id;
+		if(limit && !trigger::evaluate(ws, limit, target, this_slot, from_slot))
+			return 0;
+	}
+	return apply_subeffects(tval, ws, target, this_slot, from_slot, r_hi, r_lo, els);
+}
+uint32_t es_battle_this_province_scope(EFFECT_PARAMTERS) {
+	auto province = event::battle_event_scope::province();
+	if(!province)
+		return 0;
+	return apply_subeffects(tval, ws, primary_slot, trigger::to_generic(province), from_slot, r_hi, r_lo, els);
 }
 uint32_t es_sea_zone_scope(EFFECT_PARAMTERS) {
 	auto pid = fatten(ws.world, trigger::to_prov(primary_slot));
@@ -5538,7 +5567,11 @@ inline constexpr uint32_t(*effect_functions[])(EFFECT_PARAMTERS) = {
 		es_this_bounce_scope,//constexpr inline uint16_t this_bounce_scope = first_scope_code + 0x0042;
 		es_random_by_modifier_scope,//constexpr inline uint16_t random_by_modifier_scope = first_scope_code + 0x0043;
 		es_x_neighbor_province_scope_nation, // constexpr inline uint16_t x_neighbor_province_scope_nation = first_scope_code + 0x0044;
-	es_x_empty_neighbor_province_scope_nation // constexpr inline uint16_t x_empty_neighbor_province_scope_nation = first_scope_code + 0x0045;
+	es_x_empty_neighbor_province_scope_nation, // constexpr inline uint16_t x_empty_neighbor_province_scope_nation = first_scope_code + 0x0045;
+	es_battle_province_scope,
+	es_battle_province_scope,
+	es_battle_province_scope,
+	es_battle_this_province_scope,
 	// constexpr inline uint16_t first_invalid_code = first_scope_code + 0x0045;
 };
 

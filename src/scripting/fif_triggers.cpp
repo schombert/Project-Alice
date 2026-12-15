@@ -964,6 +964,12 @@ TRIGGER_FUNCTION(tf_from_scope) {
 	return result;
 }
 
+TRIGGER_FUNCTION(tf_battle_province_scope) {
+	// FIF's POP modifier evaluator has no battle event context.
+	return (tval[0] & trigger::code_mask) != trigger::battle_province_scope
+		&& (tval[0] & trigger::is_existence_scope) == 0 ? "true " : "false ";
+}
+
 TRIGGER_FUNCTION(tf_sea_zone_scope) {
 	std::string result;
 	result += "dup >r port_to @ "; // F T port -- source province on R
@@ -3659,6 +3665,9 @@ struct trigger_container {
 			tf_x_country_scope, //constexpr inline uint16_t x_country_scope = first_scope_code + 0x0031;
 			tf_x_neighbor_province_scope_state, //constexpr inline uint16_t x_neighbor_province_scope_state = first_scope_code + 0x0032;
 			tf_x_provinces_in_variable_region_proper, //constexpr inline uint16_t x_provinces_in_variable_region_proper = first_scope_code + 0x0033;
+			tf_battle_province_scope,
+			tf_battle_province_scope,
+			tf_battle_province_scope,
 	};
 };
 

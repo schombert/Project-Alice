@@ -90,6 +90,7 @@ std::unique_ptr<sys::state> load_testing_scenario_file_with_save(sys::network_mo
 #include "network_tests.cpp"
 #include "pathfinding_tests.cpp"
 #include "profiling_tests.cpp"
+#include "battle_on_action_tests.cpp"
 
 TEST_CASE("Dummy test", "[dummy test instance]") {
 	REQUIRE(1 + 1 == 2);
