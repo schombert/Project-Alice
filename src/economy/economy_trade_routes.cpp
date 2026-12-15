@@ -1258,7 +1258,7 @@ void fill_trade_buffers(
 			auto lost_modifier = std::max(0.f, 1.f - distance * trade_goods_lost_per_km);
 			auto sat = state.world.market_get_actual_probability_to_buy(origin, cid);
 			state.world.market_set_export(origin, cid, state.world.market_get_export(origin, cid) + sat * volume);
-			state.world.market_set_import(target, cid, state.world.market_get_export(target, cid) + sat * volume * lost_modifier);
+			state.world.market_set_import(target, cid, state.world.market_get_import(target, cid) + sat * volume * lost_modifier);
 			state.world.market_set_stockpile(target, cid, state.world.market_get_stockpile(target, cid) + sat * volume * lost_modifier);
 			if(presimulation && state.world.commodity_get_actually_exists_in_nature(cid)) {
 				state.world.market_set_stockpile(target, cid, state.world.market_get_stockpile(target, cid) + volume);
