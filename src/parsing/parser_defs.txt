@@ -579,7 +579,7 @@ unit_definition
 	weighted_value value      none             discard
 	priority       value      none             discard
 	max_strength   value      none             discard
-	limit_per_port value      none             discard
+	limit_per_port value      int              member
 	naval_icon     value      int              member
 	capital        value      bool             member
 	colonial_points value     int              member

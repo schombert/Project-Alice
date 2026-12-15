@@ -1053,6 +1053,7 @@ unit_hull;Hull ?G$x$
 unit_fire_range;Firing Range ?G$x$
 unit_supply_consumption;Supply Consumption ?R$x$
 unit_supply_load;Supplies Weight ?R$x$
+unit_naval_construction_limit;National shipbuilding limit (in service and queued): $x$/$y$
 unit_defence;Defence ?G$x$
 unit_discipline;Discipline ?G$x$
 unit_maneuver;Maneuver ?G$x$

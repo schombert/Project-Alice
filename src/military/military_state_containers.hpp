@@ -28,6 +28,7 @@ struct unit_definition : public sys::unit_variable_stats {
 
 	int32_t colonial_points = 0;
 	int32_t min_port_level = 0;
+	int32_t limit_per_port = -1;
 	int32_t supply_consumption_score = 0;
 
 	int32_t icon = 0;
@@ -53,6 +54,7 @@ static_assert(sizeof(unit_definition) ==
 	+ sizeof(unit_definition::supply_cost)
 	+ sizeof(unit_definition::colonial_points)
 	+ sizeof(unit_definition::min_port_level)
+	+ sizeof(unit_definition::limit_per_port)
 	+ sizeof(unit_definition::supply_consumption_score)
 	+ sizeof(unit_definition::icon)
 	+ sizeof(unit_definition::naval_icon)
