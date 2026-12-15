@@ -1,4 +1,5 @@
 #include "system_state.hpp"
+#include "adaptive_ve.hpp"
 #include "demographics.hpp"
 #include "economy_stats.hpp"
 #include "economy_trade_routes.hpp"
@@ -1030,26 +1031,32 @@ float state_factory_level(sys::state const& state, dcon::state_instance_id sid, 
 	return factory_size;
 }
 
-bool has_factory(sys::state const& state, dcon::province_id si) {
-	return true;
-	//auto crng = state.world.province_get_factory_construction(si);
-	//auto rng = state.world.province_get_factory_location(si);
-	//if((crng.begin() != crng.end()) || (rng.begin() != rng.end()))
-	//	return true;
-	//return false;
+static RELEASE_INLINE bool has_factory_in_province(dcon::data_container const& world, dcon::province_id province) {
+	auto factories = world.province_get_factory_location(province);
+	if(factories.begin() != factories.end())
+		return true;
+
+	auto constructions = world.province_get_factory_construction(province);
+	return constructions.begin() != constructions.end();
+}
+
+bool has_factory(sys::state const& state, dcon::province_id province) {
+	return province && has_factory_in_province(state.world, province);
 }
 
 bool has_factory(sys::state const& state, dcon::state_instance_id sid) {
-	return true;
-	//auto d = state.world.state_instance_get_definition(sid);
-	//for(auto p : state.world.state_definition_get_abstract_state_membership(d))
-	//	if(p.get_province().get_state_membership() == sid) {
-	//		if(has_factory(state, p.get_province()))
-	//			return true;
-	//	}
-	//return false;
-}
+	if(!sid)
+		return false;
 
+	auto definition = state.world.state_instance_get_definition(sid);
+	auto [begin, end] = state.world.state_definition_range_of_abstract_state_membership(definition);
+	for(auto it = begin; it != end; ++it) {
+		auto province = state.world.abstract_state_membership_get_province(*it);
+		if(state.world.province_get_state_membership(province) == sid && has_factory_in_province(state.world, province))
+			return true;
+	}
+	return false;
+}
 
 bool has_constructed_factory(sys::state const& state, dcon::state_instance_id s, dcon::factory_type_id ft) {
 	auto d = state.world.state_instance_get_definition(s);
