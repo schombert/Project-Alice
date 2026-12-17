@@ -7,8 +7,8 @@ $ErrorActionPreference = "Stop"
 
 $Repo = "C:\Users\Takis\source\repos\Project-Alice"
 #$Preset = "x64-release-windows-sse"
-#$Preset = "x64-release-windows"
-$Preset = "x64-optimize-windows"
+$Preset = "x64-release-windows"
+#$Preset = "x64-optimize-windows"
 $BuildDir = "$Repo\out\build\$Preset"
 $Generator = "Ninja"
 $Desktop = [Environment]::GetFolderPath("Desktop")
