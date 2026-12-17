@@ -6,7 +6,8 @@ $ErrorActionPreference = "Stop"
 # ==========================================
 
 $Repo = "C:\Users\Takis\source\repos\Project-Alice"
-$Preset = "x64-release-windows-sse"
+#$Preset = "x64-release-windows-sse"
+$Preset = "x64-release-windows"
 $BuildDir = "$Repo\out\build\$Preset"
 $Desktop = [Environment]::GetFolderPath("Desktop")
 $Output = Join-Path $Desktop "Project-Alice-ready"

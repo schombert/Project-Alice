@@ -5,14 +5,10 @@
 #include "nations_templates.hpp"
 #include "prng.hpp"
 #include "province_templates.hpp"
-#include "demographics_templates.hpp"
 #include "ve_scalar_extensions.hpp"
 #include "script_constants.hpp"
 #include "politics.hpp"
 #include "economy_stats.hpp"
-#include "economy.hpp"
-#include "money.hpp"
-#include "province.hpp"
 
 namespace trigger {
 
@@ -394,7 +390,7 @@ TRIGGER_FUNCTION(tf_x_neighbor_province_scope) {
 				if(*tval & trigger::is_existence_scope) {
 					auto accumulator = existence_accumulator(ws, tval, t_slot, f_slot);
 
-					for(auto adj : ws.world.province_get_province_adjacency_as_connected_provinces(prov_tag)) {
+					for(auto adj : ws.world.province_get_province_adjacency(prov_tag)) {
 						if((adj.get_type() & province::border::impassible_bit) == 0) {
 							auto other = adj.get_connected_provinces(prov_tag == adj.get_connected_provinces(0) ? 1 : 0).id;
 							accumulator.add_value(to_generic(other));
@@ -406,7 +402,7 @@ TRIGGER_FUNCTION(tf_x_neighbor_province_scope) {
 				} else {
 					auto accumulator = universal_accumulator(ws, tval, t_slot, f_slot);
 
-					for(auto adj : ws.world.province_get_province_adjacency_as_connected_provinces(prov_tag)) {
+					for(auto adj : ws.world.province_get_province_adjacency(prov_tag)) {
 						if((adj.get_type() & province::border::impassible_bit) == 0) {
 							auto other = adj.get_connected_provinces(prov_tag == adj.get_connected_provinces(0) ? 1 : 0).id;
 							accumulator.add_value(to_generic(other));
@@ -429,7 +425,7 @@ TRIGGER_FUNCTION(tf_x_neighbor_province_scope_state) {
 
 				for(auto p : ws.world.state_definition_get_abstract_state_membership(ws.world.state_instance_get_definition(state_tag))) {
 					if(p.get_province().get_state_membership() == state_tag) {
-						for(auto adj : p.get_province().get_province_adjacency_as_connected_provinces()) {
+						for(auto adj : p.get_province().get_province_adjacency()) {
 							if((adj.get_type() & province::border::impassible_bit) == 0) {
 								auto other = (p.get_province() == adj.get_connected_provinces(0)) ? adj.get_connected_provinces(1).id : adj.get_connected_provinces(0).id;
 								if(std::find(vadj.begin(), vadj.end(), other) == vadj.end())
@@ -729,12 +725,6 @@ TRIGGER_FUNCTION(tf_x_core_scope_nation) {
 			[&ws, tval](int32_t p_slot, int32_t t_slot, int32_t f_slot) {
 				auto nid = fatten(ws.world, to_nation(p_slot));
 				auto ident = nid.get_identity_holder_as_nation().get_identity();
-
-				auto cores = ident.get_core();
-				// For compliance with expected v2 trigger behaviour
-				if(cores.end() == cores.begin()) {
-					return false;
-				}
 
 				if(*tval & trigger::is_existence_scope) {
 					auto accumulator = existence_accumulator(ws, tval, t_slot, f_slot);
@@ -1244,7 +1234,7 @@ TRIGGER_FUNCTION(tf_has_empty_adjacent_state_province) {
 				auto pid = to_prov(p_slot);
 				auto acc = empty_province_accumulator(ws);
 
-				for(auto p : ws.world.province_get_province_adjacency_as_connected_provinces(pid)) {
+				for(auto p : ws.world.province_get_province_adjacency(pid)) {
 					auto other = p.get_connected_provinces(0) == pid ? p.get_connected_provinces(1) : p.get_connected_provinces(0);
 					acc.add_value(to_generic(other));
 					if(acc.result)
@@ -1278,7 +1268,7 @@ TRIGGER_FUNCTION(tf_has_empty_adjacent_state_state) {
 
 				for(auto sp : ws.world.state_definition_get_abstract_state_membership(region_id)) {
 					if(sp.get_province().get_nation_from_province_ownership() == region_owner) {
-						for(auto p : ws.world.province_get_province_adjacency_as_connected_provinces(sp.get_province())) {
+						for(auto p : ws.world.province_get_province_adjacency(sp.get_province())) {
 							auto other =
 									p.get_connected_provinces(0) == sp.get_province() ? p.get_connected_provinces(1) : p.get_connected_provinces(0);
 							acc.add_value(to_generic(other));
@@ -2211,40 +2201,40 @@ TRIGGER_FUNCTION(tf_continent_pop_from) {
 }
 TRIGGER_FUNCTION(tf_casus_belli_tag) {
 	auto tag_holder = ws.world.national_identity_get_nation_from_identity_holder(trigger::payload(tval[1]).tag_id);
-	auto result = ve::apply([&ws, tag_holder](dcon::nation_id n) { return military::can_use_cb_against<false>(ws, n, tag_holder); },
+	auto result = ve::apply([&ws, tag_holder](dcon::nation_id n) { return military::can_use_cb_against(ws, n, tag_holder); },
 			to_nation(primary_slot));
 	return compare_to_true(tval[0], result);
 }
 TRIGGER_FUNCTION(tf_casus_belli_from) {
 	auto result =
-			ve::apply([&ws](dcon::nation_id n, dcon::nation_id target) { return military::can_use_cb_against<false>(ws, n, target); },
+			ve::apply([&ws](dcon::nation_id n, dcon::nation_id target) { return military::can_use_cb_against(ws, n, target); },
 					to_nation(primary_slot), to_nation(from_slot));
 	return compare_to_true(tval[0], result);
 }
 TRIGGER_FUNCTION(tf_casus_belli_this_nation) {
 	auto result =
-			ve::apply([&ws](dcon::nation_id n, dcon::nation_id target) { return military::can_use_cb_against<false>(ws, n, target); },
+			ve::apply([&ws](dcon::nation_id n, dcon::nation_id target) { return military::can_use_cb_against(ws, n, target); },
 					to_nation(primary_slot), to_nation(this_slot));
 	return compare_to_true(tval[0], result);
 }
 TRIGGER_FUNCTION(tf_casus_belli_this_state) {
 	auto owner = ws.world.state_instance_get_nation_from_state_ownership(to_state(this_slot));
 	auto result =
-			ve::apply([&ws](dcon::nation_id n, dcon::nation_id target) { return military::can_use_cb_against<false>(ws, n, target); },
+			ve::apply([&ws](dcon::nation_id n, dcon::nation_id target) { return military::can_use_cb_against(ws, n, target); },
 					to_nation(primary_slot), owner);
 	return compare_to_true(tval[0], result);
 }
 TRIGGER_FUNCTION(tf_casus_belli_this_province) {
 	auto owner = ws.world.province_get_nation_from_province_ownership(to_prov(this_slot));
 	auto result =
-			ve::apply([&ws](dcon::nation_id n, dcon::nation_id target) { return military::can_use_cb_against<false>(ws, n, target); },
+			ve::apply([&ws](dcon::nation_id n, dcon::nation_id target) { return military::can_use_cb_against(ws, n, target); },
 					to_nation(primary_slot), owner);
 	return compare_to_true(tval[0], result);
 }
 TRIGGER_FUNCTION(tf_casus_belli_this_pop) {
 	auto owner = nations::owner_of_pop(ws, to_pop(this_slot));
 	auto result =
-			ve::apply([&ws](dcon::nation_id n, dcon::nation_id target) { return military::can_use_cb_against<false>(ws, n, target); },
+			ve::apply([&ws](dcon::nation_id n, dcon::nation_id target) { return military::can_use_cb_against(ws, n, target); },
 					to_nation(primary_slot), owner);
 	return compare_to_true(tval[0], result);
 }
@@ -2252,7 +2242,8 @@ TRIGGER_FUNCTION(tf_military_access_tag) {
 	auto holder = ws.world.national_identity_get_nation_from_identity_holder(trigger::payload(tval[1]).tag_id);
 	auto result = ve::apply(
 			[&ws, holder](dcon::nation_id n) {
-				return military::has_military_access_to(ws, n, holder);
+				return ws.world.unilateral_relationship_get_military_access(
+						ws.world.get_unilateral_relationship_by_unilateral_pair(holder, n));
 			},
 			to_nation(primary_slot));
 	return compare_to_true(tval[0], result);
@@ -2260,7 +2251,8 @@ TRIGGER_FUNCTION(tf_military_access_tag) {
 TRIGGER_FUNCTION(tf_military_access_from) {
 	auto result = ve::apply(
 			[&ws](dcon::nation_id n, dcon::nation_id t) {
-				return military::has_military_access_to(ws, n, t);
+				return ws.world.unilateral_relationship_get_military_access(
+						ws.world.get_unilateral_relationship_by_unilateral_pair(t, n));
 			},
 			to_nation(primary_slot), to_nation(from_slot));
 	return compare_to_true(tval[0], result);
@@ -2268,7 +2260,8 @@ TRIGGER_FUNCTION(tf_military_access_from) {
 TRIGGER_FUNCTION(tf_military_access_this_nation) {
 	auto result = ve::apply(
 			[&ws](dcon::nation_id n, dcon::nation_id t) {
-				return military::has_military_access_to(ws, n, t);
+				return ws.world.unilateral_relationship_get_military_access(
+						ws.world.get_unilateral_relationship_by_unilateral_pair(t, n));
 			},
 			to_nation(primary_slot), to_nation(this_slot));
 	return compare_to_true(tval[0], result);
@@ -2277,7 +2270,8 @@ TRIGGER_FUNCTION(tf_military_access_this_state) {
 	auto owner = ws.world.state_instance_get_nation_from_state_ownership(to_state(this_slot));
 	auto result = ve::apply(
 			[&ws](dcon::nation_id n, dcon::nation_id t) {
-				return military::has_military_access_to(ws, n, t);
+				return ws.world.unilateral_relationship_get_military_access(
+						ws.world.get_unilateral_relationship_by_unilateral_pair(t, n));
 			},
 			to_nation(primary_slot), owner);
 	return compare_to_true(tval[0], result);
@@ -2286,7 +2280,8 @@ TRIGGER_FUNCTION(tf_military_access_this_province) {
 	auto owner = ws.world.province_get_nation_from_province_ownership(to_prov(this_slot));
 	auto result = ve::apply(
 			[&ws](dcon::nation_id n, dcon::nation_id t) {
-				return military::has_military_access_to(ws, n, t);
+				return ws.world.unilateral_relationship_get_military_access(
+						ws.world.get_unilateral_relationship_by_unilateral_pair(t, n));
 			},
 			to_nation(primary_slot), owner);
 	return compare_to_true(tval[0], result);
@@ -2295,7 +2290,8 @@ TRIGGER_FUNCTION(tf_military_access_this_pop) {
 	auto owner = nations::owner_of_pop(ws, to_pop(this_slot));
 	auto result = ve::apply(
 			[&ws](dcon::nation_id n, dcon::nation_id t) {
-				return military::has_military_access_to(ws, n, t);
+				return ws.world.unilateral_relationship_get_military_access(
+						ws.world.get_unilateral_relationship_by_unilateral_pair(t, n));
 			},
 			to_nation(primary_slot), owner);
 	return compare_to_true(tval[0], result);
@@ -2818,7 +2814,7 @@ TRIGGER_FUNCTION(tf_total_amount_of_divisions) {
 	return compare_values(tval[0], ws.world.nation_get_active_regiments(to_nation(primary_slot)), int32_t(tval[1]));
 }
 TRIGGER_FUNCTION(tf_money) {
-	return compare_values(tval[0], ws.world.nation_get_treasury(to_nation(primary_slot)),
+	return compare_values(tval[0], ws.world.nation_get_stockpiles(to_nation(primary_slot), economy::money),
 			read_float_from_payload(tval + 1));
 }
 TRIGGER_FUNCTION(tf_suppression_points) {
@@ -2826,7 +2822,7 @@ TRIGGER_FUNCTION(tf_suppression_points) {
 			read_float_from_payload(tval + 1));
 }
 TRIGGER_FUNCTION(tf_money_province) {
-	return compare_values(tval[0], ws.world.nation_get_treasury(ws.world.province_get_nation_from_province_ownership(to_prov(primary_slot))),
+	return compare_values(tval[0], ws.world.nation_get_stockpiles(ws.world.province_get_nation_from_province_ownership(to_prov(primary_slot)), economy::money),
 			read_float_from_payload(tval + 1));
 }
 TRIGGER_FUNCTION(tf_lost_national) {
@@ -3483,7 +3479,7 @@ TRIGGER_FUNCTION(tf_has_empty_adjacent_province) {
 	auto result = ve::apply(
 			[&ws](dcon::province_id p) {
 				auto acc = empty_province_accumulator(ws);
-				for(auto a : ws.world.province_get_province_adjacency_as_connected_provinces(p)) {
+				for(auto a : ws.world.province_get_province_adjacency(p)) {
 					auto other = a.get_connected_provinces(0) != p ? a.get_connected_provinces(0) : a.get_connected_provinces(1);
 					acc.add_value(to_generic(other));
 					if(acc.result)
@@ -4840,10 +4836,6 @@ TRIGGER_FUNCTION(tf_is_liberation_crisis) {
 	auto first_wg = ws.crisis_attacker_wargoals.at(0);
 	return compare_to_true(tval[0], first_wg.cb == ws.military_definitions.crisis_liberate);
 }
-TRIGGER_FUNCTION(tf_is_colonial_crisis) {
-	auto first_wg = ws.crisis_attacker_wargoals.at(0); // both attacker and defender will have the crisis_colony wargoal added as the first
-	return compare_to_true(tval[0], first_wg.cb == ws.military_definitions.crisis_colony);
-}
 TRIGGER_FUNCTION(tf_is_claim_crisis) {
 	// What exactly is a claim crisis?
 	// assert(false && "Claim crisis is not part of PA");
@@ -5632,7 +5624,7 @@ TRIGGER_FUNCTION(tf_variable_pop_type_name_pop) {
 }
 TRIGGER_FUNCTION(tf_variable_good_name) {
 	auto good = payload(tval[1]).com_id;
-	auto amount = ws.world.nation_get_total_stockpiles(to_nation(primary_slot), good);
+	auto amount = ws.world.nation_get_stockpiles(to_nation(primary_slot), good);
 	return compare_values(tval[0], amount, read_float_from_payload(tval + 2));
 }
 TRIGGER_FUNCTION(tf_religion_nation) {

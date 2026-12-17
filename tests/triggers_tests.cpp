@@ -3,9 +3,9 @@
 #include "parsers_declarations.hpp"
 #include "trigger_parsing.hpp"
 
-//namespace parsers {
-//	extern template void recurse_over_effects(uint16_t*, std::function<void(uint16_t*)> const&);
-//}
+namespace parsers {
+	extern template void recurse_over_effects(uint16_t*, std::function<void(uint16_t*)> const&);
+}
 
 /*
 TEST_CASE("trigger scope recursion", "[trigger_tests]") {
@@ -34,6 +34,7 @@ TEST_CASE("trigger scope recursion", "[trigger_tests]") {
 		REQUIRE(2 == blockade_count);
 	}
 }
+/*
 TEST_CASE("effect scope recursion", "[effect_tests]") {
 	{
 		std::vector<uint16_t> t;

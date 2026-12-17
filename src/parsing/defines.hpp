@@ -674,16 +674,16 @@
 	LUA_DEFINES_LIST_ELEMENT(alice_auto_hire_generals, 1.00000)                                                                   \
 	LUA_DEFINES_LIST_ELEMENT(alice_ai_offensive_strength_overestimate, 1.000000) \
 	LUA_DEFINES_LIST_ELEMENT(alice_military_score_leadership_factor, 1.000000) \
-	LUA_DEFINES_LIST_ELEMENT(alice_lf_needs_scale, 4.000000) \
+	LUA_DEFINES_LIST_ELEMENT(alice_lf_needs_scale, 1.000000) \
 	LUA_DEFINES_LIST_ELEMENT(alice_ev_needs_scale, 1.000000) \
 	LUA_DEFINES_LIST_ELEMENT(alice_lx_needs_scale, 1.000000) \
 	LUA_DEFINES_LIST_ELEMENT(alice_max_event_iterations, 8.000000) \
-	LUA_DEFINES_LIST_ELEMENT(alice_needs_scaling_factor, 200000.000000) \
+	LUA_DEFINES_LIST_ELEMENT(alice_needs_scaling_factor, 400000.000000) \
 	LUA_DEFINES_LIST_ELEMENT(alice_factory_per_level_employment, 10000.0) \
 	LUA_DEFINES_LIST_ELEMENT(alice_domestic_investment_multiplier, 50.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_rgo_boost, 1.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_base_rgo_employment_bonus, 1.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_base_rgo_efficiency_bonus, 1.25) \
+	LUA_DEFINES_LIST_ELEMENT(alice_rgo_boost, 2.0) \
+	LUA_DEFINES_LIST_ELEMENT(alice_base_rgo_employment_bonus, 5000.0) \
+	LUA_DEFINES_LIST_ELEMENT(alice_base_rgo_efficiency_bonus, 5.00) \
 	LUA_DEFINES_LIST_ELEMENT(alice_inputs_base_factor_artisans, 1.01) \
 	LUA_DEFINES_LIST_ELEMENT(alice_output_base_factor_artisans, 0.99) \
 	LUA_DEFINES_LIST_ELEMENT(alice_inputs_base_factor, 1.0) \
@@ -701,18 +701,18 @@
 	LUA_DEFINES_LIST_ELEMENT(alice_needs_ev_spend, 0.45) \
 	LUA_DEFINES_LIST_ELEMENT(alice_needs_lx_spend, 0.50) \
 	LUA_DEFINES_LIST_ELEMENT(alice_sat_delay_factor, 0.1) \
-	LUA_DEFINES_LIST_ELEMENT(alice_need_drift_speed, 0.0001) \
+	LUA_DEFINES_LIST_ELEMENT(alice_need_drift_speed, 0.01) \
 	LUA_DEFINES_LIST_ELEMENT(alice_disable_divergent_any_country_effect, 0.0) \
 	LUA_DEFINES_LIST_ELEMENT(alice_unciv_civ_forbid_war, 0.0) \
 	LUA_DEFINES_LIST_ELEMENT(alice_ideology_base_change_rate, 1.0) \
 	LUA_DEFINES_LIST_ELEMENT(alice_nurture_religion_assimilation, 0.0) \
 	LUA_DEFINES_LIST_ELEMENT(alice_surrender_on_cores_lost, 0.0) \
 	LUA_DEFINES_LIST_ELEMENT(alice_artificial_gp_limitant, 0.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_rename_dont_use_localisation, 0.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_spherelings_only_ally_sphere, 0.0) \
+ 	LUA_DEFINES_LIST_ELEMENT(alice_rename_dont_use_localisation, 0.0) \
+ 	LUA_DEFINES_LIST_ELEMENT(alice_spherelings_only_ally_sphere, 0.0) \
 	LUA_DEFINES_LIST_ELEMENT(alice_overseas_mil, 0.035) \
 	LUA_DEFINES_LIST_ELEMENT(alice_militancy_decay, 0.015) \
-	LUA_DEFINES_LIST_ELEMENT(alice_rgo_per_size_employment, 10000.0) \
+	LUA_DEFINES_LIST_ELEMENT(alice_rgo_per_size_employment, 40000.0) \
 	LUA_DEFINES_LIST_ELEMENT(alice_rgo_generate_distribution, 1.0) \
 	LUA_DEFINES_LIST_ELEMENT(alice_eval_ai_mil_everyday, 0.0) \
 	LUA_DEFINES_LIST_ELEMENT(alice_allow_subjects_declare_wars, 0.0) \
@@ -733,7 +733,7 @@
 	LUA_DEFINES_LIST_ELEMENT(alice_crisis_per_wg_ratio, 0.1) \
 	LUA_DEFINES_LIST_ELEMENT(alice_crisis_unciv_stubbornness, 1.0) \
 	LUA_DEFINES_LIST_ELEMENT(alice_state_transfer_limits, 0.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_secondary_rgos_min_employment, 1000.0) \
+	LUA_DEFINES_LIST_ELEMENT(alice_secondary_rgos_min_employment, 100.0) \
 	LUA_DEFINES_LIST_ELEMENT(alice_reg_move_to_reserve_org, 0.1) \
 	LUA_DEFINES_LIST_ELEMENT(alice_reg_move_to_reserve_str, 0.0) \
 	LUA_DEFINES_LIST_ELEMENT(alice_reg_deploy_from_reserve_org, 0.1) \
@@ -754,7 +754,6 @@
 	LUA_DEFINES_LIST_ELEMENT(alice_max_starvation_degrowth, 0.0012) \
 	LUA_DEFINES_LIST_ELEMENT(alice_army_sea_transport_attrition, 2.5) \
 	LUA_DEFINES_LIST_ELEMENT(alice_fort_siege_attrition_per_level, 0.35) \
-	LUA_DEFINES_LIST_ELEMENT(alice_fort_mil_tactics_discipline_per_level, 0.1) \
 	LUA_DEFINES_LIST_ELEMENT(alice_attrition_war_exhaustion, 1.5) \
 	LUA_DEFINES_LIST_ELEMENT(alice_army_marching_hours_per_day, 5.0) \
 	LUA_DEFINES_LIST_ELEMENT(alice_navy_sailing_hours_per_day, 20.0) \
@@ -766,36 +765,11 @@
 	LUA_DEFINES_LIST_ELEMENT(alice_military_spending_trigger_div, 1.35) \
 	LUA_DEFINES_LIST_ELEMENT(alice_social_spending_trigger_div, 2.5) \
 	LUA_DEFINES_LIST_ELEMENT(alice_can_goto_war_against_spherelord_default_setting, 1.0) \
+	LUA_DEFINES_LIST_ELEMENT(alice_allow_partial_retreat_default_setting, 0.0) \
 	LUA_DEFINES_LIST_ELEMENT(alice_fog_of_war_default_setting, 1.0) \
 	LUA_DEFINES_LIST_ELEMENT(alice_auto_concession_peace_default_setting, 1.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_command_units_default_setting, 0.0) \
 	LUA_DEFINES_LIST_ELEMENT(alice_render_on_map_generals, 0.0) \
 	LUA_DEFINES_LIST_ELEMENT(alice_economy_presim_days, 730.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_combat_min_dice_roll, 0.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_combat_max_dice_roll, 9.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_base_land_supply_speed, 0.1) \
-	LUA_DEFINES_LIST_ELEMENT(alice_base_naval_supply_speed, 0.4) \
-	LUA_DEFINES_LIST_ELEMENT(alice_fastest_land_unit_supply_speed_mult, 1.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_fastest_transport_unit_supply_speed_mult, 1.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_sea_base_supply_thoughput, 1000.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_land_base_supply_thoughput , 0.1) \
-	LUA_DEFINES_LIST_ELEMENT(alice_supply_throughput_per_km_land_supply_speed, 1.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_supply_throughput_per_km_naval_supply_speed, 1.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_supply_throughput_infrastructure, 30.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_army_supply_throughput_blockade_threshold, 0.9) \
-	LUA_DEFINES_LIST_ELEMENT(alice_navy_port_supply_capacity_blockade_threshold, 10.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_base_land_supply_loss, 2.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_base_sea_supply_loss, 0.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_control_level_supply_loss, -2.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_militancy_supply_loss, 2.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_hostile_army_supply_loss, 0.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_max_supply_route_loss, 0.50) \
-	LUA_DEFINES_LIST_ELEMENT(alice_base_port_supply_capacity, 0.1) \
-	LUA_DEFINES_LIST_ELEMENT(alice_naval_base_port_supply_capacity, 5.0) \
-	LUA_DEFINES_LIST_ELEMENT(alice_civilian_port_throughput_capacity , 0.2) \
-	LUA_DEFINES_LIST_ELEMENT(alice_supply_throughput_from_movement_cost_mult, 2.5) \
-	LUA_DEFINES_LIST_ELEMENT(alice_supply_throughput_from_movement_cost_max_penalty, -0.95) \
-	LUA_DEFINES_LIST_ELEMENT(alice_trade_route_score_multiplier, 1.0) \
 
 // scales the needs values so that they are needs per this many pops
 // this value was arrived at by looking at farmers: 40'000 farmers produces enough grain to satisfy about 2/3
@@ -811,7 +785,6 @@ struct defines {
 	LUA_DEFINES_LIST
 #undef LUA_DEFINES_LIST_ELEMENT
 
-		bool operator==(const defines& other) const = default;
 		void assign_define(sys::state& state, int32_t line, std::string_view key, float v, parsers::error_handler& err);
 	void parse_line(sys::state& state, int32_t line, std::string_view data, parsers::error_handler& err);
 	void parse_file(sys::state& state, std::string_view data, parsers::error_handler& err);

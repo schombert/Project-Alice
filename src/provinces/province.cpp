@@ -1,6 +1,6 @@
 #include "province.hpp"
 #include "province_templates.hpp"
-#include "dcon_generated_ids.hpp"
+#include "dcon_generated.hpp"
 #include "demographics.hpp"
 #include "nations.hpp"
 #include "system_state.hpp"
@@ -10,45 +10,12 @@
 #include "prng.hpp"
 #include "triggers.hpp"
 #include "economy_stats.hpp"
-#include "events.hpp"
-#include "economy_templates.hpp"
-#include "economy.hpp"
 #include <set>
-#include "economy.hpp"
-#include "military_templates.hpp"
-#include "logistics.hpp"
-#include "construction.hpp"
 
 namespace province {
 
 template auto is_overseas<ve::tagged_vector<dcon::province_id>>(sys::state const&, ve::tagged_vector<dcon::province_id>);
-template void for_each_province_in_state_instance<std::function<void(dcon::province_id)>>(sys::state const &, dcon::state_instance_id, std::function<void(dcon::province_id)> const&);
-
-bool is_sea(const sys::state& state, dcon::province_id prov) {
-	return state.province_definitions.first_sea_province.index() <= prov.index();
-}
-
-bool is_land(const sys::state& state, dcon::province_id prov) {
-	return !is_sea(state, prov);
-}
-
-bool prov_is_coastal(const sys::state& state, dcon::province_id prov) {
-	return bool(state.world.province_get_port_to(prov));
-}
-
-bool adj_is_coastal(const sys::state& state, dcon::province_adjacency_id adj) {
-	return bool(state.world.province_adjacency_get_type(adj) & province::border::coastal_bit);
-}
-
-bool is_port_connected_to(const sys::state& state, dcon::province_id port, dcon::province_id port_to) {
-	return state.world.province_get_port_to(port) == port_to;
-}
-
-float movement_cost(const sys::state& state, dcon::province_id prov) {
-	return std::max(state.world.province_get_modifier_values(prov, sys::provincial_mod_offsets::movement_cost), 0.01f);
-
-}
-
+template void for_each_province_in_state_instance<std::function<void(dcon::province_id)>>(sys::state&, dcon::state_instance_id, std::function<void(dcon::province_id)> const&);
 
 bool is_overseas(sys::state const& state, dcon::province_id ids) {
 	auto owners = state.world.province_get_nation_from_province_ownership(ids);
@@ -61,15 +28,11 @@ bool nations_are_adjacent(sys::state& state, dcon::nation_id a, dcon::nation_id 
 	auto it = state.world.get_nation_adjacency_by_nation_adjacency_pair(a, b);
 	return bool(it);
 }
-bool provinces_are_adjacent(const sys::state& state, dcon::province_id a, dcon::province_id b) {
-	auto adj =  state.world.get_province_adjacency_by_province_pair(a, b);
-	return bool(adj);
-}
 
-bool province_is_deep_waters(const sys::state& state, dcon::province_id prov) {
+bool province_is_deep_waters(sys::state& state, dcon::province_id prov) {
 	assert(prov.index() >= state.province_definitions.first_sea_province.index());
 	
-	for(auto adj : state.world.province_get_province_adjacency_as_connected_provinces(prov)) {
+	for(auto adj : state.world.province_get_province_adjacency(prov)) {
 		auto indx = adj.get_connected_provinces(0).id != prov ? 0 : 1;
 		auto adj_prov = adj.get_connected_provinces(indx);
 		if(adj_prov.id.index() < state.province_definitions.first_sea_province.index()) {
@@ -80,10 +43,10 @@ bool province_is_deep_waters(const sys::state& state, dcon::province_id prov) {
 
 }
 
-bool sea_province_is_adjacent_to_accessible_coast(const sys::state& state, dcon::province_id prov, dcon::nation_id nation) {
+bool sea_province_is_adjacent_to_accessible_coast(sys::state& state, dcon::province_id prov, dcon::nation_id nation) {
 	assert(prov.index() >= state.province_definitions.first_sea_province.index());
 
-	for(auto adj : state.world.province_get_province_adjacency_as_connected_provinces(prov)) {
+	for(auto adj : state.world.province_get_province_adjacency(prov)) {
 		auto indx = adj.get_connected_provinces(0).id != prov ? 0 : 1;
 		auto adj_prov = adj.get_connected_provinces(indx);
 		if(adj_prov.id.index() < state.province_definitions.first_sea_province.index()) {
@@ -130,7 +93,7 @@ void update_connected_regions(sys::state& state) {
 					found_coast = found_coast || state.world.province_get_is_coast(current_id);
 
 					state.world.province_set_connected_region_id(current_id, current_fill_id);
-					for(auto rel : state.world.province_get_province_adjacency_as_connected_provinces(current_id)) {
+					for(auto rel : state.world.province_get_province_adjacency(current_id)) {
 						if((rel.get_type() & (province::border::coastal_bit | province::border::impassible_bit)) ==
 								0) { // not entering sea, not impassible
 							auto owner_a = rel.get_connected_provinces(0).get_nation_from_province_ownership();
@@ -174,7 +137,7 @@ void update_connected_regions(sys::state& state) {
 					to_fill_list.pop_back();
 
 					state.world.province_set_connected_coast_id(current_id, current_fill_id);
-					for(auto rel : state.world.province_get_province_adjacency_as_connected_provinces(current_id)) {
+					for(auto rel : state.world.province_get_province_adjacency(current_id)) {
 						if(
 							(
 								rel.get_type()
@@ -204,264 +167,323 @@ void update_connected_regions(sys::state& state) {
 	}
 
 
-	auto const & border_edges = state.map_state.map_data.border_edges;
-	auto const& border_nodes = state.map_state.map_data.border_nodes;
-	auto const& province_border_vertices = state.map_state.map_data.province_border_vertices;
-	auto& national_border_starts = state.map_state.map_data.national_border_starts;
-	auto& national_border_counts = state.map_state.map_data.national_border_counts;
-	auto& national_border_vertices = state.map_state.map_data.national_border_vertices;
+	static ankerl::unordered_dense::map<dcon::province_id::value_base_t, std::vector<std::pair<size_t, size_t>>> province_to_borders{ };
+	if(province_to_borders.empty()) {
+		for(size_t i = 0; i < state.map_state.map_data.borders.size(); i++) {
+			auto& border = state.map_state.map_data.borders[i];
+			auto adj = border.adj;
+			auto A = state.world.province_adjacency_get_connected_provinces(adj, 0);
+			auto B = state.world.province_adjacency_get_connected_provinces(adj, 1);
 
-	for(uint8_t group_idx = 0; group_idx < map::national_groups_count; group_idx++) {
-		if (state.map_state.map_data.national_group_is_clean[group_idx]) continue;
-		national_border_starts[group_idx].clear();
-		national_border_counts[group_idx].clear();
-		national_border_vertices[group_idx].clear();
+			auto query_result_A = province_to_borders.find(A.value);
+			if(query_result_A == province_to_borders.end()) {
+				province_to_borders[A.value] = {{ i, 0 }};
+			} else {
+				query_result_A->second.push_back({ i, 0 });
+			}
+
+			auto query_result_B = province_to_borders.find(B.value);
+			if(query_result_B == province_to_borders.end()) {
+				province_to_borders[B.value] = {{ i, 1 }};
+			} else {
+				query_result_B->second.push_back({ i, 1 });
+			}
+		}
 	}
 
-	//sys::state const& const_state = state;
-
-	auto good_nation_border = [&state = std::as_const(state), &border_edges](map::border_edge const & edge) {
-		auto p_left = edge.associated_province;
-		auto n_left = state.world.province_get_nation_from_province_ownership(p_left);
-		bool left_is_sea = p_left.index() >= state.province_definitions.first_sea_province.index() || !p_left;
-
-		if(state.map_state.map_data.national_group_is_clean[map::nation_to_group(state, n_left, left_is_sea)]) {
-			return false;
-		}
-
-		if(edge.sibling == -1) {
-			return false;
-		}
-
-		auto& sibling = border_edges[edge.sibling];
-		auto p_right = sibling.associated_province;
-		auto n_right = state.world.province_get_nation_from_province_ownership(p_right);
-
-		//bool coast = false;
-
-		bool rigth_is_sea = state.province_definitions.first_sea_province.index() <= p_right.index() || !p_right;
-
-		if((!rigth_is_sea) != (!left_is_sea)) {
-			return true;
-		}
-
-		if(n_left == n_right) {
-			return false;
-		}
-
-		return true;
-	};
-
-	auto nation_border = [&state = std::as_const(state)](map::border_edge const & edge, dcon::nation_id n, bool sea) {
-		auto p_left = edge.associated_province;
-		auto n_left = state.world.province_get_nation_from_province_ownership(p_left);
-
-		bool local_sea = p_left.index() >= state.province_definitions.first_sea_province.index() || !p_left;
-
-		if(sea) {
-			return sea == local_sea;
-		} else {
-			if(local_sea) {
-				return false;
-			}
-		}
-		return n_left == n;
-	};
-
-
-	auto weave_nation_border =
-	[
-		&state = std::as_const(state),
-		&good_nation_border,
-		&nation_border,
-		&province_border_vertices,
-		&border_nodes,
-		&border_edges
-	]
-	(
-		map::border_edge const & edge,
-		bool sea,
-		std::vector<map::textured_line_vertex_b_enriched_with_province_index>& target_vertices,
-		std::vector<GLsizei> const& target_starts,
-		std::vector<GLsizei> const& target_counts,
-		uint8_t validation_group,
-		bool& first
-	) {
-		if(!good_nation_border(edge)) {
-			return;
-		}
-		auto p_left = edge.associated_province;
-		auto n_left = state.world.province_get_nation_from_province_ownership(p_left);
-		bool local_sea = p_left.index() >= state.province_definitions.first_sea_province.index() || !p_left;
-		assert(sea == local_sea);
-		auto nat_group = map::nation_to_group(state, n_left, sea);
-		assert(validation_group == nat_group);
-
-		// weave previous edge into it
-
-		auto old_size = target_vertices.size();
-		if(first) {
-			old_size += 2;
-		}
-		for(auto k = edge.offset; k < edge.offset + edge.count; k++) {
-		//for(auto k = edge.offset; k < edge.offset + 2; k++) {
-			assert((int)province_border_vertices.size() > k);
-			assert (k >= 0);
-			assert((size_t)(int)(province_border_vertices.size()) == province_border_vertices.size());
-			target_vertices.push_back(province_border_vertices[k]);
-			if(first) {
-				target_vertices.push_back(province_border_vertices[k]);
-				target_vertices.push_back(province_border_vertices[k]);
-				first = false;
-			}
-		}
-		auto& origin_node = border_nodes[edge.node_start];
-		for(uint8_t j = 0; j < origin_node.in_count; j++) {
-			auto& previous_edge = border_edges[origin_node.edges_in[j]];
-			if(!good_nation_border(previous_edge)) continue;
-			if(!nation_border(previous_edge, n_left, sea)) continue;
-			target_vertices[old_size].previous_point = province_border_vertices[previous_edge.offset + previous_edge.count - 4].position;
-			target_vertices[old_size + 1].previous_point = province_border_vertices[previous_edge.offset + previous_edge.count - 3].position;
-		}
-
-		auto& final_node = border_nodes[edge.node_end];
-		for(uint8_t j = 0; j < final_node.out_count; j++) {
-			auto& next_edge = border_edges[final_node.edges_out[j]];
-			if(!good_nation_border(next_edge)) continue;
-			if(!nation_border(next_edge, n_left, sea)) continue;
-			target_vertices[target_vertices.size() - 1].next_point = province_border_vertices[next_edge.offset + 3].position;
-			target_vertices[target_vertices.size() - 2].next_point = province_border_vertices[next_edge.offset + 2].position;
-		}
-	};
-
-	// start with filling the vertices buffer with long border "snakes"
-
-	std::vector<uint8_t> visited_edges;
-	visited_edges.resize(border_edges.size());
-
-	for(size_t idx = 0; idx < border_edges.size(); idx++) {
-		if(visited_edges[idx]) {
-			continue;
-		}
-		if(!good_nation_border(border_edges[idx])) {
-			visited_edges[idx] = 1;
+	// start chaining borders:
+	for(size_t i = 0; i < state.map_state.map_data.borders.size(); i++) {
+		auto& border = state.map_state.map_data.borders[i];
+		if(border.count == 0) {
 			continue;
 		}
 
+		auto border_start_A = border.start_index;
+		auto border_end_A = border.start_index + border.count / 2 - 2;
+		auto border_start_B = border.start_index + border.count / 2;
+		auto border_end_B = border.start_index + border.count - 2;
 
-		auto& edge = border_edges[idx];
-		auto p_left = edge.associated_province;
+		auto A = province::from_map_id(state.map_state.map_data.border_vertices[border_start_A].province_index);
+		auto B = province::from_map_id(state.map_state.map_data.border_vertices[border_start_B].province_index);
+		auto n_A = state.world.province_get_nation_from_province_ownership(A);
+		auto n_B = state.world.province_get_nation_from_province_ownership(B);
 
-		bool sea = p_left.index() >= state.province_definitions.first_sea_province.index() || !p_left;
+		if(n_A == n_B && A && B) {
+			if(n_A) {
+				continue;
+			}
+			if(
+				A.index() >= state.province_definitions.first_sea_province.index()
+				&&
+				B.index() >= state.province_definitions.first_sea_province.index()
+			) {
+				continue;
+			}
+			if(
+				A.index() < state.province_definitions.first_sea_province.index()
+				&&
+				B.index() < state.province_definitions.first_sea_province.index()
+			) {
+				continue;
+			}
+		}
 
-		auto nation_left = state.world.province_get_nation_from_province_ownership(p_left);
-		auto nat_group = map::nation_to_group(state, nation_left, sea);
-		if(state.map_state.map_data.national_group_is_clean[nat_group]) {
-			visited_edges[idx] = 1;
+		auto& PA1 = state.map_state.map_data.border_vertices[border_start_A];
+		auto& PA2 = state.map_state.map_data.border_vertices[border_end_A];
+		auto& PAs1 = state.map_state.map_data.border_vertices[border_start_A + 1];
+		auto& PAs2 = state.map_state.map_data.border_vertices[border_end_A + 1];
+
+		auto& PB1 = state.map_state.map_data.border_vertices[border_start_B];
+		auto& PB2 = state.map_state.map_data.border_vertices[border_end_B];
+		auto& PBs1 = state.map_state.map_data.border_vertices[border_start_B + 1];
+		auto& PBs2 = state.map_state.map_data.border_vertices[border_end_B + 1];
+
+		if(PA1.position == PA2.position) {
+			if(PA1.previous_point == PA1.position) {
+				PA1.previous_point = PA2.previous_point;
+				PA2.next_point = PA1.next_point;
+				PAs1.previous_point = PAs2.previous_point;
+				PAs2.next_point = PAs1.next_point;
+
+				PB1.previous_point = PB2.previous_point;
+				PB2.next_point = PB1.next_point;
+				PBs1.previous_point = PBs2.previous_point;
+				PBs2.next_point = PBs1.next_point;
+			}
+			/*
+			if(PA1.next_point == PA1.position) {
+				PA1.next_point = PA2.next_point;
+				PA2.previous_point = PA1.previous_point;
+				PAs1.next_point = PAs2.next_point;
+				PAs2.previous_point = PAs1.previous_point;
+
+				PB1.next_point = PB2.next_point;
+				PB2.previous_point = PB1.previous_point;
+				PBs1.next_point = PBs2.next_point;
+				PBs2.previous_point = PBs1.previous_point;
+			}
+			*/
 			continue;
 		}
 
+		// find borders to weave:
+		for(auto& candidate_index : province_to_borders[A.value]) {
+			auto& candidate_border = state.map_state.map_data.borders[candidate_index.first];
 
-		size_t current_idx = idx;
-
-		int timeout = 500;
-
-		// go back to the start of the chain
-		do {
-			bool path_found = false;
-			auto& origin = border_nodes[edge.node_start];
-			for(uint8_t in_idx = 0; in_idx < origin.in_count; in_idx++) {
-				auto& previous_edge = border_edges[origin.edges_in[in_idx]];
-				if(!good_nation_border(previous_edge)) {
-					visited_edges[origin.edges_in[in_idx]] = 1;
-					continue;
-				}
-				if(nation_border(previous_edge, nation_left, sea)  && (size_t) origin.edges_in[in_idx] != current_idx) {
-					auto local_p_left = previous_edge.associated_province;
-					bool local_sea = local_p_left.index() >= state.province_definitions.first_sea_province.index() || !local_p_left;
-					assert(local_sea == sea);
-					current_idx = origin.edges_in[in_idx];
-					path_found = true;
-					break;
-				}
-			}
-			if(!path_found) {
-				break;
-			}
-			timeout--;
-		} while (current_idx != idx && timeout > 0);
-		/*
-		Now we are either
-			1) At the start of the loop
-			2) At the start of the border chain
-		So we can just go forward and push vertices to the buffer
-		*/
-		timeout = 1000;
-		auto starting_amount = (GLsizei)national_border_vertices[nat_group].size();
-		national_border_starts[nat_group].push_back(starting_amount);
-		size_t marked_idx = current_idx;
-		bool first = true;
-		auto good = good_nation_border(border_edges[current_idx]) && nation_border(border_edges[current_idx], nation_left, sea);
-		do {
-			if(!good) {
+			if(candidate_index.first == i) {
 				continue;
 			}
 
-			bool path_found = false;
-			// weave
-			visited_edges[current_idx] = 1;
-			auto& edge_to_add = border_edges[current_idx];
+			if(candidate_border.count == 0) {
+				continue;
+			}
 
-			assert(nat_group >= 0);
-			assert(nat_group < map::national_groups_count);
+			auto candidate_start =
+				candidate_border.start_index
+				+ candidate_index.second * candidate_border.count / 2;
+			auto candidate_end =
+				candidate_border.start_index
+				+ (1 + candidate_index.second) * candidate_border.count / 2 - 2;
 
-			weave_nation_border(
-				edge_to_add,
-				sea,
-				national_border_vertices[nat_group],
-				national_border_starts[nat_group],
-				national_border_counts[nat_group],
-				nat_group,
-				first
-			);
+			auto opposite_candidate_start =
+				candidate_border.start_index
+				+ (1 - candidate_index.second) * candidate_border.count / 2;
+			auto opposite_candidate_end =
+				candidate_border.start_index
+				+ (1 + (1 - candidate_index.second)) * candidate_border.count / 2 - 2;
 
-			// find the next edge
-			auto& end = border_nodes[edge_to_add.node_end];
-			for(uint8_t out_idx = 0; out_idx < end.out_count; out_idx++) {
-				auto& next_edge = border_edges[end.edges_out[out_idx]];
-				if(!good_nation_border(next_edge)) {
-					visited_edges[end.edges_out[out_idx]] = 1;
-					continue;
+			auto opposite_province = province::from_map_id(state.map_state.map_data.border_vertices[opposite_candidate_start].province_index);
+			auto opposite_nation = state.world.province_get_nation_from_province_ownership(opposite_province);
+
+			if(opposite_province == A) {
+				std::swap(candidate_start, opposite_candidate_start);
+				std::swap(candidate_end, opposite_candidate_end);
+				opposite_province = province::from_map_id(state.map_state.map_data.border_vertices[opposite_candidate_start].province_index);
+				opposite_nation = state.world.province_get_nation_from_province_ownership(opposite_province);
+			}
+
+			auto& QT1 = state.map_state.map_data.border_vertices[candidate_start];
+			auto& QT2 = state.map_state.map_data.border_vertices[candidate_end];
+			auto& QTs1 = state.map_state.map_data.border_vertices[candidate_start + 1];
+			auto& QTs2 = state.map_state.map_data.border_vertices[candidate_end + 1];
+
+			auto& QW1 = state.map_state.map_data.border_vertices[opposite_candidate_start];
+			auto& QW2 = state.map_state.map_data.border_vertices[opposite_candidate_end];
+			auto& QWs1 = state.map_state.map_data.border_vertices[opposite_candidate_start + 1];
+			auto& QWs2 = state.map_state.map_data.border_vertices[opposite_candidate_end + 1];			
+
+			if(PA1.position == QT1.position) {
+				if(opposite_nation != n_A) {
+					PA1.previous_point = QT1.next_point;
+					PAs1.previous_point = QTs1.next_point;
+					QT1.previous_point = PA1.next_point;
+					QTs1.previous_point = PAs1.next_point;
 				}
-				if(nation_border(next_edge, nation_left, sea) && (size_t) end.edges_out[out_idx] != current_idx) {
-					current_idx = end.edges_out[out_idx];
-					path_found = true;
-					break;
+
+				if(opposite_nation == n_B) {
+
+					PB1.previous_point = QT1.next_point;
+					PBs1.previous_point = QTs1.next_point;
+					QW1.previous_point = PA1.next_point;
+					QWs1.previous_point = PAs1.next_point;
 				}
 			}
-			if(!path_found) {
-				break;
-			}
-			timeout--;
-		} while(current_idx != marked_idx && timeout > 0 && !visited_edges[current_idx]);
+			if(PA1.position == QT2.position) {
+				if(opposite_nation != n_A) {
+					PA1.previous_point = QT2.previous_point;
+					PAs1.previous_point = QTs2.previous_point;
+					QT2.next_point = PA1.next_point;
+					QTs2.next_point = PAs1.next_point;
+				}
 
-		if(good) {
-			auto last = national_border_vertices[nat_group].back();
-			national_border_vertices[nat_group].push_back(last);
-			national_border_vertices[nat_group].push_back(last);
+
+				if(opposite_nation == n_B) {
+					PB1.previous_point = QT2.previous_point;
+					PBs1.previous_point = QTs2.previous_point;
+					QW2.next_point = PA1.next_point;
+					QWs2.next_point = PAs1.next_point;
+				}
+			}
+			if(PA2.position == QT1.position) {
+				if(opposite_nation != n_A) {
+					PA2.next_point = QT1.next_point;
+					PAs2.next_point = QTs1.next_point;
+					QT1.previous_point = PA2.previous_point;
+					QTs1.previous_point = PAs2.previous_point;
+				}
+
+				if(opposite_nation == n_B) {
+					PB2.next_point = QT1.next_point;
+					PBs2.next_point = QTs1.next_point;
+					QW1.previous_point = PA2.previous_point;
+					QWs1.previous_point = PAs2.previous_point;
+				}
+			}
+			if(PA2.position == QT2.position) {
+				if(opposite_nation != n_A) {
+					PA2.next_point = QT2.previous_point;
+					PAs2.next_point = QTs2.previous_point;
+					QT2.next_point = PA2.previous_point;
+					QTs2.next_point = PAs2.previous_point;
+				}
+
+				if(opposite_nation == n_B) {
+					PB2.next_point = QT2.previous_point;
+					PBs2.next_point = QTs2.previous_point;
+					QW2.next_point = PA2.previous_point;
+					QWs2.next_point = PAs2.previous_point;
+				}
+			}
 		}
 
-		auto local_count = GLsizei(national_border_vertices[nat_group].size() - national_border_starts[nat_group].back());
-		//assert(local_count > 0);
-		national_border_counts[nat_group].push_back(local_count);
+		for(auto& candidate_index : province_to_borders[B.value]) {
+			auto& candidate_border = state.map_state.map_data.borders[candidate_index.first];
+
+			if(candidate_index.first == i) {
+				continue;
+			}
+
+			if(candidate_border.count == 0) {
+				continue;
+			}
+
+			auto candidate_start =
+				candidate_border.start_index
+				+ candidate_index.second * candidate_border.count / 2;
+			auto candidate_end =
+				candidate_border.start_index
+				+ (1 + candidate_index.second) * candidate_border.count / 2 - 2;
+
+			auto opposite_candidate_start =
+				candidate_border.start_index
+				+ (1 - candidate_index.second) * candidate_border.count / 2;
+			auto opposite_candidate_end =
+				candidate_border.start_index
+				+ (1 + (1 - candidate_index.second)) * candidate_border.count / 2 - 2;
+
+			auto opposite_province = province::from_map_id(state.map_state.map_data.border_vertices[opposite_candidate_start].province_index);
+			auto opposite_nation = state.world.province_get_nation_from_province_ownership(opposite_province);
+
+			if(opposite_province == B) {
+				std::swap(candidate_start, opposite_candidate_start);
+				std::swap(candidate_end, opposite_candidate_end);
+				opposite_province = province::from_map_id(state.map_state.map_data.border_vertices[opposite_candidate_start].province_index);
+				opposite_nation = state.world.province_get_nation_from_province_ownership(opposite_province);
+			}
+
+			auto& QT1 = state.map_state.map_data.border_vertices[candidate_start];
+			auto& QT2 = state.map_state.map_data.border_vertices[candidate_end];
+			auto& QTs1 = state.map_state.map_data.border_vertices[candidate_start + 1];
+			auto& QTs2 = state.map_state.map_data.border_vertices[candidate_end + 1];
+
+			auto& QW1 = state.map_state.map_data.border_vertices[opposite_candidate_start];
+			auto& QW2 = state.map_state.map_data.border_vertices[opposite_candidate_end];
+			auto& QWs1 = state.map_state.map_data.border_vertices[opposite_candidate_start + 1];
+			auto& QWs2 = state.map_state.map_data.border_vertices[opposite_candidate_end + 1];
+
+			if(PA1.position == QT1.position) {
+				if(opposite_nation != n_B) {
+					PB1.previous_point = QT1.next_point;
+					PBs1.previous_point = QTs1.next_point;
+					QT1.previous_point = PA1.next_point;
+					QTs1.previous_point = PAs1.next_point;
+				}
+
+				if(opposite_nation == n_A) {
+					PA1.previous_point = QT1.next_point;
+					PAs1.previous_point = QTs1.next_point;
+					QW1.previous_point = PA1.next_point;
+					QWs1.previous_point = PAs1.next_point;
+				}
+			}
+			if(PA1.position == QT2.position) {
+				if(opposite_nation != n_B) {
+					PB1.previous_point = QT2.previous_point;
+					PBs1.previous_point = QTs2.previous_point;
+					QT2.next_point = PA1.next_point;
+					QTs2.next_point = PAs1.next_point;
+				}
+
+
+				if(opposite_nation == n_A) {
+					PA1.previous_point = QT2.previous_point;
+					PAs1.previous_point = QTs2.previous_point;
+					QW2.next_point = PA1.next_point;
+					QWs2.next_point = PAs1.next_point;
+				}
+			}
+			if(PA2.position == QT1.position) {
+				if(opposite_nation != n_B) {
+					PB2.next_point = QT1.next_point;
+					PBs2.next_point = QTs1.next_point;
+					QT1.previous_point = PA2.previous_point;
+					QTs1.previous_point = PAs2.previous_point;
+				}
+
+				if(opposite_nation == n_A) {
+					PA2.next_point = QT1.next_point;
+					PAs2.next_point = QTs1.next_point;
+					QW1.previous_point = PA2.previous_point;
+					QWs1.previous_point = PAs2.previous_point;
+				}
+			}
+			if(PA2.position == QT2.position) {
+				if(opposite_nation != n_B) {
+					PB2.next_point = QT2.previous_point;
+					PBs2.next_point = QTs2.previous_point;
+					QT2.next_point = PA2.previous_point;
+					QTs2.next_point = PAs2.previous_point;
+				}
+
+				if(opposite_nation == n_A) {
+					PA2.next_point = QT2.previous_point;
+					PAs2.next_point = QTs2.previous_point;
+					QW2.next_point = PA2.previous_point;
+					QWs2.next_point = PAs2.previous_point;
+				}
+			}
+		}
 	}
-
-	for(uint8_t group_idx = 0; group_idx < map::national_groups_count; group_idx++) {
-		state.map_state.map_data.national_group_request_to_commit_borders[group_idx] = !state.map_state.map_data.national_group_is_clean[group_idx];
-		state.map_state.map_data.national_group_is_clean[group_idx] = true;
-	}
-
-
 	state.province_ownership_changed.store(true, std::memory_order::release);
 }
 
@@ -471,33 +493,16 @@ dcon::province_id pick_capital(sys::state& state, dcon::nation_id n) {
 		return trad_cap;
 	}
 	dcon::province_id best_choice;
-	float best_demographics = -999.0f; // start as negative number incase there are 0 pops in all owned provinces
 	for(auto prov : state.world.nation_get_province_ownership(n)) {
-		auto prov_demographics = prov.get_province().get_demographics(demographics::total);
-		if(!prov.get_province().get_is_owner_core()) {
-			prov_demographics *= 0.0000001f; // de-prio non-owner-score provinces as capital candinates
-		}
-		if(prov_demographics > best_demographics) {
+		if(prov.get_province().get_demographics(demographics::total) >
+						state.world.province_get_demographics(best_choice, demographics::total) &&
+				prov.get_province().get_is_owner_core() == state.world.province_get_is_owner_core(best_choice)) {
 			best_choice = prov.get_province().id;
-			best_demographics = prov_demographics;
+		} else if(prov.get_province().get_is_owner_core() && !state.world.province_get_is_owner_core(best_choice)) {
+			best_choice = prov.get_province().id;
 		}
 	}
 	return best_choice;
-}
-
-void set_state_controller(sys::state& state, dcon::state_instance_id state_inst, dcon::nation_id new_controller) {
-	auto market = state.world.state_instance_get_market_from_local_market(state_inst);
-	auto old_controller = state.world.state_instance_get_nation_from_state_control(state_inst);
-	state.world.force_create_state_control(state_inst, new_controller);
-	economy::for_each_commodity_no_money(state, [&](dcon::commodity_id commodity) {
-		auto curr_local_stockpile = state.world.market_get_government_stockpile(market, commodity);
-		if(old_controller) {
-			economy::subtract_total_govt_stockpile(state, old_controller, commodity, curr_local_stockpile);
-		}
-		if(new_controller) {
-			economy::add_total_govt_stockpile(state, new_controller, commodity, curr_local_stockpile);
-		}
-	});
 }
 
 void set_province_controller(sys::state& state, dcon::province_id p, dcon::nation_id n) {
@@ -507,17 +512,7 @@ void set_province_controller(sys::state& state, dcon::province_id p, dcon::natio
 	if(!curr_owner) {
 		return;
 	}
-	auto rebel_nation = state.world.national_identity_get_nation_from_identity_holder(state.national_definitions.rebel_id);
-	if(n == rebel_nation) {
-		// Intercept attempts to change controller to the rebel nation, and change it to the invalid nation. Tons of code assumes invalid nation id == rebels, and some mods like to be funny and set controllership to REB directly
-		n = dcon::nation_id{ };
-	}
 	if(old_con != n) {
-		auto state_inst = state.world.province_get_state_membership(p);
-		// Check if the state needs to also change controller
-		if(state_inst && state.world.state_instance_get_capital(state_inst) == p) {
-			set_state_controller(state, state_inst, n);
-		}
 		state.world.province_set_last_control_change(p, state.current_date);
 		state.trade_route_cached_values_out_of_date = true;
 		auto rc = state.world.province_get_rebel_faction_from_province_rebel_control(p);
@@ -541,27 +536,7 @@ void set_province_controller(sys::state& state, dcon::province_id p, dcon::natio
 		}
 		state.world.province_set_rebel_faction_from_province_rebel_control(p, dcon::rebel_faction_id{});
 		state.world.province_set_nation_from_province_control(p, n);
-		// Schedule supply route update for routes which pass through this province
-		logistics::schedule_prov_all_supply_paths_update(state, p);
-		// Schedule update for all enemy routes which pass through adjacencies which might be blocked by us occupying this canal
-		for (auto blocked_adj : state.world.province_get_province_adjacency_as_blocking_prov(p)) {
-			logistics::schedule_prov_enemy_supply_paths_update(state, blocked_adj.get_connected_provinces(0), n);
-			logistics::schedule_prov_enemy_supply_paths_update(state, blocked_adj.get_connected_provinces(1), n);
-		}
 		state.military_definitions.pending_blackflag_update = true;
-		// Delete unit constructions in the occupied province
-		for(auto pop_loc : state.world.province_get_pop_location(p)) {
-			auto land_cons = pop_loc.get_pop().get_province_land_construction();
-			while(land_cons.begin() != land_cons.end()) {
-				auto con = *(land_cons.begin());
-				economy::delete_unit_construction<economy::construction_completed::no>(state, con.id);
-			}
-		}
-		auto naval_cons = state.world.province_get_province_naval_construction(p);
-		while(naval_cons.begin() != naval_cons.end()) {
-			auto con = *(naval_cons.begin());
-			economy::delete_unit_construction<economy::construction_completed::no>(state, con.id);
-		}
 	}
 }
 
@@ -573,11 +548,6 @@ void set_province_controller(sys::state& state, dcon::province_id p, dcon::rebel
 		return;
 	}
 	if(old_con != rf) {
-		auto state_inst = state.world.province_get_state_membership(p);
-		// Check if the state needs to also change controller
-		if(state_inst && state.world.state_instance_get_capital(state_inst) == p) {
-			set_state_controller(state, state_inst, dcon::nation_id{});
-		}
 		state.world.province_set_last_control_change(p, state.current_date);
 		state.trade_route_cached_values_out_of_date = true;
 		auto owner = state.world.province_get_nation_from_province_ownership(p);
@@ -596,13 +566,6 @@ void set_province_controller(sys::state& state, dcon::province_id p, dcon::rebel
 		}
 		state.world.province_set_rebel_faction_from_province_rebel_control(p, rf);
 		state.world.province_set_nation_from_province_control(p, dcon::nation_id{});
-		// Schedule supply route update for routes which pass through this province
-		logistics::schedule_prov_all_supply_paths_update(state, p);
-		// Schedule update for all routes which pass through adjacencies which might be blocked by rebels occupying this canal
-		for (auto blocked_adj : state.world.province_get_province_adjacency_as_blocking_prov(p)) {
-			logistics::schedule_prov_all_supply_paths_update(state, blocked_adj.get_connected_provinces(1));
-			logistics::schedule_prov_all_supply_paths_update(state, blocked_adj.get_connected_provinces(1));
-		}
 		state.military_definitions.pending_blackflag_update = true;
 	}
 }
@@ -696,6 +659,14 @@ void restore_cached_values(sys::state& state) {
 	state.world.for_each_state_instance([&](dcon::state_instance_id s) {
 		auto owner = state.world.state_instance_get_nation_from_state_ownership(s);
 		state.world.nation_set_owned_state_count(owner, uint16_t(state.world.nation_get_owned_state_count(owner) + uint16_t(1)));
+		dcon::province_id p;
+		for(auto prv : state.world.state_definition_get_abstract_state_membership(state.world.state_instance_get_definition(s))) {
+			if(state.world.province_get_nation_from_province_ownership(prv.get_province()) == owner) {
+				p = prv.get_province().id;
+				break;
+			}
+		}
+		state.world.state_instance_set_capital(s, p);
 	});
 }
 
@@ -729,7 +700,7 @@ void restore_unsaved_values(sys::state& state) {
 	for(int32_t i = 0; i < state.province_definitions.first_sea_province.index(); ++i) {
 		dcon::province_id pid{dcon::province_id::value_base_t(i)};
 
-		for(auto adj : state.world.province_get_province_adjacency_as_connected_provinces(pid)) {
+		for(auto adj : state.world.province_get_province_adjacency(pid)) {
 			if((state.world.province_adjacency_get_type(adj) & province::border::coastal_bit) != 0 &&
 					(state.world.province_adjacency_get_type(adj) & province::border::impassible_bit) == 0) {
 				state.world.province_set_is_coast(pid, true);
@@ -784,8 +755,7 @@ bool can_build_railroads(sys::state& state, dcon::province_id id, dcon::nation_i
 		return false;
 
 	if(owner != n) {
-		return false; // Foreign investment is disabled temporarily due to the ownership model/logistics not supporting it at the moment
-		/*if(state.world.nation_get_is_great_power(n) == false || state.world.nation_get_is_great_power(owner) == true)
+		if(state.world.nation_get_is_great_power(n) == false || state.world.nation_get_is_great_power(owner) == true)
 			return false;
 		if(state.world.nation_get_is_civilized(owner) == false)
 			return false;
@@ -795,7 +765,7 @@ bool can_build_railroads(sys::state& state, dcon::province_id id, dcon::nation_i
 			return false;
 
 		if(military::are_at_war(state, n, owner))
-			return false;*/
+			return false;
 	} else {
 		auto rules = state.world.nation_get_combined_issue_rules(n);
 		if((rules & issue_rule::build_railway) == 0)
@@ -873,8 +843,7 @@ bool can_build_province_building(sys::state& state, dcon::province_id id, dcon::
 		return false;
 
 	if(owner != n) {
-		return false; // Foreign investment is disabled temporarily due to the ownership model/logistics not supporting it at the moment
-		/*if(state.world.nation_get_is_great_power(n) == false || state.world.nation_get_is_great_power(owner) == true)
+		if(state.world.nation_get_is_great_power(n) == false || state.world.nation_get_is_great_power(owner) == true)
 			return false;
 		if(state.world.nation_get_is_civilized(owner) == false)
 			return false;
@@ -884,7 +853,7 @@ bool can_build_province_building(sys::state& state, dcon::province_id id, dcon::
 			return false;
 
 		if(military::are_at_war(state, n, owner))
-			return false;*/
+			return false;
 	} else {
 		auto rules = state.world.nation_get_combined_issue_rules(n);
 		if(t == economy::province_building_type::bank && (rules & issue_rule::build_bank) == 0)
@@ -895,15 +864,8 @@ bool can_build_province_building(sys::state& state, dcon::province_id id, dcon::
 
 	int32_t current_lvl = state.world.province_get_building_level(id, uint8_t(t));
 	int32_t max_local_lvl = state.world.nation_get_max_building_level(n, uint8_t(t));
-	int32_t min_build = 0;
-	if(t == economy::province_building_type::railroad) {
-		min_build = int32_t(state.world.province_get_modifier_values(id, sys::provincial_mod_offsets::min_build_railroad));
-	} else if(t == economy::province_building_type::bank) {
-		min_build = int32_t(state.world.province_get_modifier_values(id, sys::provincial_mod_offsets::min_build_bank));
-	} else if(t == economy::province_building_type::university) {
-		min_build = int32_t(state.world.province_get_modifier_values(id, sys::provincial_mod_offsets::min_build_university));
-	}
-	return (max_local_lvl - current_lvl - min_build > 0) && !has_province_building_being_built(state, id, t);
+	int32_t min_build = int32_t(state.world.province_get_modifier_values(id, sys::provincial_mod_offsets::min_build_railroad));
+	return (max_local_lvl - current_lvl - min_build > 0) && !has_railroads_being_built(state, id);
 }
 
 bool has_an_owner(sys::state& state, dcon::province_id id) {
@@ -978,13 +940,11 @@ float crime_fighting_efficiency(sys::state& state, dcon::province_id id) {
 	// we have agreed to replace admin spending with national admin efficiency
 
 	// changed to local control/enforcement ratio
-	// it would be logical if decent control would be enough to fight against crime
-	// so we multiply control by 3: 33% of control would represent an ability to fight against crimes
 
 	auto si = state.world.province_get_state_membership(id);
 	auto owner = state.world.province_get_nation_from_province_ownership(id);
 	if(si && owner)
-		return state.world.province_get_control_ratio(id) * 3.f
+		return state.world.province_get_control_ratio(id)
 			* (1.f + state.world.nation_get_administrative_efficiency(owner))
 			* (
 				state.defines.max_crimefight_percent
@@ -1018,8 +978,6 @@ struct queue_node {
 	float priority;
 	dcon::province_id prov_id;
 };
-
-
 
 float state_distance(sys::state& state, dcon::state_instance_id state_id, dcon::province_id prov_id) {
 	return direct_distance(state, state.world.state_instance_get_capital(state_id), prov_id);
@@ -1102,49 +1060,18 @@ void upgrade_colonial_state(sys::state& state, dcon::nation_id source, dcon::sta
 	}
 }
 
-void reset_all_state_capitals(sys::state& state) {
-	state.world.for_each_state_instance([&](dcon::state_instance_id s) {
-		auto owner = state.world.state_instance_get_nation_from_state_ownership(s);
-		state.world.nation_set_owned_state_count(owner, uint16_t(state.world.nation_get_owned_state_count(owner) + uint16_t(1)));
-		dcon::province_id p;
-
-		int16_t min_priority = (int16_t)state.world.abstract_state_membership_size();
-
-		for(auto prv : state.world.state_definition_get_abstract_state_membership(state.world.state_instance_get_definition(s))) {
-			auto priority = state.world.abstract_state_membership_get_priority(prv);
-			if(priority < min_priority && state.world.province_get_nation_from_province_ownership(prv.get_province()) == owner) {
-				p = prv.get_province().id;
-				min_priority = priority;
-			}
-		}
-
-		state.world.state_instance_set_capital(s, p);
-	});
-}
-
 void change_province_owner(sys::state& state, dcon::province_id id, dcon::nation_id new_owner) {
 	assert(id);
 	auto state_def = state.world.province_get_state_from_abstract_state_membership(id);
 	auto old_si = state.world.province_get_state_membership(id);
 	auto old_market = state.world.state_instance_get_market_from_local_market(old_si);
 	auto old_owner = state.world.province_get_nation_from_province_ownership(id);
-	// Some mods are lazy and use secede_province = REB when they actually mean to change controllership. REB shouldn't own any provinces anyway so intecept this call and change controller instead
-	if(new_owner == state.world.national_identity_get_nation_from_identity_holder(state.national_definitions.rebel_id)) {
-		set_province_controller(state, id, dcon::nation_id{ });
-		return;
-	}
-	else if(new_owner == old_owner) {
-		return;
-	}
 
-	if (new_owner) state.map_state.map_data.national_group_is_clean[map::nation_to_group(state, new_owner, false)] = false;
-	if (old_owner) state.map_state.map_data.national_group_is_clean[map::nation_to_group(state, old_owner, false)] = false;
+	if(new_owner == old_owner)
+		return;
 
 	state.adjacency_data_out_of_date = true;
 	state.national_cached_values_out_of_date = true;
-
-	// Schedule an update on all routes passing through
-	logistics::schedule_prov_all_supply_paths_update(state, id);
 
 	bool state_is_new = false;
 	dcon::state_instance_id new_si;
@@ -1180,7 +1107,20 @@ void change_province_owner(sys::state& state, dcon::province_id id, dcon::nation
 			new_si = state.world.create_state_instance();
 			state.world.state_instance_set_definition(new_si, state_def);
 			state.world.try_create_state_ownership(new_si, new_owner);
-			state.world.try_create_state_control(new_si, new_owner);
+
+			// sanity check
+			auto owner_has_administration = false;
+			state.world.nation_for_each_nation_administration(new_owner, [&](auto id) { owner_has_administration = true; });
+
+			if(owner_has_administration) {
+				auto new_owner_capital = state.world.nation_get_capital(new_owner);
+				auto capital_sid = state.world.province_get_state_membership(new_owner_capital);
+				auto new_administration = state.world.state_instance_get_administration_from_local_administration(capital_sid);
+				state.world.force_create_local_administration(new_si, new_administration);
+			}
+			// if nation does not have a central admin,
+			// it doesn't have a capital either,
+			// so we don't create central admin here to avoid out of bounds errors later			
 
 			state.world.state_instance_set_capital(new_si, id);
 			state.world.province_set_is_colonial(id, will_be_colonial);
@@ -1191,7 +1131,6 @@ void change_province_owner(sys::state& state, dcon::province_id id, dcon::nation
 				state.world.state_instance_set_naval_base_is_taken(new_si, true);
 
 			auto new_market = state.world.create_market();
-			economy::initialize_needs_weights(state, new_market);
 
 			// set prices to something to avoid infinite demand:
 			if(old_market) {
@@ -1200,17 +1139,18 @@ void change_province_owner(sys::state& state, dcon::province_id id, dcon::nation
 				});
 			} else {
 				state.world.for_each_commodity([&](auto cid) {
-					state.world.market_set_price(new_market, cid, economy::median_price_slow(state, cid));
+					state.world.market_set_price(new_market, cid, economy::median_price(state, cid));
 				});
 			}
 
 			auto new_local_market = state.world.force_create_local_market(new_market, new_si);
 
 			// new state, new trade routes
+
 			std::set<dcon::state_instance_id::value_base_t> trade_route_candidates{};
 
 			// try to create trade routes to neighbors
-			for(auto adj : state.world.province_get_province_adjacency_as_connected_provinces(id)) {
+			for(auto adj : state.world.province_get_province_adjacency(id)) {
 				if((adj.get_type() & (province::border::impassible_bit | province::border::coastal_bit)) == 0) {
 					auto other =
 						adj.get_connected_provinces(0) != id
@@ -1228,77 +1168,16 @@ void change_province_owner(sys::state& state, dcon::province_id id, dcon::nation
 				}
 			}
 
-			/*
-			Create trade routes through lakes.
-			Lake coasts have both impassible bit and coastal bit
-			*/
-			for(auto adj : state.world.province_get_province_adjacency_as_connected_provinces(id)) {
-				auto bits = adj.get_type();
-				if((bits & province::border::impassible_bit) == 0) {
-					continue;
-				}
-				if((bits & province::border::coastal_bit) == 0) {
-					continue;
-				}
-
-				auto through =
-					adj.get_connected_provinces(0) != id
-					? adj.get_connected_provinces(0)
-					: adj.get_connected_provinces(1);
-
-				auto area = state.map_state.map_data.province_area_km2[province::to_map_id(through)];
-				// larger than the caspian sea
-				if(area > 500'000.f) {
-					continue;
-				}
-
-				for(auto adj2 : state.world.province_get_province_adjacency_as_connected_provinces(through)) {
-					auto bits2 = adj2.get_type();
-					if((bits2 & province::border::impassible_bit) == 0) {
-						continue;
-					}
-					if((bits2 & province::border::coastal_bit) == 0) {
-						continue;
-					}
-					auto other =
-						adj2.get_connected_provinces(0) != through
-						? adj2.get_connected_provinces(0)
-						: adj2.get_connected_provinces(1);
-					if(!other.get_state_membership())
-						continue;
-					if(other.get_state_membership() == new_si)
-						continue;
-					if(trade_route_candidates.contains(other.get_state_membership().id.value))
-						continue;
-
-					trade_route_candidates.insert(other.get_state_membership().id.value);
-				}
-			}
-
 			for(auto candidate_trade_partner_val : trade_route_candidates) {
 				auto si = dcon::state_instance_id{ uint16_t(candidate_trade_partner_val - 1) };
 				auto target_market = state.world.state_instance_get_market_from_local_market(si);
-				auto market = new_market;
-				{
-					auto new_route = state.world.force_create_trade_route(market, target_market);
-					state.world.trade_route_set_is_sea_route(new_route, false);
-					state.world.trade_route_set_owner(new_route, market);
+				auto new_route = state.world.force_create_trade_route(new_market, target_market);
+				state.world.trade_route_set_land_distance(new_route, 99999.f);
+				state.world.trade_route_set_sea_distance(new_route, 99999.f);
+				if(province::state_is_coastal(state, new_si) && province::state_is_coastal(state, si)) {
+					state.world.trade_route_set_is_sea_route(new_route, true);
 				}
-				{
-					auto opposite_route = state.world.force_create_trade_route(target_market, market);
-					state.world.trade_route_set_is_sea_route(opposite_route, false);
-					state.world.trade_route_set_owner(opposite_route, market);
-				}
-				{
-					auto new_route = state.world.force_create_trade_route(market, target_market);
-					state.world.trade_route_set_is_sea_route(new_route, false);
-					state.world.trade_route_set_owner(new_route, target_market);
-				}
-				{
-					auto opposite_route = state.world.force_create_trade_route(target_market, market);
-					state.world.trade_route_set_is_sea_route(opposite_route, false);
-					state.world.trade_route_set_owner(opposite_route, target_market);
-				}
+				state.world.trade_route_set_is_land_route(new_route, true);
 			}
 
 			state_is_new = true;
@@ -1320,15 +1199,19 @@ void change_province_owner(sys::state& state, dcon::province_id id, dcon::nation
 			// save old trade routes
 			auto market = state.world.state_instance_get_market_from_local_market(new_si);
 			std::set<dcon::state_instance_id::value_base_t> old_trade_routes;
-			for(auto item : state.world.market_get_trade_route_as_origin(market)) {
-				auto other = item.get_target();
+			for(auto item : state.world.market_get_trade_route(market)) {
+				auto other =
+					item.get_connected_markets(0) != market
+					? item.get_connected_markets(0)
+					: item.get_connected_markets(1);
+
 				old_trade_routes.insert(other.get_zone_from_local_market().id.value);
 			}
 
 			std::set<dcon::state_instance_id::value_base_t> trade_route_candidates{};
 
 			// try to create trade routes to neighbors
-			for(auto adj : state.world.province_get_province_adjacency_as_connected_provinces(id)) {
+			for(auto adj : state.world.province_get_province_adjacency(id)) {
 				if((adj.get_type() & (province::border::impassible_bit | province::border::coastal_bit)) == 0) {
 					auto other =
 						adj.get_connected_provinces(0) != id
@@ -1348,82 +1231,48 @@ void change_province_owner(sys::state& state, dcon::province_id id, dcon::nation
 				}
 			}
 
-			/*
-			Create trade routes through lakes.
-			Lake coasts have both impassible bit and coastal bit
-			*/
-			for(auto adj : state.world.province_get_province_adjacency_as_connected_provinces(id)) {
-				auto bits = adj.get_type();
-				if((bits & province::border::impassible_bit) == 0) {
-					continue;
-				}
-				if((bits & province::border::coastal_bit) == 0) {
-					continue;
-				}
-
-				auto through =
-					adj.get_connected_provinces(0) != id
-					? adj.get_connected_provinces(0)
-					: adj.get_connected_provinces(1);
-
-				auto area = state.map_state.map_data.province_area_km2[province::to_map_id(through)];
-				// larger than the caspian sea
-				if(area > 500'000.f) {
-					continue;
-				}
-
-				for(auto adj2 : state.world.province_get_province_adjacency_as_connected_provinces(through)) {
-					auto bits2 = adj2.get_type();
-					if((bits2 & province::border::impassible_bit) == 0) {
-						continue;
-					}
-					if((bits2 & province::border::coastal_bit) == 0) {
-						continue;
-					}
-					auto other =
-						adj2.get_connected_provinces(0) != through
-						? adj2.get_connected_provinces(0)
-						: adj2.get_connected_provinces(1);
-					if(!other.get_state_membership())
-						continue;
-					if(other.get_state_membership() == new_si)
-						continue;
-					if(old_trade_routes.contains(other.get_state_membership().id.value))
-						continue;
-					if(trade_route_candidates.contains(other.get_state_membership().id.value))
-						continue;
-
-					trade_route_candidates.insert(other.get_state_membership().id.value);
-				}
-			}
-
 			for(auto candidate_trade_partner_val : trade_route_candidates) {
 				auto si = dcon::state_instance_id{ uint16_t(candidate_trade_partner_val - 1) };
 				auto target_market = state.world.state_instance_get_market_from_local_market(si);
-				{
-					auto new_route = state.world.force_create_trade_route(market, target_market);
-					state.world.trade_route_set_is_sea_route(new_route, false);
-					state.world.trade_route_set_owner(new_route, market);
+				auto new_route = state.world.force_create_trade_route(market, target_market);
+				state.world.trade_route_set_land_distance(new_route, 99999.f);
+				state.world.trade_route_set_sea_distance(new_route, 99999.f);
+				if(province::state_is_coastal(state, new_si) && province::state_is_coastal(state, si)) {
+					state.world.trade_route_set_is_sea_route(new_route, true);
 				}
-				{
-					auto opposite_route = state.world.force_create_trade_route(target_market, market);
-					state.world.trade_route_set_is_sea_route(opposite_route, false);
-					state.world.trade_route_set_owner(opposite_route, market);
-				}
-				{
-					auto new_route = state.world.force_create_trade_route(market, target_market);
-					state.world.trade_route_set_is_sea_route(new_route, false);
-					state.world.trade_route_set_owner(new_route, target_market);
-				}
-				{
-					auto opposite_route = state.world.force_create_trade_route(target_market, market);
-					state.world.trade_route_set_is_sea_route(opposite_route, false);
-					state.world.trade_route_set_owner(opposite_route, target_market);
-				}
+				state.world.trade_route_set_is_land_route(new_route, true);
 			}
 		}
 		if(was_slave_state) {
 			culture::fix_slaves_in_province(state, new_owner, id);
+		}
+
+		auto province_fac_range = state.world.province_get_factory_location(id);
+		int32_t factories_in_province = int32_t(province_fac_range.end() - province_fac_range.begin());
+
+		int32_t factories_in_new_state = 0;
+		province::for_each_province_in_state_instance(state, new_si, [&](dcon::province_id pr) {
+			auto fac_range = state.world.province_get_factory_location(pr);
+			// Merge factories and accumulate levels of merged factories
+			for(const auto pfac : province_fac_range) {
+				for(int32_t i = 0; i < int32_t(fac_range.end() - fac_range.begin()); i++) {
+					const auto fac = *(fac_range.begin() + i);
+					if(fac.get_factory().get_building_type() == pfac.get_factory().get_building_type()) {
+						float old_size = pfac.get_factory().get_size();
+						float add_size = fac.get_factory().get_size();
+						pfac.get_factory().set_size(old_size + add_size);
+						state.world.delete_factory(fac.get_factory().id);
+						--i;
+					}
+				}
+			}
+			factories_in_new_state += int32_t(fac_range.end() - fac_range.begin());
+		});
+
+		auto excess_factories = std::min((factories_in_new_state + factories_in_province) - int32_t(state.defines.factories_per_state), factories_in_province);
+		while(excess_factories > 0) {
+			state.world.delete_factory((*(province_fac_range.begin() + excess_factories - 1)).get_factory().id);
+			--excess_factories;
 		}
 
 		state.world.province_set_state_membership(id, new_si);
@@ -1440,11 +1289,6 @@ void change_province_owner(sys::state& state, dcon::province_id id, dcon::nation
 				}
 				p.get_pop().set_is_primary_or_accepted_culture(false);
 			}();
-		}
-		uint16_t prev_prov_count = state.world.nation_get_owned_province_count(new_owner);
-		if(prev_prov_count == 0) {
-			// If the nation just popped into existance, give it an arbitrary capital for now to prevent logic failures. Later effects may change it
-			state.world.nation_set_capital(new_owner, id);
 		}
 		state.world.nation_set_owned_province_count(new_owner, uint16_t(state.world.nation_get_owned_province_count(new_owner) + uint16_t(1)));
 	} else {
@@ -1492,8 +1336,7 @@ void change_province_owner(sys::state& state, dcon::province_id id, dcon::nation
 			}
 			auto lc = p.get_pop().get_province_land_construction();
 			while(lc.begin() != lc.end()) {
-				auto con = *(lc.begin());
-				economy::delete_unit_construction<economy::construction_completed::no>(state, con.id);
+				state.world.delete_province_land_construction(*(lc.begin()));
 			}
 		}
 		//  safely delete the regiment instead of transferring it to the new owner
@@ -1506,7 +1349,6 @@ void change_province_owner(sys::state& state, dcon::province_id id, dcon::nation
 	state.world.province_set_rebel_faction_from_province_rebel_control(id, dcon::rebel_faction_id{});
 	state.world.province_set_last_control_change(id, state.current_date);
 	state.world.province_set_nation_from_province_control(id, new_owner);
-	military::set_siege_progress(state, id, 0.0f);
 	state.world.province_set_siege_progress(id, 0.0f);
 	state.world.province_set_control_ratio(id, 0.f);
 	state.world.province_set_control_scale(id, 0.f);
@@ -1529,30 +1371,21 @@ void change_province_owner(sys::state& state, dcon::province_id id, dcon::nation
 			}
 			auto local_market = state.world.state_instance_get_market_from_local_market(old_si);
 
-			// Update total stockpile count
-			// If a new state was created in its place and there is both a owner to take the state from and an owner to receive the state (ie no uncolonized), transfer stockpile contents to the new state
-			if(new_si && old_owner && new_owner) {
-				economy::for_each_commodity_no_money(state, [&](dcon::commodity_id commodity) {
-					auto new_market = state.world.state_instance_get_market_from_local_market(new_si);
-					float move_stockpile_amount = state.world.market_get_government_stockpile(local_market, commodity);
-					float old_owner_total_stockpile = state.world.nation_get_total_stockpiles(old_owner, commodity);
-					float new_owner_total_stockpile = state.world.nation_get_total_stockpiles(new_owner, commodity);
-					float current_stockpile_amount = state.world.market_get_government_stockpile(new_market, commodity);
-					economy::add_government_stockpile(state, new_owner, new_market, commodity, move_stockpile_amount);
-					economy::subtract_government_stockpile(state, old_owner, local_market, commodity, move_stockpile_amount);
-				});
-			}
-			// Otherwise, simply delete stockpile contents from the old owner if applicable
-			else if(old_owner) {
-				economy::for_each_commodity_no_money(state, [&](dcon::commodity_id commodity) {
-					float move_stockpile_amount = state.world.market_get_government_stockpile(local_market, commodity);
-					float old_owner_total_stockpile = state.world.nation_get_total_stockpiles(old_owner, commodity);
-					state.world.nation_set_total_stockpiles(old_owner, commodity, std::max(old_owner_total_stockpile - move_stockpile_amount, 0.0f));
-				});
-			}
-
+			auto local_administration = state.world.state_instance_get_administration_from_local_administration(old_si);
 			state.world.delete_market(local_market);
 			state.world.delete_state_instance(old_si);
+
+			if(local_administration) {
+				// count states in local administration
+				bool more_than_zero = false;
+				state.world.administration_for_each_local_administration(local_administration, [&](auto ids) {
+					more_than_zero = true;
+				});
+				if(!more_than_zero) {
+					state.world.delete_administration(local_administration);
+				}
+			}
+
 		} else if(state.world.state_instance_get_capital(old_si) == id) {
 			state.world.state_instance_set_capital(old_si, a_province);
 		}
@@ -1563,10 +1396,6 @@ void change_province_owner(sys::state& state, dcon::province_id id, dcon::nation
 		auto lprovs = state.world.nation_get_province_ownership(old_owner);
 		if(!nations::exists_or_is_utility_tag(state, old_owner) ) {
 			state.world.nation_set_marked_for_gc(old_owner, true);
-		}
-		// Set new capital if this province was the prev. owner's capital
-		if(id == state.world.nation_get_capital(old_owner) && nations::exists(state, old_owner)) {
-			state.world.nation_set_capital(old_owner, pick_capital(state, old_owner));
 		}
 	}
 
@@ -1610,12 +1439,11 @@ void change_province_owner(sys::state& state, dcon::province_id id, dcon::nation
 	{
 		auto rng = state.world.province_get_province_naval_construction(id);
 		while(rng.begin() != rng.end()) {
-			auto con = *(rng.begin());
-			economy::delete_unit_construction<economy::construction_completed::no>(state, con.id);
+			state.world.delete_province_naval_construction(*(rng.begin()));
 		}
 	}
 
-	for(auto adj : state.world.province_get_province_adjacency_as_connected_provinces(id)) {
+	for(auto adj : state.world.province_get_province_adjacency(id)) {
 		auto other = adj.get_connected_provinces(0) != id ? adj.get_connected_provinces(0) : adj.get_connected_provinces(1);
 		if(other.get_nation_from_province_ownership() == new_owner) {
 			adj.set_type(adj.get_type() & ~province::border::national_bit);
@@ -1644,28 +1472,30 @@ void change_province_owner(sys::state& state, dcon::province_id id, dcon::nation
 }
 // returns true if a strait between the two provinces are blocked by an enemy navy from the perspective of thisnation
 // Reads sea adjacency data from the v2 adjacencies file to determine if it is blocked
-bool is_crossing_blocked(const sys::state& state, dcon::nation_id thisnation, dcon::province_id from, dcon::province_id to) {
+bool is_crossing_blocked(sys::state& state, dcon::nation_id thisnation, dcon::province_id from, dcon::province_id to) {
 	auto adjacency = state.world.get_province_adjacency_by_province_pair(to, from);
 	return is_crossing_blocked(state, thisnation, adjacency);
 }
 
-bool is_crossing_blocked(const sys::state& state, dcon::nation_id thisnation, dcon::province_adjacency_id adjacency) {
-	auto canal_or_block_prov  = state.world.province_adjacency_get_blocking_prov(adjacency);
-	if(canal_or_block_prov) { // strait crossing or canal control province
-		// if canal, check if we own the canal control province
-		if(is_land(state, canal_or_block_prov)) {
-			auto controller = state.world.province_get_nation_from_province_control(canal_or_block_prov);
-			return military::are_enemies(state, thisnation, controller);
+bool is_crossing_blocked(sys::state& state, dcon::nation_id thisnation, dcon::province_adjacency_id adjacency) {
+	auto path_bits = state.world.province_adjacency_get_type(adjacency);
+	auto strait_prov = state.world.province_adjacency_get_canal_or_blockade_province(adjacency);
+	if(strait_prov) { // strait crossing or canal control province
+		// if land province, check if we own the canal control province
+		if(strait_prov.index() < state.province_definitions.first_sea_province.index()) {
+			auto controller = state.world.province_get_nation_from_province_control(strait_prov);
+			auto reb_controller = state.world.province_get_rebel_faction_from_province_rebel_control(strait_prov);
+			return bool(reb_controller) || (bool(controller) && military::are_enemies(state, thisnation, controller));
 		}
 		// otherwise, its a blockadable strait
 		else {
-			return military::province_has_fleet<military::battle_included::yes, military::retreat_included::no, military::participants_included::enemies>(state, canal_or_block_prov, thisnation);
+			return military::province_has_enemy_fleet(state, strait_prov, thisnation);
 		}
 	}
 	return false;
 }
 
-bool is_adjacency_impassable(const sys::state& state, dcon::nation_id thisnation, dcon::province_adjacency_id adj) {
+bool is_adjacency_impassable(sys::state& state, dcon::nation_id thisnation, dcon::province_adjacency_id adj) {
 	// if impassable bit is set, always return true
 	auto type = state.world.province_adjacency_get_type(adj);
 	if((type & province::border::impassible_bit) != 0) {
@@ -1794,11 +1624,6 @@ bool is_colonizing(sys::state& state, dcon::nation_id n, dcon::state_definition_
 	return false;
 }
 
-float get_infrastructure(const sys::state& state, dcon::province_id province) {
-	return state.world.province_get_building_level(province, uint8_t(economy::province_building_type::railroad)) *
-		state.economy_definitions.building_definitions[int32_t(economy::province_building_type::railroad)].infrastructure;
-}
-
 bool can_invest_in_colony(sys::state& state, dcon::nation_id n, dcon::state_definition_id d) {
 	// Your country must be of define:COLONIAL_RANK or less.
 	if(state.world.nation_get_rank(n) > uint16_t(state.defines.colonial_rank))
@@ -1858,7 +1683,7 @@ bool can_invest_in_colony(sys::state& state, dcon::nation_id n, dcon::state_defi
 	}
 }
 
-float get_province_modifier_without_hostile_buildings(const sys::state& state, dcon::nation_id as_nation, dcon::province_id prov, dcon::provincial_modifier_value prov_mod_val) {
+float get_province_modifier_without_hostile_buildings(sys::state& state, dcon::nation_id as_nation, dcon::province_id prov, dcon::provincial_modifier_value prov_mod_val) {
 	auto modifier_val = state.world.province_get_modifier_values(prov, prov_mod_val);
 	// if the "as_nation" is not at war with the controller, we don't need to subtract anything
 	auto prov_controller = state.world.province_get_nation_from_province_control(prov);
@@ -1885,7 +1710,7 @@ bool state_borders_nation(sys::state& state, dcon::nation_id n, dcon::state_inst
 	auto owner = state.world.state_instance_get_nation_from_state_ownership(si);
 	for(auto p : state.world.state_definition_get_abstract_state_membership(d)) {
 		if(p.get_province().get_nation_from_province_ownership() == owner) {
-			for(auto adj : p.get_province().get_province_adjacency_as_connected_provinces()) {
+			for(auto adj : p.get_province().get_province_adjacency()) {
 				auto indx = adj.get_connected_provinces(0) != p.get_province() ? 0 : 1;
 				auto o = adj.get_connected_provinces(indx).get_nation_from_province_ownership();
 				if(o == n)
@@ -1963,7 +1788,7 @@ bool can_start_colony(sys::state& state, dcon::nation_id n, dcon::state_definiti
 	bool adjacent = [&]() {
 		for(auto p : state.world.state_definition_get_abstract_state_membership(d)) {
 			if(!p.get_province().get_nation_from_province_ownership()) {
-				for(auto adj : p.get_province().get_province_adjacency_as_connected_provinces()) {
+				for(auto adj : p.get_province().get_province_adjacency()) {
 					auto indx = adj.get_connected_provinces(0) != p.get_province() ? 0 : 1;
 					auto o = adj.get_connected_provinces(indx).get_nation_from_province_ownership();
 					if(o == n)
@@ -2092,7 +1917,7 @@ bool fast_can_start_colony(sys::state& state, dcon::nation_id n, dcon::state_def
 	adjacent = [&]() {
 		for(auto p : state.world.state_definition_get_abstract_state_membership(d)) {
 			if(!p.get_province().get_nation_from_province_ownership()) {
-				for(auto adj : p.get_province().get_province_adjacency_as_connected_provinces()) {
+				for(auto adj : p.get_province().get_province_adjacency()) {
 					auto indx = adj.get_connected_provinces(0) != p.get_province() ? 0 : 1;
 					auto o = adj.get_connected_provinces(indx).get_nation_from_province_ownership();
 					if(o == n)
@@ -2218,8 +2043,7 @@ void update_colonization(sys::state& state) {
 
 		if(num_colonizers == 0 && d.get_colonization_stage() != 0) {
 			d.set_colonization_stage(uint8_t(0));
-		}
-		else if(num_colonizers > 1 && d.get_colonization_stage() == uint8_t(2)) {
+		} else if(num_colonizers > 1 && d.get_colonization_stage() == uint8_t(2)) {
 			/*
 			In phase 2 if there are competing colonizers, the "temperature" in the colony will rise by
 			define:COLONIAL_INFLUENCE_TEMP_PER_DAY + maximum-points-invested x define:COLONIAL_INFLUENCE_TEMP_PER_LEVEL +
@@ -2296,21 +2120,13 @@ void update_colonization(sys::state& state) {
 				}
 			}
 		}
-		else if(num_colonizers == 1 && d.get_colonization_stage() != 3) {
-			// If there is only a single colonizer which has atleast level 3 investment and is not at stage 3 yet, jump directly to the last colonization stage to allow protectorate
-			auto only_colony = (*colonizers.begin());
-			if(only_colony.get_level() >= 3) {
-				only_colony.set_level(std::max(uint8_t(5), only_colony.get_level()));
-				d.set_colonization_stage(3);
-			}
-		}
 	}
 }
 
-dcon::province_id state_get_coastal_capital(sys::state const& state, dcon::state_instance_id s) {
+dcon::province_id state_get_coastal_capital(sys::state& state, dcon::state_instance_id s) {
 	auto d = state.world.state_instance_get_definition(s);
 	auto o = state.world.state_instance_get_nation_from_state_ownership(s);
-	auto max_pop = -100.0f; // start as negative number so that states w/ only 0 pops can pick a coastal capital
+	auto max_pop = 0.f;
 	dcon::province_id result = { };
 	for(auto p : state.world.state_definition_get_abstract_state_membership(d)) {
 		if(p.get_province().get_nation_from_province_ownership() != o)
@@ -2333,7 +2149,7 @@ dcon::province_id state_get_coastal_capital(sys::state const& state, dcon::state
 	return result;
 }
 
-bool state_is_coastal(sys::state const& state, dcon::state_instance_id s) {
+bool state_is_coastal(sys::state& state, dcon::state_instance_id s) {
 	auto d = state.world.state_instance_get_definition(s);
 	auto o = state.world.state_instance_get_nation_from_state_ownership(s);
 	for(auto p : state.world.state_definition_get_abstract_state_membership(d)) {
@@ -2401,16 +2217,7 @@ void set_rgo(sys::state& state, dcon::province_id prov, dcon::commodity_id c) {
 	// immediately employ workers
 	state.world.province_set_rgo_target_employment(prov, c, state.world.province_get_rgo_target_employment(prov, c) + next_size);
 	state.world.province_set_rgo_max_size(prov, c, state.world.province_get_rgo_max_size(prov, c) + next_size);
-	state.world.province_set_rgo_efficiency(prov, c, 2.f);
-	state.world.province_set_rgo_max_efficiency(prov, c, 10.f);
-	state.world.province_set_rgo_base_efficiency(prov, c, 2.f);
-
-	if(state.world.commodity_get_is_mine(c)) {			
-		state.world.province_set_rgo_potential(prov, c, state.world.province_get_rgo_potential(prov, c) + next_size);
-	} else {
-		state.world.province_set_rgo_potential(prov, c, state.world.province_get_rgo_base_size(prov));
-	}
-
+	state.world.province_set_rgo_efficiency(prov, c, 1.f);
 	if(state.world.commodity_get_is_mine(old_rgo) != state.world.commodity_get_is_mine(c)) {
 		if(state.world.commodity_get_is_mine(c)) {
 			for(auto pop : state.world.province_get_pop_location(prov)) {
@@ -2436,18 +2243,18 @@ void enable_canal(sys::state& state, int32_t id) {
 }
 
 // distance between to adjacent provinces
-float distance(const sys::state& state, dcon::province_adjacency_id pair) {
+float distance(sys::state& state, dcon::province_adjacency_id pair) {
 	return state.world.province_adjacency_get_distance(pair);
 }
 
 // distance in kilometers between to adjacent provinces
-float distance_km(sys::state const& state, dcon::province_adjacency_id pair) {
+float distance_km(sys::state& state, dcon::province_adjacency_id pair) {
 	return state.world.province_adjacency_get_distance_km(pair);
 }
 
 
 // direct distance between two provinces; does not pathfind
-float direct_distance(sys::state const& state, dcon::province_id a, dcon::province_id b) {
+float direct_distance(sys::state& state, dcon::province_id a, dcon::province_id b) {
 	auto apos = state.world.province_get_mid_point_b(a);
 	auto bpos = state.world.province_get_mid_point_b(b);
 	auto dot = (apos.x * bpos.x + apos.y * bpos.y) + apos.z * bpos.z;
@@ -2456,7 +2263,7 @@ float direct_distance(sys::state const& state, dcon::province_id a, dcon::provin
 }
 
 
-float direct_distance_km(sys::state const& state, dcon::province_id a, dcon::province_id b) {
+float direct_distance_km(sys::state& state, dcon::province_id a, dcon::province_id b) {
 	auto apos = state.world.province_get_mid_point_b(a);
 	auto bpos = state.world.province_get_mid_point_b(b);
 	auto dot = (apos.x * bpos.x + apos.y * bpos.y) + apos.z * bpos.z;
@@ -2465,10 +2272,10 @@ float direct_distance_km(sys::state const& state, dcon::province_id a, dcon::pro
 }
 
 // naval range distance between a port and a sea province. Must take the distance of a naval path instead of direct distance
-naval_range_data naval_range_distance(const sys::state& state, dcon::province_id port_prov, dcon::province_id sea_prov, dcon::nation_id nation_as) {
+naval_range_data naval_range_distance(sys::state& state, dcon::province_id port_prov, dcon::province_id sea_prov, dcon::nation_id nation_as) {
 	assert(port_prov.index() < state.province_definitions.first_sea_province.index());
 	assert(sea_prov.index() >= state.province_definitions.first_sea_province.index());
-	const std::vector<dcon::province_id> path = make_naval_unit_path(state, port_prov, sea_prov, nation_as);
+	const std::vector<dcon::province_id> path = make_naval_path(state, port_prov, sea_prov, nation_as);
 	naval_range_data range_data{.distance = 0.0f, .is_reachable = false };
 	if(path.empty()) {
 		return range_data;
@@ -2490,7 +2297,7 @@ float sorting_distance(sys::state& state, dcon::province_id a, dcon::province_id
 }
 
 // whether a ship can dock at a land province
-bool has_naval_access_to_province(const sys::state& state, dcon::nation_id nation_as, dcon::province_id prov) {
+bool has_naval_access_to_province(sys::state& state, dcon::nation_id nation_as, dcon::province_id prov) {
 	auto controller = state.world.province_get_nation_from_province_control(prov);
 
 	if(!controller)
@@ -2506,17 +2313,18 @@ bool has_naval_access_to_province(const sys::state& state, dcon::nation_id natio
 	if(state.world.overlord_get_ruler(coverl) == nation_as)
 		return true;
 
-	if(military::has_military_access_to(state, nation_as, controller))
+	auto url = state.world.get_unilateral_relationship_by_unilateral_pair(controller, nation_as);
+	if(state.world.unilateral_relationship_get_military_access(url))
 		return true;
 
-	if(military::are_on_same_side_in_common_war(state, nation_as, controller))
+	if(military::are_allied_in_war(state, nation_as, controller))
 		return true;
 
 	return false;
 }
 
 // determines whether a land unit is allowed to move to / be in a province
-bool has_access_to_province(const sys::state& state, dcon::nation_id nation_as, dcon::province_id prov) {
+bool has_access_to_province(sys::state& state, dcon::nation_id nation_as, dcon::province_id prov) {
 	auto controller = state.world.province_get_nation_from_province_control(prov);
 
 	if(!controller)
@@ -2535,7 +2343,8 @@ bool has_access_to_province(const sys::state& state, dcon::nation_id nation_as, 
 	if(state.world.overlord_get_ruler(coverl) == nation_as)
 		return true;
 
-	if(military::has_military_access_to(state, nation_as, controller))
+	auto url = state.world.get_unilateral_relationship_by_unilateral_pair(controller, nation_as);
+	if(state.world.unilateral_relationship_get_military_access(url))
 		return true;
 
 	if(military::are_in_common_war(state, nation_as, controller))
@@ -2563,629 +2372,637 @@ bool has_safe_access_to_province(sys::state& state, dcon::nation_id nation_as, d
 	if(state.world.overlord_get_ruler(coverl) == nation_as)
 		return true;
 
-	if(military::has_military_access_to(state, nation_as, controller))
+	auto url = state.world.get_unilateral_relationship_by_unilateral_pair(controller, nation_as);
+	if(state.world.unilateral_relationship_get_military_access(url))
 		return true;
 
-	if(military::are_on_same_side_in_common_war(state, nation_as, controller))
-		return true;
-
-	return false;
-}
-
-
-bool has_supply_access_to_province(const sys::state& state, dcon::nation_id nation_as, dcon::province_id prov) {
-	assert(nation_as);
-
-	bool is_sea = province::is_sea(state, prov);// Sea provinces are always accessible. Blockades are resolved elsewhere
-	auto controller = state.world.province_get_nation_from_province_control(prov);
-	auto coverl = state.world.nation_get_overlord_as_subject(controller);
-	bool is_controller = (controller == nation_as);
-	bool is_spherelord = (state.world.nation_get_in_sphere_of(controller) == nation_as);
-	bool is_overlord = (state.world.overlord_get_ruler(coverl) == nation_as);
-
-	if(is_sea || is_controller || is_spherelord || is_overlord) {
-		return true;
-	}
-
-	if(military::has_military_access_to(state, nation_as, controller))
-		return true;
-
-	// War check is fairly cheap. Do that before more expensive checks
-	if(military::are_enemies(state, nation_as, controller)) {
-		return false;
-	}
-
-	if(military::are_on_same_side_in_common_war(state, nation_as, controller))
+	if(military::are_allied_in_war(state, nation_as, controller))
 		return true;
 
 	return false;
 }
 
-void make_adjacency_path_from_prov_path(const sys::state& state, std::span<const dcon::province_id> prov_path, std::vector<dcon::province_adjacency_id>& adj_path_out) {
-	for(uint32_t i = 1; i < prov_path.size(); i++) {
-		auto prov = prov_path[i - 1];
-		auto next_prov = prov_path[i];
-		auto adj = state.world.get_province_adjacency_by_province_pair(prov, next_prov);
-		assert(adj);
-		adj_path_out.push_back(adj);
+struct province_and_distance {
+	float distance_covered = 0.0f;
+	float distance_to_target = 0.0f;
+	dcon::province_id province;
+
+	bool operator<(province_and_distance const& other) const noexcept {
+		if(other.distance_covered + other.distance_to_target != distance_covered + distance_to_target)
+			return distance_covered + distance_to_target > other.distance_covered + other.distance_to_target;
+		return other.province.index() > province.index();
 	}
-}
-void make_adjacency_path_from_prov_path(const sys::state& state, std::span<const dcon::province_id> prov_path, dcon::dcon_vv_fat_id<dcon::province_adjacency_id>& adj_path_out) {
-	for(uint32_t i = 1; i < prov_path.size(); i++) {
-		auto prov = prov_path[i - 1];
-		auto next_prov = prov_path[i];
-		auto adj = state.world.get_province_adjacency_by_province_pair(prov, next_prov);
-		assert(adj);
-		adj_path_out.push_back(adj);
-	}
-}
+};
 
-
-
-void assert_path_result(std::vector<dcon::province_id>& v) {
+static void assert_path_result(std::vector<dcon::province_id>& v) {
 	for(auto const e : v)
 		assert(bool(e));
 }
 
-
-
-
-bool make_land_unit_path_adjacency_valid(sys::state& state, dcon::nation_id nation_as, dcon::province_adjacency_id adj, dcon::army_id army) {
-	return !is_adjacency_impassable(state, nation_as, adj);
-}
-
-template<blackflagged_state BlackflagState>
-bool make_land_unit_path_province_valid(sys::state& state, dcon::nation_id nation_as, dcon::province_id to, dcon::army_id army) {
-	if(to.index() < state.province_definitions.first_sea_province.index()) { // is land
-		if constexpr(BlackflagState == blackflagged_state::blackflagged) {
-			return true;
-		}
-		else {
-			return has_access_to_province(state, nation_as, to);
-		}
-	} else {
-		return military::can_embark_onto_sea_tile(state, nation_as, to, army);
-	}
-}
-
-template bool make_land_unit_path_province_valid<blackflagged_state::blackflagged>(sys::state& state, dcon::nation_id nation_as, dcon::province_id to, dcon::army_id army);
-template bool make_land_unit_path_province_valid<blackflagged_state::not_blackflagged>(sys::state& state, dcon::nation_id nation_as, dcon::province_id to, dcon::army_id army);
-
 // normal pathfinding
-std::vector<dcon::province_id> make_land_unit_path(sys::state& state, dcon::province_id start, dcon::province_id end, dcon::nation_id nation_as, dcon::army_id a) {
+std::vector<dcon::province_id> make_land_path(sys::state& state, dcon::province_id start, dcon::province_id end, dcon::nation_id nation_as, dcon::army_id a) {
 
-	if(state.world.army_get_black_flag(a)) { // with blackflag on, dont need to check if the unit has access to the province or not
-		auto adjacency_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj) {
-			return make_land_unit_path_adjacency_valid(state, nation_as, adj, a);
-		};
-		auto province_func = [&](dcon::province_id to) {
-			return make_land_unit_path_province_valid<blackflagged_state::blackflagged>(state, nation_as, to, a);
+	std::vector<province_and_distance> path_heap;
+	auto origins_vector = ve::vectorizable_buffer<dcon::province_id, dcon::province_id>(state.world.province_size());
 
-		};
-		auto modifier_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj, float distance) {
-			float danger_factor = (to != end && military::province_has_army<military::battle_included::yes, military::retreat_included::no, military::blackflag_included::no, military::participants_included::enemies>(state, to, nation_as)) ? 4.f : 1.f;
-			return distance * military::get_avg_movement_cost_modifier(state, nation_as, from, to) * danger_factor;
+	std::vector<dcon::province_id> path_result;
 
-		};
+	if(start == end)
+		return path_result;
 
-		return make_path_to_prov<0.5f>(state, start, end, adjacency_func, province_func, modifier_func); // multiply heuristic by 0.5 for more optimal path (maybe add other func for ai pathfinding with 1.0f aswell?)
+	auto fill_path_result = [&](dcon::province_id i) {
+		path_result.push_back(end);
+		while(i && i != start) {
+			path_result.push_back(i);
+			i = origins_vector.get(i);
+		}
+	};
+
+	path_heap.push_back(province_and_distance{0.0f, direct_distance(state, start, end), start});
+	while(path_heap.size() > 0) {
+		std::pop_heap(path_heap.begin(), path_heap.end());
+		auto nearest = path_heap.back();
+		path_heap.pop_back();
+
+		for(auto adj : state.world.province_get_province_adjacency(nearest.province)) {
+			auto other_prov =
+					adj.get_connected_provinces(0) == nearest.province ? adj.get_connected_provinces(1) : adj.get_connected_provinces(0);
+			auto bits = adj.get_type();
+			auto distance = adj.get_distance();
+
+			if(!is_adjacency_impassable(state, nation_as, adj.id) && !origins_vector.get(other_prov)) {
+				if(other_prov == end) {
+					fill_path_result(nearest.province);
+					assert_path_result(path_result);
+					return path_result;
+				}
+
+				if(other_prov.id.index() < state.province_definitions.first_sea_province.index()) { // is land
+					if(has_access_to_province(state, nation_as, other_prov)) {
+						/* This will work fine for most instances, except, possibly, for allied nations or enemy ones */
+						auto armies = state.world.province_get_army_location(other_prov);
+						float danger_factor = (armies.begin() == armies.end() || (*armies.begin()).get_army().get_controller_from_army_control() == nation_as) ? 1.f : 4.f;
+						path_heap.push_back(
+								province_and_distance{nearest.distance_covered + distance * danger_factor, direct_distance(state, other_prov, end) * danger_factor, other_prov});
+						std::push_heap(path_heap.begin(), path_heap.end());
+						origins_vector.set(other_prov, nearest.province);
+					} else {
+						origins_vector.set(other_prov, dcon::province_id{0}); // exclude it from being checked again
+					}
+				} else { // is sea
+					if(military::can_embark_onto_sea_tile(state, nation_as, other_prov, a)) {
+						path_heap.push_back(
+								province_and_distance{nearest.distance_covered + distance, direct_distance(state, other_prov, end), other_prov});
+						std::push_heap(path_heap.begin(), path_heap.end());
+						origins_vector.set(other_prov, nearest.province);
+					} else {
+						origins_vector.set(other_prov, dcon::province_id{0}); // exclude it from being checked again
+					}
+				}
+			}
+		}
 	}
-	else {
-		auto adjacency_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj) {
-			return make_land_unit_path_adjacency_valid(state, nation_as, adj, a);
-		};
-		auto province_func = [&](dcon::province_id to) {
-			return make_land_unit_path_province_valid<blackflagged_state::not_blackflagged>(state, nation_as, to, a);
 
-		};
-		auto modifier_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj, float distance) {
-			float danger_factor = (to != end && military::province_has_army<military::battle_included::yes, military::retreat_included::no, military::blackflag_included::no, military::participants_included::enemies>(state, to, nation_as)) ? 4.f : 1.f;
-			return distance * military::get_avg_movement_cost_modifier(state, nation_as, from, to) * danger_factor;
-
-		};
-
-		return make_path_to_prov<0.5f>(state, start, end, adjacency_func, province_func, modifier_func); // multiply heuristic by 0.5 for more optimal path (maybe add other func for ai pathfinding with 1.0f aswell?)
-	}
-
-
+	assert_path_result(path_result);
+	return path_result;
 }
 
 std::vector<dcon::province_id> make_safe_land_path(sys::state& state, dcon::province_id start, dcon::province_id end, dcon::nation_id nation_as) {
 
-	auto adjacency_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj) {
-		return !is_adjacency_impassable(state, nation_as, adj);
-	};
-	auto province_func = [&](dcon::province_id to) {
-		if(to.index() < state.province_definitions.first_sea_province.index())  { // is land
-			return state.world.province_get_siege_progress(to) == 0 && has_safe_access_to_province(state, nation_as, to);
+	std::vector<province_and_distance> path_heap;
+	auto origins_vector = ve::vectorizable_buffer<dcon::province_id, dcon::province_id>(state.world.province_size());
+
+	std::vector<dcon::province_id> path_result;
+
+	if(start == end)
+		return path_result;
+
+	auto fill_path_result = [&](dcon::province_id i) {
+		path_result.push_back(end);
+		while(i && i != start) {
+			path_result.push_back(i);
+			i = origins_vector.get(i);
 		}
-		else {
-			return false; // cannot embark on ships as we cannot know the exact army size
+	};
+
+	path_heap.push_back(province_and_distance{ 0.0f, direct_distance(state, start, end), start });
+	while(path_heap.size() > 0) {
+		std::pop_heap(path_heap.begin(), path_heap.end());
+		auto nearest = path_heap.back();
+		path_heap.pop_back();
+
+		for(auto adj : state.world.province_get_province_adjacency(nearest.province)) {
+			auto other_prov =
+				adj.get_connected_provinces(0) == nearest.province ? adj.get_connected_provinces(1) : adj.get_connected_provinces(0);
+			auto bits = adj.get_type();
+			auto distance = adj.get_distance();
+
+			if(!is_adjacency_impassable(state, nation_as, adj.id)  && !origins_vector.get(other_prov)) {
+				if(other_prov == end) {
+					fill_path_result(nearest.province);
+					assert_path_result(path_result);
+					return path_result;
+				}
+
+				if(other_prov.id.index() < state.province_definitions.first_sea_province.index()) { // is land
+					if(other_prov.get_siege_progress() == 0 && has_safe_access_to_province(state, nation_as, other_prov)) {
+						path_heap.push_back(
+								province_and_distance{ nearest.distance_covered + distance, direct_distance(state, other_prov, end), other_prov });
+						std::push_heap(path_heap.begin(), path_heap.end());
+						origins_vector.set(other_prov, nearest.province);
+					} else {
+						origins_vector.set(other_prov, dcon::province_id{0}); // exclude it from being checked again
+					}
+				} else { // is sea
+					origins_vector.set(other_prov, dcon::province_id{0}); // exclude it from being checked again
+				}
+			}
 		}
+	}
 
-	};
-	auto modifier_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj, float distance) {
-		return distance * military::get_avg_movement_cost_modifier(state, nation_as, from, to);
-
-	};
-
-	return make_path_to_prov<1.0f>(state, start, end, adjacency_func, province_func, modifier_func); // multiply heuristic by 1 for faster path (mainly used by ai)
-
+	assert_path_result(path_result);
+	return path_result;
 }
 
-/*
-Generates the path for land trade
-Allowed to path through sea provinces.
-Becase there states which can have land  connection with other states while being split by sea
-*/
-std::vector<dcon::province_id> make_land_trade_path(sys::state const& state, dcon::province_id start, dcon::province_id end) {
+// used for land trade
+std::vector<dcon::province_id> make_unowned_path(sys::state& state, dcon::province_id start, dcon::province_id end) {
+	std::vector<province_and_distance> path_heap;
+	auto origins_vector = ve::vectorizable_buffer<dcon::province_id, dcon::province_id>(state.world.province_size());
 
-	auto adjacency_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj) {
-		auto bits = state.world.province_adjacency_get_type(adj);
-		// allow going into lakes
-		return
-			(bits & province::border::impassible_bit) == 0
-			|| (
-				(bits & province::border::impassible_bit) != 0
-				&& (bits & province::border::coastal_bit) != 0
-			);
-	};
+	std::vector<dcon::province_id> path_result;
 
-	auto province_func = [&](dcon::province_id to) {
-		return true;
-	};
+	if(start == end)
+		return path_result;
 
-	auto modifier_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj, float distance) {
-		auto bits = state.world.province_adjacency_get_type(adj);
-		auto railroad_origin = state.world.province_get_building_level(from, uint8_t(economy::province_building_type::railroad));
-		auto railroad_target = state.world.province_get_building_level(to, uint8_t(economy::province_building_type::railroad));
-		if(railroad_origin > 0 && railroad_target > 0) {
-			distance = distance / 2.f;
+	auto fill_path_result = [&](dcon::province_id i) {
+		path_result.push_back(end);
+		while(i && i != start) {
+			path_result.push_back(i);
+			i = origins_vector.get(i);
 		}
-		distance -= 0.03f * std::min(railroad_target, railroad_origin) * distance;
-		if(bits & province::border::river_connection_bit) {
-			distance = distance / 2.f;
-		}
-		// lakes reduce distance even further:
-		if(bits & province::border::coastal_bit) {
-			distance = distance / 2.f;
-		}
-		return distance;
-	};
+		};
 
-	return make_path_to_prov<0.25f>(state, start, end, adjacency_func, province_func, modifier_func); // multiply heuristic by 0.25 for more optimal paths (and the paths generally being small)
+	path_heap.push_back(province_and_distance{ 0.0f, direct_distance(state, start, end), start });
+	while(path_heap.size() > 0) {
+		std::pop_heap(path_heap.begin(), path_heap.end());
+		auto nearest = path_heap.back();
+		path_heap.pop_back();
 
+		auto railroad_origin = state.world.province_get_building_level(nearest.province, uint8_t(economy::province_building_type::railroad));
+
+		for(auto adj : state.world.province_get_province_adjacency(nearest.province)) {
+			auto other_prov =
+				adj.get_connected_provinces(0) == nearest.province ? adj.get_connected_provinces(1) : adj.get_connected_provinces(0);
+			auto bits = adj.get_type();
+
+			auto distance = adj.get_distance();
+			auto railroad_target = state.world.province_get_building_level(other_prov, uint8_t(economy::province_building_type::railroad));
+			if(railroad_origin > 0 && railroad_target > 0) {
+				distance = distance / 2.f;
+			}
+			distance -= 0.03f * std::min(railroad_target, railroad_origin) * distance;
+
+			if((bits & province::border::impassible_bit) == 0 && !origins_vector.get(other_prov)) {
+				if(other_prov == end) {
+					fill_path_result(nearest.province);
+					assert_path_result(path_result);
+					return path_result;
+				}
+				path_heap.push_back(
+						province_and_distance{ nearest.distance_covered + distance, direct_distance(state, other_prov, end), other_prov });
+				std::push_heap(path_heap.begin(), path_heap.end());
+				origins_vector.set(other_prov, nearest.province);
+			}
+		}
+	}
+
+	assert_path_result(path_result);
+	return path_result;
 }
 
-
+// used for rebel unit and black-flagged unit pathfinding
 std::vector<dcon::province_id> make_unowned_land_path(sys::state& state, dcon::province_id start, dcon::province_id end) {
+	std::vector<province_and_distance> path_heap;
+	auto origins_vector = ve::vectorizable_buffer<dcon::province_id, dcon::province_id>(state.world.province_size());
 
-	auto adjacency_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj) {
-		auto bits = state.world.province_adjacency_get_type(adj);
-		return (bits & province::border::impassible_bit) == 0;
-	};
-	auto province_func = [&](dcon::province_id to) {
-		return to.index() < state.province_definitions.first_sea_province.index(); // to_prov must be land
+	std::vector<dcon::province_id> path_result;
 
-	};
-	auto modifier_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj, float distance) {
-		return distance * military::get_avg_movement_cost_modifier_unowned(state, from, to);
-	};
+	if(start == end)
+		return path_result;
 
-	return make_path_to_prov<0.5f>(state, start, end, adjacency_func, province_func, modifier_func); // multiply heuristic by 0.5 for more optimal paths
-
-}
-
-
-
-bool make_naval_unit_path_adjacency_valid(const sys::state& state, dcon::nation_id nation_as, dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj) {
-	bool to_prov_is_land = to.index() < state.province_definitions.first_sea_province.index();
-	bool from_prov_is_land = from.index() < state.province_definitions.first_sea_province.index();
-	if(to_prov_is_land) { // is land
-		if(from_prov_is_land) {
-			return false; // cant move directly between land provs
-		} else {
-			return !is_adjacency_impassable(state, nation_as, adj) && state.world.province_get_port_to(to) == from;
+	auto fill_path_result = [&](dcon::province_id i) {
+		path_result.push_back(end);
+		while(i && i != start) {
+			path_result.push_back(i);
+			i = origins_vector.get(i);
 		}
-	} else { // is sea
-		if(from_prov_is_land) {
-			return !is_adjacency_impassable(state, nation_as, adj) && state.world.province_get_port_to(from) == to;
-		} else {
-			return !is_adjacency_impassable(state, nation_as, adj);
+	};
+
+	path_heap.push_back(province_and_distance{0.0f, direct_distance(state, start, end), start});
+	while(path_heap.size() > 0) {
+		std::pop_heap(path_heap.begin(), path_heap.end());
+		auto nearest = path_heap.back();
+		path_heap.pop_back();
+
+		for(auto adj : state.world.province_get_province_adjacency(nearest.province)) {
+			auto other_prov =
+					adj.get_connected_provinces(0) == nearest.province ? adj.get_connected_provinces(1) : adj.get_connected_provinces(0);
+			auto bits = adj.get_type();
+			auto distance = adj.get_distance();
+
+			if((bits & province::border::impassible_bit) == 0 && !origins_vector.get(other_prov)) {
+				if(other_prov == end) {
+					fill_path_result(nearest.province);
+					assert_path_result(path_result);
+					return path_result;
+				}
+				if((bits & province::border::coastal_bit) == 0) { // doesn't cross coast -- i.e. is land province
+					path_heap.push_back(
+							province_and_distance{nearest.distance_covered + distance, direct_distance(state, other_prov, end), other_prov});
+					std::push_heap(path_heap.begin(), path_heap.end());
+					origins_vector.set(other_prov, nearest.province);
+				}
+			}
 		}
 	}
-}
 
-bool make_naval_unit_path_province_valid(const sys::state& state, dcon::nation_id nation_as, dcon::province_id to) {
-	if(to.index() < state.province_definitions.first_sea_province.index()) { // is land
-		// Land prov must be coastal and have naval access to be considered
-		return state.world.province_get_is_coast(to) && province::has_naval_access_to_province(state, nation_as, to);
-
-	} else { // is sea
-		return true;
-	}
+	assert_path_result(path_result);
+	return path_result;
 }
 
 // naval unit pathfinding; start and end provinces may be land provinces; function assumes you have naval access to both
-std::vector<dcon::province_id> make_naval_unit_path(const sys::state& state, dcon::province_id start, dcon::province_id end, dcon::nation_id nation_as) {
+std::vector<dcon::province_id> make_naval_path(sys::state& state, dcon::province_id start, dcon::province_id end, dcon::nation_id nation_as) {
 
+	std::vector<province_and_distance> path_heap;
+	auto origins_vector = ve::vectorizable_buffer<dcon::province_id, dcon::province_id>(state.world.province_size());
 
+	std::vector<dcon::province_id> path_result;
 
-	auto adjacency_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj) {
-		return make_naval_unit_path_adjacency_valid(state, nation_as, to, from, adj);
+	if(start == end)
+		return path_result;
 
+	auto fill_path_result = [&](dcon::province_id i) {
+		path_result.push_back(end);
+		while(i && i != start) {
+			path_result.push_back(i);
+			i = origins_vector.get(i);
+		}
 	};
-	auto province_func = [&](dcon::province_id to) {
-		return make_naval_unit_path_province_valid(state, nation_as, to);
 
-	};
-	auto modifier_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj, float distance) {
-		return distance * military::get_avg_movement_cost_modifier(state, nation_as, from, to);
-	};
+	path_heap.push_back(province_and_distance{0.0f, direct_distance(state, start, end), start});
+	while(path_heap.size() > 0) {
+		std::pop_heap(path_heap.begin(), path_heap.end());
+		auto nearest = path_heap.back();
+		path_heap.pop_back();
 
-	return make_path_to_prov<1.0f>(state, start, end, adjacency_func, province_func, modifier_func); // use default heuristic mod 1.0f as the heuristic is permissble due to no movement_cost modifiers in sea provs
+		for(auto adj : state.world.province_get_province_adjacency(nearest.province)) {
+			auto other_prov =
+					adj.get_connected_provinces(0) == nearest.province ? adj.get_connected_provinces(1) : adj.get_connected_provinces(0);
+			auto bits = adj.get_type();
+			auto distance = adj.get_distance();
 
+			// can't move over impassible connections; can't move directly from port to port
+			if(!is_adjacency_impassable(state, nation_as, adj.id) && !origins_vector.get(other_prov) &&
+					(other_prov.id.index() >= state.province_definitions.first_sea_province.index() ||
+							nearest.province.index() >= state.province_definitions.first_sea_province.index())) {
+
+
+
+				if((bits & province::border::coastal_bit) == 0) { // doesn't cross coast -- i.e. is sea province
+					if(other_prov == end) {
+						fill_path_result(nearest.province);
+						assert_path_result(path_result);
+						return path_result;
+					} else {
+
+						path_heap.push_back(province_and_distance{ nearest.distance_covered + distance, direct_distance(state, other_prov, end), other_prov });
+						std::push_heap(path_heap.begin(), path_heap.end());
+						origins_vector.set(other_prov, nearest.province);
+					}
+				} else if(other_prov.id.index() < state.province_definitions.first_sea_province.index() && other_prov == end && other_prov.get_port_to() == nearest.province) { // case: ending in a port
+
+					fill_path_result(nearest.province);
+					assert_path_result(path_result);
+					return path_result;
+				} else if(nearest.province.index() < state.province_definitions.first_sea_province.index() && state.world.province_get_port_to(nearest.province) == other_prov.id) { // case: leaving port
+
+					if(other_prov == end) {
+						fill_path_result(nearest.province);
+						assert_path_result(path_result);
+						return path_result;
+					} else {
+						path_heap.push_back(province_and_distance{ nearest.distance_covered + distance, direct_distance(state, other_prov, end), other_prov });
+						std::push_heap(path_heap.begin(), path_heap.end());
+						origins_vector.set(other_prov, nearest.province);
+					}
+				}
+			}
+		}
+	}
+
+	assert_path_result(path_result);
+	return path_result;
 }
+
+
+
 
 // for sea trade routes
-std::vector<dcon::province_id> make_sea_trade_route_path(sys::state const& state, dcon::province_id start, dcon::province_id end) {
+std::vector<dcon::province_id> make_unowned_naval_path(sys::state& state, dcon::province_id start, dcon::province_id end) {
 
-	auto adjacency_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj) {
-		auto bits = state.world.province_adjacency_get_type(adj);
-		bool to_prov_is_land = to.index() < state.province_definitions.first_sea_province.index();
-		bool from_prov_is_land = from.index() < state.province_definitions.first_sea_province.index();
-		// move freely in target state.
-		if (state.world.province_get_state_membership(end) == state.world.province_get_state_membership(to)) {
-			return true;
-		}
-		// move freely in origin state
-		if (state.world.province_get_state_membership(start) == state.world.province_get_state_membership(to)) {
-			return true;
-		}
+	std::vector<province_and_distance> path_heap;
+	auto origins_vector = ve::vectorizable_buffer<dcon::province_id, dcon::province_id>(state.world.province_size());
 
-		if(to_prov_is_land) { // is land
-			if(from_prov_is_land) {
-				return false; // cant move directly between land provs
-			}
-			else {
-				return (bits & province::border::impassible_bit) == 0 && state.world.province_get_port_to(to) == from;
-			}
-		}
-		else { // is sea
-			if(from_prov_is_land) {
-				return (bits & province::border::impassible_bit) == 0 && state.world.province_get_port_to(from) == to;
-			}
-			else {
-				return (bits & province::border::impassible_bit) == 0;
-			}
-		}
+	std::vector<dcon::province_id> path_result;
 
-	};
-	auto province_func = [&](dcon::province_id to) {
-		if(to.index() < state.province_definitions.first_sea_province.index()) { // is land
-			// move freely in target state.
-			if (state.world.province_get_state_membership(end) == state.world.province_get_state_membership(to)) {
-				return true;
-			}
-			// move freely in origin state
-			if (state.world.province_get_state_membership(start) == state.world.province_get_state_membership(to)) {
-				return true;
-			}
-			// Land prov must be coastal to be considered
-			return state.world.province_get_is_coast(to);
+	if(start == end)
+		return path_result;
 
-		} else { // is sea
-			return true;
+	auto fill_path_result = [&](dcon::province_id i) {
+		path_result.push_back(end);
+		while(i && i != start) {
+			path_result.push_back(i);
+			i = origins_vector.get(i);
 		}
-
 		};
-	auto modifier_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj, float distance) {
-		// prefer sea:
-		float mod = 0.2f;
-		if(to.index() < state.province_definitions.first_sea_province.index()) {
-			mod = 1.f;
+
+	path_heap.push_back(province_and_distance{ 0.0f, direct_distance(state, start, end), start });
+	while(path_heap.size() > 0) {
+		std::pop_heap(path_heap.begin(), path_heap.end());
+		auto nearest = path_heap.back();
+		path_heap.pop_back();
+
+		for(auto adj : state.world.province_get_province_adjacency(nearest.province)) {
+			auto other_prov =
+				adj.get_connected_provinces(0) == nearest.province ? adj.get_connected_provinces(1) : adj.get_connected_provinces(0);
+			auto bits = adj.get_type();
+			auto distance = adj.get_distance();
+
+			// can't move over impassible connections; can't move directly from port to port
+			if((bits & province::border::impassible_bit) == 0 && !origins_vector.get(other_prov) &&
+					(other_prov.id.index() >= state.province_definitions.first_sea_province.index() ||
+						nearest.province.index() >= state.province_definitions.first_sea_province.index())) {
+
+
+
+				if((bits & province::border::coastal_bit) == 0) { // doesn't cross coast -- i.e. is sea province
+					if(other_prov == end) {
+						fill_path_result(nearest.province);
+						assert_path_result(path_result);
+						return path_result;
+					} else {
+
+						path_heap.push_back(province_and_distance{ nearest.distance_covered + distance, direct_distance(state, other_prov, end), other_prov });
+						std::push_heap(path_heap.begin(), path_heap.end());
+						origins_vector.set(other_prov, nearest.province);
+					}
+				} else if(other_prov.id.index() < state.province_definitions.first_sea_province.index() && other_prov == end && other_prov.get_port_to() == nearest.province) { // case: ending in a port
+
+					fill_path_result(nearest.province);
+					assert_path_result(path_result);
+					return path_result;
+				} else if(nearest.province.index() < state.province_definitions.first_sea_province.index() && state.world.province_get_port_to(nearest.province) == other_prov.id) { // case: leaving port
+
+					if(other_prov == end) {
+						fill_path_result(nearest.province);
+						assert_path_result(path_result);
+						return path_result;
+					} else {
+						path_heap.push_back(province_and_distance{ nearest.distance_covered + distance, direct_distance(state, other_prov, end), other_prov });
+						std::push_heap(path_heap.begin(), path_heap.end());
+						origins_vector.set(other_prov, nearest.province);
+					}
+				}
+			}
 		}
-		return distance * mod;
-	};
+	}
 
-	return make_path_to_prov<1.0f>(state, start, end, adjacency_func, province_func, modifier_func); // use default heuristic mod 1.0f to prio faster paths over accurate ones
-
+	assert_path_result(path_result);
+	return path_result;
 }
 
+
+
+
+
+
+
+
+struct retreat_province_and_distance {
+	float distance_covered = 0.0f;
+	dcon::province_id province;
+
+	bool operator<(retreat_province_and_distance const& other) const noexcept {
+		if(other.distance_covered != distance_covered)
+			return distance_covered > other.distance_covered;
+		return other.province.index() > province.index();
+	}
+};
 
 std::vector<dcon::province_id> make_naval_retreat_path(sys::state& state, dcon::nation_id nation_as, dcon::province_id start) {
 
+	std::vector<retreat_province_and_distance> path_heap;
+	auto origins_vector = ve::vectorizable_buffer<dcon::province_id, dcon::province_id>(state.world.province_size());
 
-	auto adjacency_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj) {
-		auto bits = state.world.province_adjacency_get_type(adj);
-		bool to_prov_is_land = to.index() < state.province_definitions.first_sea_province.index();
-		bool from_prov_is_land = from.index() < state.province_definitions.first_sea_province.index();
-		if(to_prov_is_land) { // is land
-			if(from_prov_is_land) {
-				return false;
-			}
-			else {
-				return !is_adjacency_impassable(state, nation_as, adj) && state.world.province_get_port_to(to) == from; // must be passable, and the port-to prov of the to_prov must match the from_prov
-			}
-		}
-		else { // is sea
-			if(from_prov_is_land) {
-				return  state.world.province_get_port_to(from) == to && !is_adjacency_impassable(state, nation_as, adj);
-			}
-			else {
-				return !is_adjacency_impassable(state, nation_as, adj);
-			}
-		}
-		
-	};
-	auto province_func = [&](dcon::province_id to) {
-		if(to.index() < state.province_definitions.first_sea_province.index()) { // is land
-			return state.world.province_get_is_coast(to) &&  has_naval_access_to_province(state, nation_as, to) && state.world.province_get_building_level(to, uint8_t(economy::province_building_type::naval_base)) > 0;
+	std::vector<dcon::province_id> path_result;
 
-		} else { // is sea
-			return true;
+	auto fill_path_result = [&](dcon::province_id i) {
+		while(i && i != start) {
+			path_result.push_back(i);
+			i = origins_vector.get(i);
 		}
 	};
-	
-	auto modifier_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj, float distance) {
-		float modifier = military::get_avg_movement_cost_modifier(state, nation_as, to, from);
-		return distance * modifier;
-	};
-	// The final province must pass the checks in the province_func (have access, and atleast lvl 1 port, is coastal), and in addition it must be a land province
-	auto end_func = [&](dcon::province_id to) {
-		return to.index() < state.province_definitions.first_sea_province.index(); // is land
-		};
-	return make_path_to_expression(state, start, adjacency_func, province_func, modifier_func, end_func);
 
-}
+	path_heap.push_back(retreat_province_and_distance{0.0f, start});
+	while(path_heap.size() > 0) {
+		std::pop_heap(path_heap.begin(), path_heap.end());
+		auto nearest = path_heap.back();
+		path_heap.pop_back();
 
-bool make_land_manual_retreat_path_adjacency_valid(sys::state& state, dcon::nation_id nation_as, dcon::province_adjacency_id adj) {
-	return !is_adjacency_impassable(state, nation_as, adj);
-}
+		if(nearest.province.index() < state.province_definitions.first_sea_province.index() && state.world.province_get_building_level(nearest.province, uint8_t(economy::province_building_type::naval_base)) > 0) {
+			fill_path_result(nearest.province);
+			assert_path_result(path_result);
+			return path_result;
+		}
 
-bool make_land_manual_retreat_path_province_valid(sys::state& state, dcon::nation_id nation_as, dcon::province_id start, dcon::province_id to, dcon::army_id a) {
-	if(to.index() < state.province_definitions.first_sea_province.index()) { // is land
-		// Province must be accelsible, and must not be both adjacent to the start province AND have an enemy unit on it
-		return has_access_to_province(state, nation_as, to) && !(province::provinces_are_adjacent(state, to, start) && military::province_has_army<military::battle_included::yes, military::retreat_included::no, military::blackflag_included::no, military::participants_included::enemies>(state, to, nation_as));
+		for(auto adj : state.world.province_get_province_adjacency(nearest.province)) {
+			auto other_prov =
+					adj.get_connected_provinces(0) == nearest.province ? adj.get_connected_provinces(1) : adj.get_connected_provinces(0);
+			auto bits = adj.get_type();
+			auto distance = adj.get_distance();
 
-	} else { // is sea
-		return military::can_embark_onto_sea_tile(state, nation_as, to, a);
+			if(!is_adjacency_impassable(state, nation_as, adj.id) && !origins_vector.get(other_prov)) {
+				if((bits & province::border::coastal_bit) == 0) { // doesn't cross coast -- i.e. is sea province
+					path_heap.push_back(retreat_province_and_distance{ nearest.distance_covered + distance, other_prov });
+					std::push_heap(path_heap.begin(), path_heap.end());
+					origins_vector.set(other_prov, nearest.province);
+				} else if(other_prov.get_port_to() != nearest.province) { // province is not connected by a port here
+					// skip
+				} else if(has_naval_access_to_province(state, nation_as, other_prov) && state.world.province_get_building_level(other_prov, uint8_t(economy::province_building_type::naval_base)) > 0) { // possible land province destination which has a naval base
+					path_heap.push_back(retreat_province_and_distance{nearest.distance_covered + distance, other_prov});
+					std::push_heap(path_heap.begin(), path_heap.end());
+					origins_vector.set(other_prov, nearest.province);
+				} else {  // impossible land province destination
+					origins_vector.set(other_prov, dcon::province_id{0}); // valid province prevents rechecks
+				}
+			}
+		}
 	}
+
+	assert_path_result(path_result);
+	return path_result;
 }
 
+std::vector<dcon::province_id> make_land_retreat_path(sys::state& state, dcon::nation_id nation_as, dcon::province_id start) {
 
-std::vector<dcon::province_id> make_land_manual_retreat_path(sys::state& state, dcon::province_id start, dcon::province_id end, dcon::nation_id nation_as, dcon::army_id a) {
+	std::vector<retreat_province_and_distance> path_heap;
+	auto origins_vector = ve::vectorizable_buffer<dcon::province_id, dcon::province_id>(state.world.province_size());
 
-	auto adjacency_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj) {
-		return make_land_manual_retreat_path_adjacency_valid(state, nation_as, adj);
+	origins_vector.set(start, dcon::province_id{0});
+
+	std::vector<dcon::province_id> path_result;
+
+	auto fill_path_result = [&](dcon::province_id i) {
+		while(i && i != start) {
+			path_result.push_back(i);
+			i = origins_vector.get(i);
+		}
 	};
-	auto province_func = [&](dcon::province_id to) {
-		return make_land_manual_retreat_path_province_valid(state, nation_as, start, to, a);
 
-	};
-	auto modifier_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj, float distance) {
-		auto armies = state.world.province_get_army_location(to);
-		float danger_factor = (to != end && military::province_has_army<military::battle_included::yes, military::retreat_included::no, military::blackflag_included::no, military::participants_included::enemies>(state, to, nation_as)) ? 4.0f : 1.0f;
-		float movement_cost_mod = military::get_avg_movement_cost_modifier(state, nation_as, to, from);
-		return distance * movement_cost_mod * danger_factor;
-	};
+	path_heap.push_back(retreat_province_and_distance{0.0f, start});
+	while(path_heap.size() > 0) {
+		std::pop_heap(path_heap.begin(), path_heap.end());
+		auto nearest = path_heap.back();
+		path_heap.pop_back();
 
-	return make_path_to_prov<0.5f>(state, start, end, adjacency_func, province_func, modifier_func); // multiply heuristic by 0.5 for more optimal paths
-}
+		if(nearest.province != start && has_naval_access_to_province(state, nation_as, nearest.province)) {
+			fill_path_result(nearest.province);
+			assert_path_result(path_result);
+			return path_result;
+		}
 
-bool make_land_auto_retreat_path_adjacency_valid(sys::state& state, dcon::nation_id nation_as, dcon::province_adjacency_id adj) {
-	return !is_adjacency_impassable(state, nation_as, adj);
-}
+		for(auto adj : state.world.province_get_province_adjacency(nearest.province)) {
+			auto other_prov =
+					adj.get_connected_provinces(0) == nearest.province ? adj.get_connected_provinces(1) : adj.get_connected_provinces(0);
+			auto bits = adj.get_type();
+			auto distance = adj.get_distance();
 
-bool make_land_auto_retreat_path_province_valid(sys::state& state, dcon::nation_id nation_as, dcon::province_id start, dcon::province_id to) {
-	if(to.index() < state.province_definitions.first_sea_province.index()) { // is land
-		// Province must be accelsible, adjecent to the start province, and cannot have an enemy unit on it
-		return has_access_to_province(state, nation_as, to) && province::provinces_are_adjacent(state, to, start) && !military::province_has_army<military::battle_included::yes, military::retreat_included::no, military::blackflag_included::no, military::participants_included::enemies>(state, to, nation_as);
-
-	} else { // is sea
-		/*return military::can_embark_onto_sea_tile(state, nation_as, other_prov, a);*/
-		return false;
+			if(!is_adjacency_impassable(state, nation_as, adj.id) && !origins_vector.get(other_prov)) {
+				if((bits & province::border::coastal_bit) == 0) { // doesn't cross coast -- i.e. is land province
+					path_heap.push_back(retreat_province_and_distance{nearest.distance_covered + distance, other_prov});
+					std::push_heap(path_heap.begin(), path_heap.end());
+					origins_vector.set(other_prov, nearest.province);
+				} else { // is sea province
+								 // nothing
+				}
+			}
+		}
 	}
+
+	assert_path_result(path_result);
+	return path_result;
 }
-
-
-std::vector<dcon::province_id> make_land_auto_retreat_path(sys::state& state, dcon::nation_id nation_as, dcon::province_id start) {
-
-	auto adjacency_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj) {
-		return !is_adjacency_impassable(state, nation_as, adj);
-	};
-	auto province_func = [&](dcon::province_id to) {
-		return make_land_auto_retreat_path_province_valid(state, nation_as, start, to);
-
-	};
-	// Increase prioitiy of provinces which are controlled by an ally, or has an allied army present by reducing the estimated distance with a modifier
-	auto modifier_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj, float distance) {
-		float modifier = military::get_avg_movement_cost_modifier(state, nation_as, to, from);
-		distance *= modifier;
-		auto to_prov_controller = state.world.province_get_nation_from_province_control(to);
-		if(!military::are_enemies(state, nation_as, to_prov_controller)) {
-			distance *= 0.01f;
-		}
-		if(military::province_has_army<military::battle_included::no, military::retreat_included::no, military::blackflag_included::no, military::participants_included::in_common_war>(state, to, nation_as)) {
-			distance *= 0.01f;
-		}
-		return distance;
-	};
-	// The final province must pass the checks in the province_func, and in addition it must not be equal to the start province
-	auto end_func = [&](dcon::province_id to) {
-		return to != start;
-	};
-	return make_path_to_expression(state, start, adjacency_func, province_func, modifier_func, end_func);
-
-}
-
 
 std::vector<dcon::province_id> make_path_to_nearest_coast(sys::state& state, dcon::nation_id nation_as, dcon::province_id start) {
+	std::vector<retreat_province_and_distance> path_heap;
+	auto origins_vector = ve::vectorizable_buffer<dcon::province_id, dcon::province_id>(state.world.province_size());
 
-	auto adjacency_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj) {
-		return !is_adjacency_impassable(state, nation_as, adj);
+	origins_vector.set(start, dcon::province_id{0});
 
-	};
-	auto province_func = [&](dcon::province_id to) {
-		if(to.index() < state.province_definitions.first_sea_province.index()) { // is land
-			return has_naval_access_to_province(state, nation_as, to);
+	std::vector<dcon::province_id> path_result;
 
-		} else { // is sea
-			return false;
+	auto fill_path_result = [&](dcon::province_id i) {
+		while(i && i != start) {
+			path_result.push_back(i);
+			i = origins_vector.get(i);
 		}
 	};
 
-	auto modifier_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj, float distance) {
-		float modifier = military::get_avg_movement_cost_modifier(state, nation_as, to, from);
-		return distance * modifier;
-	};
-	// The final province must pass the checks in the province_func (have access, and atleast lvl 1 port, is coastal), and in addition it must be a land province
-	auto end_func = [&](dcon::province_id to) {
-		return state.world.province_get_is_coast(to);
-	};
-	return make_path_to_expression(state, start, adjacency_func, province_func, modifier_func, end_func);
+	path_heap.push_back(retreat_province_and_distance{ 0.0f, start });
+	while(path_heap.size() > 0) {
+		std::pop_heap(path_heap.begin(), path_heap.end());
+		auto nearest = path_heap.back();
+		path_heap.pop_back();
 
+		if(state.world.province_get_is_coast(nearest.province)) {
+			fill_path_result(nearest.province);
+			assert_path_result(path_result);
+			return path_result;
+		}
+
+		for(auto adj : state.world.province_get_province_adjacency(nearest.province)) {
+			auto other_prov =
+				adj.get_connected_provinces(0) == nearest.province ? adj.get_connected_provinces(1) : adj.get_connected_provinces(0);
+			auto bits = adj.get_type();
+			auto distance = adj.get_distance();
+
+			if(!is_adjacency_impassable(state, nation_as, adj.id) && !origins_vector.get(other_prov)) {
+				if((bits & province::border::coastal_bit) == 0) { // doesn't cross coast -- i.e. is land province
+					if(has_naval_access_to_province(state, nation_as, other_prov)) {
+						path_heap.push_back(retreat_province_and_distance{ nearest.distance_covered + distance, other_prov });
+						std::push_heap(path_heap.begin(), path_heap.end());
+						origins_vector.set(other_prov, nearest.province);
+					} else {
+						origins_vector.set(other_prov, dcon::province_id{0});
+					}
+				} else { // is sea province
+					// nothing
+				}
+			}
+		}
+	}
+
+	assert_path_result(path_result);
+	return path_result;
 }
 std::vector<dcon::province_id> make_unowned_path_to_nearest_coast(sys::state& state, dcon::province_id start) {
+	std::vector<retreat_province_and_distance> path_heap;
+	auto origins_vector = ve::vectorizable_buffer<dcon::province_id, dcon::province_id>(state.world.province_size());
 
-	auto adjacency_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj) {
-		auto bits = state.world.province_adjacency_get_type(adj);
-		return (bits & province::border::impassible_bit) == 0;
+	origins_vector.set(start, dcon::province_id{0});
 
-	};
-	auto province_func = [&](dcon::province_id to) {
-		if(to.index() < state.province_definitions.first_sea_province.index()) { // is land
-			return true;
+	std::vector<dcon::province_id> path_result;
 
-		} else { // is sea
-			return false;
+	auto fill_path_result = [&](dcon::province_id i) {
+		while(i && i != start) {
+			path_result.push_back(i);
+			i = origins_vector.get(i);
 		}
 	};
 
-	auto modifier_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj, float distance) {
-		float modifier = military::get_avg_movement_cost_modifier_unowned(state, from, to);
-		return distance * modifier;
-	};
-	// The final province must pass the checks in the province_func (have access, and atleast lvl 1 port, is coastal), and in addition it must be a land province
-	auto end_func = [&](dcon::province_id to) {
-		return state.world.province_get_is_coast(to);
-	};
-	return make_path_to_expression(state, start, adjacency_func, province_func, modifier_func, end_func);
+	path_heap.push_back(retreat_province_and_distance{ 0.0f, start });
+	while(path_heap.size() > 0) {
+		std::pop_heap(path_heap.begin(), path_heap.end());
+		auto nearest = path_heap.back();
+		path_heap.pop_back();
 
-}
-
-
-constexpr float supply_loss_path_factor = 10000.0f;
-constexpr float excess_supply_throughput_path_factor = 0.1f;
-constexpr float lacking_supply_throughput_path_factor = 100.0f;
-constexpr float lacking_navalbase_path_factor = 5.0f; // penalty to pathfind weight if the adjacency is sea->land or vice verca, and the land province does not have atleast a lvl 1 naval base
-
-// Creates a military supply path, but will actively try to find the path with good supply thoughput and supply attrition. Path is inserted into the passed-in buffer. Buffer must be cleared first
-bool make_logistics_path(const sys::state& state, dcon::province_id origin_prov, dcon::province_id destination, dcon::nation_id nation_as, float expected_volume, std::vector<dcon::province_id>& path_result, std::vector<dcon::province_adjacency_id>& adjacency_path_result) {
-
-	// Will store data relavent to each pathfind iteration, and initalized when a new iteration begins. Saves some duplicate computations
-	struct iteration_data {
-		bool is_land_to_sea{};
-		bool port_connection{};
-		uint8_t highest_naval_base_level{ };
-		float to_prov_supply_throughput{ };
-		float from_prov_supply_throughput{ };
-		float to_prov_port_capacity{ };
-		float from_prov_port_capacity{ };
-		float adj_supply_throughput{};
-		float from_prov_supply_loss{ };
-		float to_prov_supply_loss{ };
-		float adj_supply_loss{};
-		float free_supply_throughput{};
-		float supply_efficiency{};
-	};
-	auto adjacency_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj, const iteration_data& data) {
-		// Most of the checks were done in the province func already. We do have to check supply throughput again, since it may change in the adjacency init func if its a port
-		
-		if(data.is_land_to_sea && !data.port_connection) {
-			return false;
-		}
-		return data.adj_supply_throughput > 0.0 && !is_adjacency_impassable(state, nation_as, adj);
-	};
-	auto to_province_func = [&](dcon::province_id to, const iteration_data& data) {
-		// If the province supply throughput of the to-province is 0 (eg. by being at war with the controller), then we may only path to it as long as there is a friendly army due to the special condition
-		if(data.to_prov_supply_throughput == 0.0f && data.to_prov_port_capacity == 0.0f) {
-			return military::province_has_army<military::battle_included::yes, military::retreat_included::yes, military::blackflag_included::no, military::participants_included::ourselves>(state, to, nation_as);
-		}
-		else {
-			return true;
+		if(state.world.province_get_is_coast(nearest.province)) {
+			fill_path_result(nearest.province);
+			assert_path_result(path_result);
+			return path_result;
 		}
 
-	};
-	auto movement_cost_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj, float distance, const iteration_data& data) {
-		// Take into account the expected supply throughput, and supply loss. Increase perceived distance based on them to nudge the pathfinding to find a better path
-		assert(data.adj_supply_throughput > 0.0f);
-		assert(data.supply_efficiency > 0.0f);
-		assert(data.adj_supply_loss > 0.0f);
-		bool no_naval_base = (data.highest_naval_base_level == 0);
-		bool lacking_navalbase_penalty = (data.is_land_to_sea && no_naval_base);
+		for(auto adj : state.world.province_get_province_adjacency(nearest.province)) {
+			auto other_prov =
+				adj.get_connected_provinces(0) == nearest.province ? adj.get_connected_provinces(1) : adj.get_connected_provinces(0);
+			auto bits = adj.get_type();
+			auto distance = adj.get_distance();
 
-		float supply_loss_factor = (1.0f - data.adj_supply_loss) * supply_loss_path_factor + 1.0f;
-		float lacking_navalbase_factor = lacking_navalbase_path_factor * lacking_navalbase_penalty + 1.0f; // Apply lacking naval base weight
-		// if there is free supply throughput, the percived distance will be reduced. If there is no free throughput, then the percieved distance will be increased the lower the supply efficiency is (0.0-1.0)
-		float supply_throughput_factor = (data.free_supply_throughput > 0.0f ? data.free_supply_throughput * excess_supply_throughput_path_factor + 1.0f : data.supply_efficiency / lacking_supply_throughput_path_factor);
-		return distance * supply_loss_factor * lacking_navalbase_factor / supply_throughput_factor;
-
-	};
-	auto to_province_init_func = [&](dcon::province_id to, iteration_data& data) {
-		data.to_prov_supply_throughput = logistics::calculate_supply_throughput_in_province(state, to, nation_as);
-		data.to_prov_supply_loss = logistics::calculate_supply_loss_in_province(state, to, nation_as);
-		bool is_coastal = province::prov_is_coastal(state, to);
-		data.to_prov_port_capacity = (is_coastal ? logistics::port_supply_capacity_in_province(state, to, nation_as) : 0.0f);
-	}; 
-	auto from_province_init_func = [&](dcon::province_id from, iteration_data& data) {
-		data.from_prov_supply_throughput = logistics::calculate_supply_throughput_in_province(state, from, nation_as);
-		data.from_prov_supply_loss = logistics::calculate_supply_loss_in_province(state, from, nation_as);
-		bool is_coastal = province::prov_is_coastal(state, from);
-		data.from_prov_port_capacity = (is_coastal ? logistics::port_supply_capacity_in_province(state, from, nation_as) : 0.0f);
-	}; 
-
-	auto adj_init_func = [&](dcon::province_id to, dcon::province_id from, dcon::province_adjacency_id adj, float distance, iteration_data& data) {
-		float supply_loss = 1.0f - logistics::calculate_adjacency_avg_supply_loss(state, from, to, data.from_prov_supply_loss, data.to_prov_supply_loss, nation_as) / state.map_state.map_data.world_circumference; // Get the supply loss measured in loss per km
-		data.adj_supply_loss = std::max(supply_loss, 0.00000001f); // Clamp so that it cannot be zero, but is allowed to be a very small value
-		float used_throughput = state.world.province_adjacency_get_used_supply_throughput(adj) + expected_volume;
-		float adj_throughput = [&]() {
-			if(province::adj_is_coastal(state, adj)) {
-				return logistics::calculate_supply_throughput_in_coastal_adjacency(state, adj, from, to, data.from_prov_port_capacity, data.to_prov_port_capacity, nation_as);
+			if((bits & province::border::impassible_bit) == 0 && !origins_vector.get(other_prov)) {
+				if((bits & province::border::coastal_bit) == 0) { // doesn't cross coast -- i.e. is land province
+					path_heap.push_back(retreat_province_and_distance{ nearest.distance_covered + distance, other_prov });
+					std::push_heap(path_heap.begin(), path_heap.end());
+					origins_vector.set(other_prov, nearest.province);
+				} else { // is sea province
+					// nothing
+				}
 			}
-			else {
-				return logistics::calculate_supply_throughput_in_noncoastal_adjacency(state, adj, from, to, data.from_prov_supply_throughput, data.to_prov_supply_throughput, nation_as);
-			}
-		}();
-		data.adj_supply_throughput = adj_throughput;
-		data.free_supply_throughput = data.adj_supply_throughput - used_throughput;
-		data.supply_efficiency = logistics::compute_efficiency(used_throughput, data.adj_supply_throughput);
-
-		dcon::province_id from_port_to = state.world.province_get_port_to(from);
-		dcon::province_id to_port_to = state.world.province_get_port_to(to);
-		bool land_to_sea = (province::is_sea(state, to) != province::is_sea(state, from));
-		bool from_prov_is_connected_to_to = (from_port_to == to);
-		bool to_prov_is_connected_to_from = (to_port_to == from);
-		data.port_connection = (from_prov_is_connected_to_to || to_prov_is_connected_to_from);
-		data.is_land_to_sea = land_to_sea;
-		// Get the highest naval base lvl of the two provinces. Non-coast provinces or sea provinces should always have level 0 naval base
-		data.highest_naval_base_level = std::max(state.world.province_get_building_level(to, uint8_t(economy::province_building_type::naval_base)), state.world.province_get_building_level(from, uint8_t(economy::province_building_type::naval_base)));
-
-	};
-	// We are passing "origin" province as end, and "destination" as start. This is because creating the path in reverse has some desired effects. For example it means the province the army is on will not be path of the path (so that you wont lose supply instantly when adjacen to a friendly province)
-	// And will enable faster early-exits if units are deep in enemy territory
-	bool valid_path = make_path_to_prov<1.0f, iteration_data>(state, destination, origin_prov, path_result, adjacency_func, to_province_func, movement_cost_func, to_province_init_func, adj_init_func, from_province_init_func); // multiply heuristic by 1 for faster path ( is called as part of supply logic)
-	if(valid_path) {
-		path_result.push_back(destination); // Include the destination in the path (which normally is not included)
-		// Create the adjacency path. Maybe this can be done directly in the pathing algoritm?
-		make_adjacency_path_from_prov_path(state, path_result, adjacency_path_result);
+		}
 	}
-	return valid_path;
+
+	assert_path_result(path_result);
+	return path_result;
 }
-
-
-
-
 
 void restore_distances(sys::state& state) {
 	for(auto p : state.world.in_province) {
@@ -3211,49 +3028,5 @@ void restore_distances(sys::state& state) {
 		adj.set_distance_km(dist_km);
 	}
 }
-
-
-template<command::actor actor>
-bool can_move_state_capital(const sys::state& state, dcon::nation_id source, dcon::province_id move_to) {
-	if constexpr(actor == command::actor::player) {
-		if(!state.current_scene.game_in_progress) {
-			return false;
-		}
-	}
-	auto state_inst = state.world.province_get_state_membership(move_to);
-	auto state_owner = state.world.state_instance_get_nation_from_state_ownership(state_inst);
-	if(state_owner != source) {
-		return false;
-	}
-	if(state.world.state_instance_get_capital(state_inst) == move_to)
-		return false;
-	sys::date last_change = state_inst.get_last_state_capital_change();
-	if(last_change && last_change + state_cap_move_days_cooldown > state.current_date) {
-		return false;
-	}
-	bool occupation_siege_check = true;
-	// Cannot move state capital if any province in the state is controlled by someone else or is being sieged
-	province::for_each_province_in_state_instance(state, state_inst, [&](dcon::province_id prov) {
-		if(state.world.province_get_nation_from_province_control(prov) != source || state.world.province_get_siege_progress(prov) > 0.0f) {
-			occupation_siege_check = false;
-			return;
-		}
-	});
-	return occupation_siege_check;
-}
-template bool can_move_state_capital<command::actor::ai>(const sys::state& state, dcon::nation_id source, dcon::province_id move_to);
-template bool can_move_state_capital<command::actor::player>(const sys::state& state, dcon::nation_id source, dcon::province_id move_to);
-
-template<command::actor actor>
-void move_state_capital(sys::state& state, dcon::nation_id source, dcon::province_id move_to) {
-	auto state_inst = state.world.province_get_state_membership(move_to);
-	state_inst.set_capital(move_to);
-	state_inst.set_last_state_capital_change(state.current_date);
-	auto market = state_inst.get_market_from_local_market();
-	// Schedules update on all paths which have this market as their origin, so they wont be out of date
-	logistics::schedule_immediate_supply_path_update_on_origin_market(state, market);
-}
-template void move_state_capital<command::actor::ai>(sys::state& state, dcon::nation_id source, dcon::province_id move_to);
-template void move_state_capital<command::actor::player>(sys::state& state, dcon::nation_id source, dcon::province_id move_to);
 
 } // namespace province

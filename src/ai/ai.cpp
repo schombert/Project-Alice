@@ -15,20 +15,9 @@
 #include "prng.hpp"
 #include "province_templates.hpp"
 #include "triggers.hpp"
-#include "province.hpp"
-#include "commands.hpp"
-#include "nations_templates.hpp"
-#include "battle_prediction.hpp"
+
 
 namespace ai {
-
-// Amount of days in addition to define: naval_low_supply_damage_days_delay to wait to get supplies before deleting a ship. Also must be below the strength indicated by ai_ship_strength_delete_threshold to be deleted
-constexpr uint32_t ai_ship_low_supply_days_delete_threshold = 50;
-constexpr float ai_ship_strength_delete_threshold = 0.3f;
-// How many ships is the ai allowed to delete per month due to low supply?
-constexpr uint32_t ai_max_ship_delete_per_month = 10;
-
-
 
 void take_ai_decisions(sys::state& state) {
 	using decision_nation_pair = std::pair<dcon::decision_id, dcon::nation_id>;
@@ -388,20 +377,18 @@ void remove_ai_data(sys::state& state, dcon::nation_id n) {
 	}
 }
 
-bool unit_on_ai_control(const sys::state& state, dcon::army_id a) {
+bool unit_on_ai_control(sys::state& state, dcon::army_id a) {
 	auto fat_id = dcon::fatten(state.world, a);
-	auto nation = fat_id.get_controller_from_army_control();
-	if(nations::is_units_commanded_by_overlord(state, nation)) {
+	if(fat_id.get_controller_from_army_control().get_overlord_commanding_units()) {
 		return false;
 	}
 	return fat_id.get_controller_from_army_control().get_is_player_controlled()
 		? fat_id.get_is_ai_controlled()
 		: true;
 }
-bool unit_on_ai_control(const sys::state& state, dcon::navy_id a) {
+bool unit_on_ai_control(sys::state& state, dcon::navy_id a) {
 	auto fat_id = dcon::fatten(state.world, a);
-	auto nation = fat_id.get_controller_from_navy_control();
-	if(nations::is_units_commanded_by_overlord(state, nation)) {
+	if(fat_id.get_controller_from_navy_control().get_overlord_commanding_units()) {
 		return false;
 	}
 	return !fat_id.get_controller_from_navy_control().get_is_player_controlled();
@@ -432,7 +419,7 @@ void update_ships(sys::state& state) {
 	to_delete.clear();
 
 	for(auto n : state.world.in_nation) {
-		if(n.get_is_player_controlled() || !will_upgrade_ships(state, n))
+		if(n.get_is_player_controlled())
 			continue;
 		// Landlocked nation shouldn't keep fleet
 		if(n.get_is_at_war() == false && nations::is_landlocked(state, n)) {
@@ -447,67 +434,35 @@ void update_ships(sys::state& state) {
 			dcon::unit_type_id best_big = military::get_best_big_ship(state, n);
 			
 			for(auto v : n.get_navy_control()) {
+				if(!v.get_navy().get_battle_from_navy_battle_participation() && unit_on_ai_control(state, v.get_navy())) {
+					auto trange = v.get_navy().get_army_transport();
+					bool transporting = trange.begin() != trange.end();
 
+					for(auto shp : v.get_navy().get_navy_membership()) {
+						auto type = shp.get_ship().get_type();
 
-				for(auto shp : v.get_navy().get_navy_membership()) {
-					auto type = shp.get_ship().get_type();
-
-					// Upgrade ships, don't delete them
-					if(state.military_definitions.unit_base_definitions[type].type == military::unit_type::transport) {
-						if(military::can_change_naval_unit_type<command::actor::ai>(state, n, shp.get_ship(), best_transport)) {
-							military::upgrade_ship(state, shp.get_ship().id, best_transport);
-						}
-					} else if(state.military_definitions.unit_base_definitions[type].type == military::unit_type::light_ship) {
-						if(military::can_change_naval_unit_type<command::actor::ai>(state, n, shp.get_ship(), best_light)) {
-							military::upgrade_ship(state, shp.get_ship().id, best_light);
-						}
-					} else if(state.military_definitions.unit_base_definitions[type].type == military::unit_type::big_ship) {
-						if(military::can_change_naval_unit_type<command::actor::ai>(state, n, shp.get_ship(), best_big)) {
-							military::upgrade_ship(state, shp.get_ship().id, best_big);
+						// Upgrade ships, don't delete them
+						if(state.military_definitions.unit_base_definitions[type].type == military::unit_type::transport && !transporting) {
+							if(best_transport && type != best_transport && will_upgrade_ships(state, n)) {
+								military::upgrade_ship(state, shp.get_ship().id, best_transport);
+							}
+						} else if(state.military_definitions.unit_base_definitions[type].type == military::unit_type::light_ship) {
+							if(best_light && type != best_light && will_upgrade_ships(state, n)) {
+								military::upgrade_ship(state, shp.get_ship().id, best_light);
+							}
+						} else if(state.military_definitions.unit_base_definitions[type].type == military::unit_type::big_ship) {
+							if(best_big && type != best_big && will_upgrade_ships(state, n)) {
+								military::upgrade_ship(state, shp.get_ship().id, best_big);
+							}
 						}
 					}
 				}
-				
 			}
 		}
 	}
 
 	for(auto s : to_delete) {
 		military::cleanup_navy(state, s);
-	}
-}
-
-void delete_bad_ships(sys::state& state) {
-	auto set_num_deleted = [&](auto nations, auto val) {
-		state.world.nation_set_uint32_buffer_1(nations, val);
-	};
-	auto get_num_deleted = [&](auto nations) {
-		return state.world.nation_get_uint32_buffer_1(nations);
-	};
-	state.world.execute_serial_over_nation([&](auto nations) {
-		set_num_deleted(nations, ve::int_vector{ 0 });
-	});
-	uint32_t ship_size = state.world.ship_size();
-	// Iterate in reverse order cause of deletions
-	for (uint32_t i = ship_size; i-- > 0; ) {
-		dcon::ship_id ship{ dcon::ship_id::value_base_t(i) };
-		bool valid = state.world.ship_is_valid(ship);
-		auto navy = state.world.ship_get_navy_from_navy_membership(ship);
-		auto owner = state.world.navy_get_controller_from_navy_control(navy);
-		bool player_controlled = state.world.nation_get_is_player_controlled(owner);
-		float ship_str = state.world.ship_get_strength(ship);
-		uint8_t days_low_supply = state.world.ship_get_days_low_supply(ship);
-		uint32_t num_deleted = get_num_deleted(owner);
-		if (valid && !player_controlled && num_deleted < ai_max_ship_delete_per_month && days_low_supply > uint32_t(state.defines.naval_low_supply_damage_days_delay) + ai_ship_low_supply_days_delete_threshold && ship_str < ai_ship_strength_delete_threshold) {
-			auto type = state.world.ship_get_type(ship);
-			bool is_transport = state.military_definitions.unit_base_definitions[type].type == military::unit_type::transport;
-			if (!is_transport && command::can_delete_navy<command::actor::ai>(state, owner, navy)) {
-				// It should not be possible for the navy to be in a battle when deleted due to the prev check, so we skip calling the safe delete function
-				assert(!state.world.navy_get_battle_from_navy_battle_participation(navy));
-				state.world.delete_ship(ship);
-				set_num_deleted(owner, num_deleted + 1);
-			}
-		}
 	}
 }
 
@@ -616,6 +571,7 @@ void build_ships(sys::state& state) {
 				}
 			}
 
+			int32_t used_points = n.get_used_naval_supply_points();
 			auto rem_free = target_naval_supply_points - (fleet_cap_in_transports + fleet_cap_in_small + fleet_cap_in_big + constructing_fleet_cap);
 			fleet_cap_in_small = std::max(fleet_cap_in_small, 1);
 			fleet_cap_in_big = std::max(fleet_cap_in_big, 1);
@@ -731,7 +687,7 @@ void send_fleet_home(sys::state& state, dcon::navy_id n, fleet_activity moving_s
 		v.set_ai_activity(uint8_t(at_base));
 	} else if(!home_port) {
 		v.set_ai_activity(uint8_t(fleet_activity::unspecified));
-	} else if(military::move_navy_ai(state, n, home_port)) {
+	} else if(military::move_navy_fast(state, n, home_port)) {
 		v.set_ai_activity(uint8_t(moving_status));
 	} else {
 		v.set_ai_activity(uint8_t(fleet_activity::unspecified));
@@ -764,7 +720,7 @@ bool set_fleet_target(sys::state& state, dcon::nation_id n, dcon::province_id st
 		return true;
 
 	if(result) {
-		auto valid_path = military::move_navy_ai<military::ai_path_length{ 4 }>(state, for_navy, result);
+		auto valid_path = military::move_navy_fast<military::ai_path_length{ 4 }>(state, for_navy, result);
 		if(valid_path) {
 			state.world.navy_set_ai_activity(for_navy, uint8_t(fleet_activity::attacking));
 			return true;
@@ -782,7 +738,7 @@ void unload_units_from_transport(sys::state& state, dcon::navy_id n) {
 
 
 	for(auto ar : transported_armies) {
-		auto valid_path = military::move_army_ai(state, ar.get_army(), ar.get_army().get_ai_province(), ar.get_army().get_controller_from_army_control());
+		auto valid_path = military::move_army_fast(state, ar.get_army(), ar.get_army().get_ai_province(), ar.get_army().get_controller_from_army_control());
 		if(valid_path) {
 			auto activity = army_activity(ar.get_army().get_ai_activity());
 			if(activity == army_activity::transport_guard) {
@@ -866,15 +822,14 @@ void pickup_idle_ships(sys::state& state) {
 					send_fleet_home(state, n);
 				} else {
 					auto transported_dest = (*(transporting_range.begin())).get_army().get_ai_province();
-					if(!transported_dest) {
-						send_fleet_home(state, n);
-					} else if(transported_dest.get_is_coast()) { // move to closest port or closest off_shore
 
+					// move to closest port or closest off_shore
+					if(transported_dest.get_is_coast()) {
 						auto target_prov = transported_dest.id;
 						if(!province::has_naval_access_to_province(state, owner, target_prov)) {
 							target_prov = state.world.province_get_port_to(target_prov);
 						}
-						auto valid_path = military::move_navy_ai(state, n, target_prov);
+						auto valid_path = military::move_navy_fast(state, n, target_prov);
 
 						if(valid_path) {
 							n.set_ai_activity(uint8_t(fleet_activity::transporting));
@@ -882,6 +837,7 @@ void pickup_idle_ships(sys::state& state) {
 							military::stop_navy_movement(state, n);
 							send_fleet_home(state, n);
 						}
+
 					} else if(auto path = province::make_path_to_nearest_coast(state, owner, transported_dest); path.empty()) {
 						send_fleet_home(state, n);
 					} else {
@@ -889,7 +845,7 @@ void pickup_idle_ships(sys::state& state) {
 						if(!province::has_naval_access_to_province(state, owner, target_prov)) {
 							target_prov = state.world.province_get_port_to(target_prov);
 						}
-						auto path_valid = military::move_navy_ai(state, n, target_prov);
+						auto path_valid = military::move_navy_fast(state, n, target_prov);
 						if(path_valid) {
 							n.set_ai_activity(uint8_t(fleet_activity::transporting));
 						} else {
@@ -909,7 +865,7 @@ void pickup_idle_ships(sys::state& state) {
 				if(!merge_fleet(state, n, location, owner))
 					state.world.navy_set_ai_activity(n, uint8_t(fleet_activity::idle));
 			} else if(home_port) {
-				military::move_navy_ai(state, n, home_port);
+				military::move_navy_fast(state, n, home_port);
 			}
 			break;
 		case fleet_activity::returning_to_base:
@@ -1021,7 +977,7 @@ void distribute_guards(sys::state& state, dcon::nation_id n) {
 		if(c.get_province() == cap)
 			cls = province_class::border;
 
-		for(auto padj : c.get_province().get_province_adjacency_as_connected_provinces()) {
+		for(auto padj : c.get_province().get_province_adjacency()) {
 			auto other = padj.get_connected_provinces(0) == c.get_province() ? padj.get_connected_provinces(1) : padj.get_connected_provinces(0);
 			auto n_controller = other.get_nation_from_province_control();
 			auto ovr = n_controller.get_overlord_as_subject().get_ruler();
@@ -1126,7 +1082,7 @@ void distribute_guards(sys::state& state, dcon::nation_id n) {
 					for(uint32_t k = uint32_t(guards_list.size()); k-- > 0;) {
 						auto guard_loc = state.world.army_get_location_from_army_location(guards_list[k]);
 
-						if(military::relative_monthly_attrition_amount(state, guards_list[k], p) >= 2.f)
+						if(military::relative_attrition_amount(state, guards_list[k], p) >= 2.f)
 							continue; //too heavy
 
 						/*
@@ -1208,7 +1164,7 @@ void move_idle_guards(sys::state& state) {
 			&& !ar.get_battle_from_army_battle_participation()
 			&& !ar.get_navy_from_army_transport()) {
 
-			auto valid_path = military::move_army_ai(state, ar.id, ar.get_ai_province(), ar.get_controller_from_army_control() );
+			auto valid_path = military::move_army_fast(state, ar.id, ar.get_ai_province(), ar.get_controller_from_army_control() );
 
 			if(!valid_path) {
 				//Units delegated to the AI won't transport themselves on their own
@@ -1226,11 +1182,10 @@ void move_idle_guards(sys::state& state) {
 
 		auto regs = state.world.army_get_army_membership(require_transport[i]);
 
-		auto tcap = transport_fleet ? military::transport_capacity(state, transport_fleet) : 0;
+		auto tcap = military::transport_capacity(state, transport_fleet);
 		tcap -= int32_t(regs.end() - regs.begin());
 
-		// no transport fleet at all: the army cannot be shipped (and an empty army, tcap == 0, must not path a null navy)
-		if(!transport_fleet || tcap < 0 || (state.world.nation_get_is_at_war(controller) && !naval_advantage(state, controller))) {
+		if(tcap < 0 || (state.world.nation_get_is_at_war(controller) && !naval_advantage(state, controller))) {
 			for(uint32_t j = uint32_t(require_transport.size()); j-- > i + 1;) {
 				if(state.world.army_get_controller_from_army_control(require_transport[j]) == controller) {
 					state.world.army_set_ai_province(require_transport[j], dcon::province_id{}); // stop rechecking these units
@@ -1246,7 +1201,7 @@ void move_idle_guards(sys::state& state) {
 			auto path = state.world.army_get_black_flag(require_transport[i])
 				? province::make_unowned_path_to_nearest_coast(state, coastal_target_prov)
 				: province::make_path_to_nearest_coast(state, controller, coastal_target_prov);
-			bool valid_path = military::set_army_path(state, require_transport[i], path, controller);
+			bool valid_path = military::move_army_fast(state, require_transport[i], path, controller);
 			if(!valid_path) {
 				state.world.army_set_ai_province(require_transport[i], dcon::province_id{}); // stop rechecking unit
 				continue; // army could not reach coast
@@ -1261,7 +1216,7 @@ void move_idle_guards(sys::state& state) {
 			if(fleet_destination == state.world.navy_get_location_from_navy_location(transport_fleet)) {
 				military::stop_navy_movement(state, transport_fleet);
 				state.world.navy_set_ai_activity(transport_fleet, uint8_t(fleet_activity::boarding));
-			} else if(auto valid_path = military::move_navy_ai(state, transport_fleet, fleet_destination); !valid_path) { // this essentially should be impossible ...
+			} else if(auto valid_path = military::move_navy_fast(state, transport_fleet, fleet_destination); !valid_path) { // this essentially should be impossible ...
 				continue;
 			} else {
 				state.world.navy_set_ai_activity(transport_fleet, uint8_t(fleet_activity::boarding));
@@ -1284,8 +1239,10 @@ void move_idle_guards(sys::state& state) {
 						state.world.army_set_ai_activity(require_transport[i], uint8_t(army_activity::transport_guard));
 						tcap -= int32_t(jregs.end() - jregs.begin());
 					} else {
-						auto valid_path = military::move_army_ai(state, require_transport[j], coastal_target_prov, controller);
-						auto jpath = province::make_land_unit_path(state, state.world.army_get_location_from_army_location(require_transport[j]), coastal_target_prov, controller, require_transport[j]);
+						auto valid_path = military::move_army_fast(state, require_transport[j], coastal_target_prov, controller);
+						auto jpath = state.world.army_get_black_flag(require_transport[j])
+							? province::make_land_path(state, state.world.army_get_location_from_army_location(require_transport[j]), coastal_target_prov, controller, require_transport[j])
+							: province::make_unowned_land_path(state, state.world.army_get_location_from_army_location(require_transport[j]), coastal_target_prov);
 						if(valid_path) {
 							state.world.army_set_ai_activity(require_transport[i], uint8_t(army_activity::transport_guard));
 							tcap -= int32_t(jregs.end() - jregs.begin());
@@ -1333,7 +1290,7 @@ void update_naval_transport(sys::state& state) {
 				ar.set_navy_from_army_transport(transports);
 				ar.set_black_flag(false);
 			} else if(army_location.get_port_to() == transport_location) {
-				military::move_army_ai(state, ar, transport_location, controller);
+				military::move_army_fast(state, ar, transport_location, controller);
 				assert(transport_location);
 			} else { // transport arrived in inaccessible location
 				ar.set_ai_activity(uint8_t(army_activity::on_guard));
@@ -1353,8 +1310,10 @@ bool army_ready_for_battle(sys::state& state, dcon::nation_id n, dcon::army_id a
 	}
 
 
-	// org cap is always 100% no matter supply
-	return state.world.regiment_get_org(sample_reg) > 0.5f;
+	auto spending_level = state.world.nation_get_effective_land_spending(n);
+	auto max_org = 0.25f + 0.75f * spending_level;
+
+	return state.world.regiment_get_org(sample_reg) > 0.7f * max_org;
 }
 
 // MP compliant
@@ -1379,8 +1338,8 @@ void gather_to_battle(sys::state& state, dcon::nation_id n, dcon::province_id p)
 		if(sdist > state.defines.alice_ai_gather_radius)
 			continue;
 		// move back and fourth between the battle and original location
-		military::move_army_ai(state, ar.get_army().id, p, n);
-		military::move_army_ai(state, ar.get_army().id, ar.get_army().get_location_from_army_location(), n, false);
+		military::move_army_fast(state, ar.get_army().id, p, n);
+		military::move_army_fast(state, ar.get_army().id, ar.get_army().get_location_from_army_location(), n, false);
 
 	}
 }
@@ -1400,8 +1359,6 @@ float estimate_balanced_composition_factor(sys::state& state, dcon::army_id a) {
 	float str_cav = 0.f;
 	for(const auto reg : regs) {
 		float str = reg.get_regiment().get_strength() * reg.get_regiment().get_org();
-		assert(std::isfinite(reg.get_regiment().get_strength()));
-		assert(std::isfinite(reg.get_regiment().get_org()));
 		if(auto utid = reg.get_regiment().get_type(); utid) {
 			switch(state.military_definitions.unit_base_definitions[utid].type) {
 			case military::unit_type::infantry:
@@ -1439,35 +1396,11 @@ float estimate_balanced_composition_factor(sys::state& state, dcon::army_id a) {
 	return total_str * scale;
 }
 
-float estimate_army_quality(sys::state& state, dcon::army_id a) {
-	if(state.cheat_data.disable_ai) {
-		return 0.0f;
-	}
-	auto regs = state.world.army_get_army_membership(a);
-	if(regs.begin() == regs.end())
-		return 0.0f;
-	// average army quality
-	float total_str = 0.f;
-	auto owner = state.world.army_control_get_controller(state.world.army_get_army_control(a));
-	for(const auto reg : regs) {
-		auto type = reg.get_regiment().get_type();
-		auto stats = state.world.nation_get_unit_stats(owner, type);
-		auto& atk = (stats.discipline_or_evasion > 0.0f) ? stats.attack_or_gun_power : state.military_definitions.unit_base_definitions[type].attack_or_gun_power;
-		auto& def = (stats.discipline_or_evasion > 0.0f) ? stats.defence_or_hull : state.military_definitions.unit_base_definitions[type].defence_or_hull;
-		auto& sup = (stats.discipline_or_evasion > 0.0f) ? stats.support : state.military_definitions.unit_base_definitions[type].support;
-
-		total_str += (10 + atk + 10 + def + sup) / 2 * reg.get_regiment().get_strength() * (1 + reg.get_regiment().get_experience());
-	}
-	assert(std::isfinite(total_str));
-
-	return total_str;
-}
-
 float estimate_army_defensive_strength(sys::state& state, dcon::army_id a) {
 	if(state.cheat_data.disable_ai) {
 		return 0.0f;
 	}
-	float scale = state.world.army_get_controller_from_army_control(a) ? 1.f : 0.9f; // Since army quality is evaluated, no need to devalue rebels so much
+	float scale = state.world.army_get_controller_from_army_control(a) ? 1.f : 0.5f;
 	// account general
 	if(auto gen = state.world.army_get_general_from_army_leadership(a); gen) {
 		auto n = state.world.army_get_controller_from_army_control(a);
@@ -1492,8 +1425,8 @@ float estimate_army_defensive_strength(sys::state& state, dcon::army_id a) {
 	scale += terrain_bonus;
 	float defender_fort = 1.0f + 0.1f * state.world.province_get_building_level(state.world.army_get_location_from_army_location(a), uint8_t(economy::province_building_type::fort));
 	scale += defender_fort;
-	// composition bonus and average unit quality
-	float strength = estimate_balanced_composition_factor(state, a) * estimate_army_quality(state, a);
+	// composition bonus
+	float strength = estimate_balanced_composition_factor(state, a);
 	return std::max(0.1f, strength * scale);
 }
 
@@ -1501,7 +1434,7 @@ float estimate_army_offensive_strength(sys::state& state, dcon::army_id a) {
 	if(state.cheat_data.disable_ai) {
 		return 0.0f;
 	}
-	float scale = state.world.army_get_controller_from_army_control(a) ? 1.f : 0.9f; // Since army quality is evaluated, no need to devalue rebels so much
+	float scale = state.world.army_get_controller_from_army_control(a) ? 1.f : 0.5f;
 	// account general
 	if(auto gen = state.world.army_get_general_from_army_leadership(a); gen) {
 		auto n = state.world.army_get_controller_from_army_control(a);
@@ -1521,141 +1454,9 @@ float estimate_army_offensive_strength(sys::state& state, dcon::army_id a) {
 		scale += atk * morale * org;
 		scale += state.world.nation_get_has_gas_attack(n) ? 10.f : 0.f;
 	}
-	// composition bonus and average unit quality
-	float strength = estimate_balanced_composition_factor(state, a) * estimate_army_quality(state, a);
+	// composition bonus
+	float strength = estimate_balanced_composition_factor(state, a);
 	return std::max(0.1f, strength * scale);
-}
-
-float estimate_win_probability(sys::state& state, std::vector<dcon::army_id> const& attacker, std::vector<dcon::army_id> const& defender) {
-	if(attacker.size() == 0) {
-		return 0.f;
-	}
-	if(defender.size() == 0) {
-		return 1.f;
-	}
-	float attacker_str = 0.f;
-	float attacker_tactic = 0.f;
-	for (auto a : attacker) {
-		auto nation = state.world.army_control_get_controller(state.world.army_get_army_control(a));
-		float a_str = 0.f;
-		for(const auto reg : state.world.army_get_army_membership(a)) {
-			auto type = reg.get_regiment().get_type();
-			auto stats = state.world.nation_get_unit_stats(nation, type);
-			auto& atk = (stats.discipline_or_evasion > 0.0f) ? stats.attack_or_gun_power : state.military_definitions.unit_base_definitions[type].attack_or_gun_power;
-			auto& def = (stats.discipline_or_evasion > 0.0f) ? stats.defence_or_hull : state.military_definitions.unit_base_definitions[type].defence_or_hull;
-			auto& sup = (stats.discipline_or_evasion > 0.0f) ? stats.support : state.military_definitions.unit_base_definitions[type].support;
-			a_str += (atk + def) * reg.get_regiment().get_strength() * reg.get_regiment().get_org();
-		}
-		attacker_str += a_str;
-		attacker_tactic += a_str * state.world.nation_get_modifier_values(nation, sys::national_mod_offsets::military_tactics);
-	}
-
-	if(attacker_str > 0.f) {
-		attacker_tactic = attacker_tactic / attacker_str;
-	} else {
-		attacker_tactic = 0.f;
-	}
-
-	float dig_in = 0.f;
-	float defender_str = 0.f;
-	float defender_tactic = 0.f;
-	for (auto a : defender) {
-		auto nation = state.world.army_control_get_controller(state.world.army_get_army_control(a));
-		float a_str = 0.f;
-		for(const auto reg : state.world.army_get_army_membership(a)) {
-			auto type = reg.get_regiment().get_type();
-			auto stats = state.world.nation_get_unit_stats(nation, type);
-			auto& atk = (stats.discipline_or_evasion > 0.0f) ? stats.attack_or_gun_power : state.military_definitions.unit_base_definitions[type].attack_or_gun_power;
-			auto& def = (stats.discipline_or_evasion > 0.0f) ? stats.defence_or_hull : state.military_definitions.unit_base_definitions[type].defence_or_hull;
-			auto& sup = (stats.discipline_or_evasion > 0.0f) ? stats.support : state.military_definitions.unit_base_definitions[type].support;
-			a_str += (atk + def) * reg.get_regiment().get_strength() * reg.get_regiment().get_org();
-		}
-		defender_str += a_str;
-		defender_tactic += a_str * state.world.nation_get_modifier_values(nation, sys::national_mod_offsets::military_tactics);
-		dig_in += state.world.army_get_dig_in(a) * a_str;
-	}
-
-	if(defender_str > 0.f) {
-		defender_tactic = defender_tactic / defender_str;
-		dig_in = dig_in / defender_str;
-	} else {
-		defender_tactic = 0.f;
-		dig_in = 0.f;
-	}
-
-
-	auto attack_from = state.world.army_get_location_from_army_location(attacker[0]);
-	auto attack_toward = state.world.army_get_location_from_army_location(defender[0]);
-	auto adj = state.world.get_province_adjacency_by_province_pair(attack_toward, attack_from);
-	auto crossing = military::crossing_type::none;
-	if(adj) {
-		crossing = military::get_crossing_type(state, adj);
-	}
-
-	dcon::leader_id a_lid;
-	float a_score = -999.f;
-	for(const auto a : attacker) {
-		auto candidate = state.world.army_get_general_from_army_leadership(a);
-		// if its no leader, skip
-		if(!candidate) {
-			continue;
-		}
-		auto score = military::get_leader_battle_select_score(state, candidate, true);
-		if(score > a_score) {
-			a_lid = candidate;
-			a_score = score;
-		}
-	}
-
-	dcon::leader_id d_lid;
-	float d_score = -999.f;
-	for(const auto a : attacker) {
-		auto candidate = state.world.army_get_general_from_army_leadership(a);
-		// if its no leader, skip
-		if(!candidate) {
-			continue;
-		}
-		auto score = military::get_leader_battle_select_score(state, candidate, false);
-		if(score > d_score) {
-			d_lid = candidate;
-			d_score = score;
-		}
-	}
-
-	auto attacker_leader_str = 0.f;
-	auto attacker_general = a_lid;
-	if (attacker_general) {
-		auto back = military::get_leader_background_wrapper(state, attacker_general);
-		auto pers = military::get_leader_personality_wrapper(state, attacker_general);
-		attacker_leader_str = state.world.leader_trait_get_attack(back) + state.world.leader_trait_get_attack(pers);
-	} else {
-		attacker_leader_str = -2;
-	}
-
-	auto defender_leader_str = 0.f;
-	auto defender_general = d_lid;
-	if(defender_general) {
-		auto back = military::get_leader_background_wrapper(state, defender_general);
-		auto pers = military::get_leader_personality_wrapper(state, defender_general);
-		defender_leader_str = state.world.leader_trait_get_defense(back) + state.world.leader_trait_get_defense(pers);
-	} else {
-		defender_leader_str = -1;
-	}
-
-	float probability = predictions::battle_win_probability(
-		attacker_str, defender_str,
-		dig_in,
-		(float)(crossing),
-		state.world.province_get_modifier_values(attack_toward, sys::provincial_mod_offsets::defense),
-		attacker_tactic,
-		defender_tactic,
-		attacker_leader_str,
-		defender_leader_str,
-		state.world.leader_get_prestige(attacker_general),
-		state.world.leader_get_prestige(defender_general)
-	);
-
-	return probability;
 }
 
 float estimate_enemy_defensive_force(sys::state& state, dcon::province_id target, dcon::nation_id by) {
@@ -1687,37 +1488,6 @@ float estimate_enemy_defensive_force(sys::state& state, dcon::province_id target
 		}
 	}
 	return state.defines.alice_ai_offensive_strength_overestimate * strength_total;
-}
-
-void get_enemy_defensive_force(sys::state& state, dcon::province_id target, dcon::nation_id by, std::vector<dcon::army_id>& result) {
-	if(state.cheat_data.disable_ai) {
-		return;
-	}
-	float strength_total = 0.f;
-	if(state.world.nation_get_is_at_war(by)) {
-		for(auto ar : state.world.in_army) {
-			if(ar.get_is_retreating()
-			|| ar.get_battle_from_army_battle_participation()
-			|| ar.get_controller_from_army_control() == by)
-				continue;
-			auto loc = ar.get_location_from_army_location();
-			auto sdist = province::sorting_distance(state, loc, target);
-			if(sdist < state.defines.alice_ai_threat_radius) {
-				auto other_nation = ar.get_controller_from_army_control();
-				if(!other_nation || military::are_at_war(state, other_nation, by)) {
-					result.push_back(ar);
-				}
-			}
-		}
-	} else { // not at war -- rebel fighting
-		for(auto ar : state.world.province_get_army_location(target)) {
-			auto other_nation = ar.get_army().get_controller_from_army_control();
-			if(!other_nation) {
-				result.push_back(ar.get_army());
-			}
-		}
-	}
-	return;
 }
 
 void assign_targets(sys::state& state, dcon::nation_id n) {
@@ -1852,21 +1622,21 @@ void assign_targets(sys::state& state, dcon::nation_id n) {
 		int32_t k = int32_t(ready_armies.size());
 		for(; k-- > 0 && a_force_str <= target_attack_force;) {
 			if(ready_armies[k].str == 0.0f) {
-			for(auto ar : state.world.province_get_army_location(ready_armies[k].p)) {
-				if(ar.get_army().get_battle_from_army_battle_participation()
-					|| n != ar.get_army().get_controller_from_army_control()
-					|| ar.get_army().get_navy_from_army_transport()
-					|| ar.get_army().get_black_flag()
-					|| ar.get_army().get_arrival_time()
-					|| army_activity(ar.get_army().get_ai_activity()) != army_activity::on_guard
-					|| !army_ready_for_battle(state, n, ar.get_army())) {
+				for(auto ar : state.world.province_get_army_location(ready_armies[k].p)) {
+					if(ar.get_army().get_battle_from_army_battle_participation()
+						|| n != ar.get_army().get_controller_from_army_control()
+						|| ar.get_army().get_navy_from_army_transport()
+						|| ar.get_army().get_black_flag()
+						|| ar.get_army().get_arrival_time()
+						|| army_activity(ar.get_army().get_ai_activity()) != army_activity::on_guard
+						|| !army_ready_for_battle(state, n, ar.get_army())) {
 
-					continue;
+						continue;
+					}
+
+					ready_armies[k].str += estimate_army_offensive_strength(state, ar.get_army());
 				}
-
-				ready_armies[k].str += estimate_army_offensive_strength(state, ar.get_army());
-			}
-			ready_armies[k].str += 0.00001f;
+				ready_armies[k].str += 0.00001f;
 			}
 			a_force_str += ready_armies[k].str;
 		}
@@ -1919,7 +1689,7 @@ void assign_targets(sys::state& state, dcon::nation_id n) {
 					ar.get_army().set_ai_province(potential_targets[i].location);
 					ar.get_army().set_ai_activity(uint8_t(army_activity::attacking));
 				} else if(auto path = province::make_safe_land_path(state, ready_armies[m].p, central_province, n); !path.empty()) {
-					military::set_army_path(state, ar.get_army(), path, n);
+					military::move_army_fast(state, ar.get_army(), path, n);
 					ar.get_army().set_ai_province(potential_targets[i].location);
 					ar.get_army().set_ai_activity(uint8_t(army_activity::attacking));
 				}
@@ -1989,7 +1759,7 @@ void move_gathered_attackers(sys::state& state) {
 					}
 				} else {
 					if(province::has_access_to_province(state, ar.get_controller_from_army_control(), ar.get_ai_province())) {
-						auto valid_path = military::move_army_ai(state, ar, ar.get_ai_province(), ar.get_controller_from_army_control());
+						auto valid_path = military::move_army_fast(state, ar, ar.get_ai_province(), ar.get_controller_from_army_control());
 						if(!valid_path) {
 							ar.set_ai_activity(uint8_t(army_activity::on_guard));
 							ar.set_ai_province(dcon::province_id{});
@@ -2035,13 +1805,13 @@ void move_gathered_attackers(sys::state& state) {
 								o.get_army().set_ai_activity(uint8_t(army_activity::attack_gathered));
 							}
 						}
-					} else if(auto path = province::make_land_unit_path(state, ar.get_location_from_army_location(), ar.get_ai_province(), ar.get_controller_from_army_control(), ar); path.size() > 0) {
+					} else if(auto path = province::make_land_path(state, ar.get_location_from_army_location(), ar.get_ai_province(), ar.get_controller_from_army_control(), ar); path.size() > 0) {
 
 						for(auto o : ar.get_location_from_army_location().get_army_location()) {
 							if(o.get_army().get_ai_province() == ar.get_ai_province()
 								&& o.get_army().get_path().size() == 0) {
 
-								military::set_army_path(state, o.get_army(), path, o.get_army().get_controller_from_army_control());
+								military::move_army_fast(state, o.get_army(), path, o.get_army().get_controller_from_army_control());
 
 								o.get_army().set_ai_activity(uint8_t(army_activity::attack_gathered));
 							}
@@ -2072,11 +1842,10 @@ void move_gathered_attackers(sys::state& state) {
 
 		auto regs = state.world.army_get_army_membership(require_transport[i]);
 
-		auto tcap = transport_fleet ? military::transport_capacity(state, transport_fleet) : 0;
+		auto tcap = military::transport_capacity(state, transport_fleet);
 		tcap -= int32_t(regs.end() - regs.begin());
 
-		// no transport fleet at all: the army cannot be shipped (and an empty army, tcap == 0, must not path a null navy)
-		if(!transport_fleet || tcap < 0 || (state.world.nation_get_is_at_war(controller) && !naval_advantage(state, controller))) {
+		if(tcap < 0 || (state.world.nation_get_is_at_war(controller) && !naval_advantage(state, controller))) {
 			for(uint32_t j = uint32_t(require_transport.size()); j-- > i + 1;) {
 				if(state.world.army_get_controller_from_army_control(require_transport[j]) == controller) {
 					state.world.army_set_ai_activity(require_transport[j], uint8_t(army_activity::on_guard));
@@ -2099,7 +1868,7 @@ void move_gathered_attackers(sys::state& state) {
 			} else {
 				coastal_target_prov = path.front();
 
-				military::set_army_path(state, require_transport[i], path, controller);
+				military::move_army_fast(state, require_transport[i], path, controller);
 			}
 		}
 
@@ -2108,7 +1877,7 @@ void move_gathered_attackers(sys::state& state) {
 			if(fleet_destination == state.world.navy_get_location_from_navy_location(transport_fleet)) {
 				military::stop_navy_movement(state, transport_fleet);
 				state.world.navy_set_ai_activity(transport_fleet, uint8_t(fleet_activity::boarding));
-			} else if(auto valid_path = military::move_navy_ai(state, transport_fleet, fleet_destination); !valid_path) {
+			} else if(auto valid_path = military::move_navy_fast(state, transport_fleet, fleet_destination); !valid_path) {
 				continue;
 			} else {
 				state.world.navy_set_ai_activity(transport_fleet, uint8_t(fleet_activity::boarding));
@@ -2131,7 +1900,7 @@ void move_gathered_attackers(sys::state& state) {
 						state.world.army_set_ai_activity(require_transport[i], uint8_t(army_activity::transport_attack));
 						tcap -= int32_t(jregs.end() - jregs.begin());
 					} else {
-						auto valid_path = military::move_army_ai(state, require_transport[j], coastal_target_prov, controller);
+						auto valid_path = military::move_army_fast(state, require_transport[j], coastal_target_prov, controller);
 						if(valid_path) {
 							state.world.army_set_ai_activity(require_transport[i], uint8_t(army_activity::transport_attack));
 							tcap -= int32_t(jregs.end() - jregs.begin());
@@ -2173,7 +1942,7 @@ void update_land_constructions(sys::state& state) {
 			continue;
 		auto disarm = n.get_disarmed_until();
 		if(disarm && state.current_date < disarm)
-			continue;		
+			continue;
 
 		static std::vector<dcon::province_land_construction_id> hopeless_construction;
 		hopeless_construction.clear();
@@ -2181,20 +1950,8 @@ void update_land_constructions(sys::state& state) {
 		state.world.nation_for_each_province_land_construction(n, [&](dcon::province_land_construction_id plcid) {
 			auto fat_plc = dcon::fatten(state.world, plcid);
 			auto prov = fat_plc.get_pop().get_province_from_pop_location();
-			if(prov.get_nation_from_province_control() != n) {
+			if(prov.get_nation_from_province_control() != n)
 				hopeless_construction.push_back(plcid);
-				return;
-			}
-			auto date = fat_plc.get_start_date();
-			auto today = state.current_date;
-			auto days_passed = float(1 + today.value - date.value);
-			auto progress = economy::construction_progress(state, plcid);
-			uint32_t build_time = economy::construction_get_actual_construction_time(state, plcid);
-			auto estimated_progress = days_passed / float(build_time);
-			if(estimated_progress > 5.f * progress && estimated_progress >= 1.f) {
-				hopeless_construction.push_back(plcid);
-				return;
-			}
 		});
 
 		for(auto item : hopeless_construction) {
@@ -2216,21 +1973,21 @@ void update_land_constructions(sys::state& state) {
 			art_def = state.military_definitions.unit_base_definitions[art_type];
 		bool art_req_pc = art_def.primary_culture;
 		auto cav_type = military::get_best_cavalry(state, n);
-		if(will_upgrade_regiments(state, n)) {
-			for(auto ar : state.world.nation_get_army_control(n)) {
-				for(auto r : ar.get_army().get_army_membership()) {
-					auto type = r.get_regiment().get_type();
-					auto etype = state.military_definitions.unit_base_definitions[type].type;
-					if(etype == military::unit_type::support || etype == military::unit_type::special) {
-						++num_support;
-					} else {
-						++num_frontline;
-					}
 
-					/* AI units upgrade
-					* AI upgrades units only if less than 10% of the army is currently under 80% strength (requiring supplies for reinforcement)
-					*/
+		for(auto ar : state.world.nation_get_army_control(n)) {
+			for(auto r : ar.get_army().get_army_membership()) {
+				auto type = r.get_regiment().get_type();
+				auto etype = state.military_definitions.unit_base_definitions[type].type;
+				if(etype == military::unit_type::support || etype == military::unit_type::special) {
+					++num_support;
+				} else {
+					++num_frontline;
+				}
 
+				/* AI units upgrade
+				* AI upgrades units only if less than 10% of the army is currently under 80% strength (requiring supplies for reinforcement)
+				*/
+				if(will_upgrade_regiments(state, n)) {
 					auto primary_culture = r.get_regiment().get_pop_from_regiment_source().get_culture() == n.get_primary_culture();
 
 					// AI can upgrade into primary-culture-specific units such as guards
@@ -2239,63 +1996,33 @@ void update_land_constructions(sys::state& state) {
 						auto pc_adj_art_type = military::get_best_artillery(state, n, primary_culture);
 						auto pc_adj_cav_type = military::get_best_cavalry(state, n, primary_culture);
 
-						switch(etype) {
-						case military::unit_type::infantry:
-						{
-							if(military::can_change_land_unit_type<command::actor::ai>(state, n, r.get_regiment(), pc_adj_inf_type) && military::is_infantry_better(state, n, type, pc_adj_inf_type)) {
-								military::upgrade_regiment(state, r.get_regiment(), pc_adj_inf_type);
-							}
-							break;
-						}
-						case military::unit_type::support:
-						{
-							if(military::can_change_land_unit_type<command::actor::ai>(state, n, r.get_regiment(), pc_adj_art_type) && military::is_artillery_better(state, n, type, pc_adj_art_type)) {
-								military::upgrade_regiment(state, r.get_regiment(), pc_adj_art_type);
-							}
-							break;
-						}
-						// cavalry
-						default:
-						{
-							if(military::can_change_land_unit_type<command::actor::ai>(state, n, r.get_regiment(), pc_adj_cav_type) && military::is_cavalry_better(state, n, type, pc_adj_cav_type)) {
-								military::upgrade_regiment(state, r.get_regiment(), pc_adj_cav_type);
-							}
-							break;
-						}
+						if(etype == military::unit_type::infantry && pc_adj_inf_type && military::is_infantry_better(state, n, type, pc_adj_inf_type)) {
+							r.get_regiment().set_type(pc_adj_inf_type);
+							r.get_regiment().set_strength(0.01f);
+						} else if(etype == military::unit_type::support && pc_adj_art_type && military::is_artillery_better(state, n, type, pc_adj_art_type)) {
+							r.get_regiment().set_type(pc_adj_art_type);
+							r.get_regiment().set_strength(0.01f);
+						} else if(etype == military::unit_type::cavalry && pc_adj_cav_type && military::is_cavalry_better(state, n, type, pc_adj_cav_type)) {
+							r.get_regiment().set_type(pc_adj_cav_type);
+							r.get_regiment().set_strength(0.01f);
 						}
 					}
 					// Keep non-primary-culture units as nation-wide best units
 					else {
-						switch(etype) {
-						case military::unit_type::infantry:
-						{
-							if(military::can_change_land_unit_type<command::actor::ai>(state, n, r.get_regiment(), inf_type) && military::is_infantry_better(state, n, type, inf_type)) {
-								military::upgrade_regiment(state, r.get_regiment(), inf_type);
-							}
-							break;
-						}
-						case military::unit_type::support:
-						{
-							if(military::can_change_land_unit_type<command::actor::ai>(state, n, r.get_regiment(), art_type) && military::is_artillery_better(state, n, type, art_type)) {
-								military::upgrade_regiment(state, r.get_regiment(), art_type);
-							}
-							break;
-						}
-						// cavalry
-						default:
-						{
-							if(military::can_change_land_unit_type<command::actor::ai>(state, n, r.get_regiment(), cav_type) && military::is_cavalry_better(state, n, type, cav_type)) {
-								military::upgrade_regiment(state, r.get_regiment(), cav_type);
-							}
-							break;
-						}
+						if(etype == military::unit_type::infantry && inf_type && military::is_infantry_better(state, n, type, inf_type)) {
+							r.get_regiment().set_type(inf_type);
+							r.get_regiment().set_strength(0.01f);
+						} else if(etype == military::unit_type::support && art_type && military::is_artillery_better(state, n, type, art_type)) {
+							r.get_regiment().set_type(art_type);
+							r.get_regiment().set_strength(0.01f);
+						} else if(etype == military::unit_type::cavalry && cav_type && military::is_cavalry_better(state, n, type, cav_type)) {
+							r.get_regiment().set_type(cav_type);
+							r.get_regiment().set_strength(0.01f);
 						}
 					}
-
 				}
 			}
 		}
-		
 
 		const auto decide_type = [&](bool pc) {
 			if(art_type && (!art_req_pc || (art_req_pc && pc))) {
@@ -2330,7 +2057,7 @@ void update_land_constructions(sys::state& state) {
 							auto num_to_make_local = amount - ((regs.end() - regs.begin()) + (building.end() - building.begin()));
 							while(num_to_make_local > 0 && num_to_build_nation > 0) {
 								auto t = decide_type(pop.get_pop().get_is_primary_or_accepted_culture());
-								assert(command::can_start_land_unit_construction<true>(state, n, pop.get_province(), pop.get_pop().get_culture(), t));
+								assert(command::can_start_land_unit_construction(state, n, pop.get_province(), pop.get_pop().get_culture(), t));
 								command::execute_start_land_unit_construction(state, n, pop.get_province(), pop.get_pop().get_culture(), t);
 								--num_to_make_local;
 								--num_to_build_nation;
@@ -2352,7 +2079,7 @@ void update_land_constructions(sys::state& state) {
 							auto num_to_make_local = amount - ((regs.end() - regs.begin()) + (building.end() - building.begin()));
 							while(num_to_make_local > 0 && num_to_build_nation > 0) {
 								auto t = decide_type(pop.get_pop().get_is_primary_or_accepted_culture());
-								assert(command::can_start_land_unit_construction<true>(state, n, pop.get_province(), pop.get_pop().get_culture(), t));
+								assert(command::can_start_land_unit_construction(state, n, pop.get_province(), pop.get_pop().get_culture(), t));
 								command::execute_start_land_unit_construction(state, n, pop.get_province(), pop.get_pop().get_culture(), t);
 								--num_to_make_local;
 								--num_to_build_nation;
@@ -2374,7 +2101,7 @@ void update_land_constructions(sys::state& state) {
 							auto num_to_make_local = amount - ((regs.end() - regs.begin()) + (building.end() - building.begin()));
 							while(num_to_make_local > 0 && num_to_build_nation > 0) {
 								auto t = decide_type(pop.get_pop().get_is_primary_or_accepted_culture());
-								assert(command::can_start_land_unit_construction<true>(state, n, pop.get_province(), pop.get_pop().get_culture(), t));
+								assert(command::can_start_land_unit_construction(state, n, pop.get_province(), pop.get_pop().get_culture(), t));
 								command::execute_start_land_unit_construction(state, n, pop.get_province(), pop.get_pop().get_culture(), t);
 								--num_to_make_local;
 								--num_to_build_nation;
@@ -2443,7 +2170,7 @@ void new_units_and_merging(sys::state& state) {
 						if(target_location == location) {
 							ar.set_ai_province(target_location);
 							ar.set_ai_activity(uint8_t(army_activity::merging));
-						} else if(bool valid_path = military::move_army_ai(state, ar, target_location, controller);  valid_path) {
+						} else if(bool valid_path = military::move_army_fast(state, ar, target_location, controller);  valid_path) {
 							ar.set_ai_province(target_location);
 							ar.set_ai_activity(uint8_t(army_activity::merging));
 						} else {

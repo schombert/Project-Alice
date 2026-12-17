@@ -1,25 +1,13 @@
 #94723 <-- DO NOT REMOVE ... the file system tests are looking for this
 
-add_executable(tests_project
-	"${PROJECT_SOURCE_DIR}/tests/test_main.cpp"
-	${ALICE_INCREMENTAL_SOURCES_LIST}
-	${ASSET_FILES}
-)
-
-
-set_source_files_properties(${PROJECT_SOURCE_DIR}/src/lunasvg/plutovg-blend.c PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
-set_source_files_properties(${PROJECT_SOURCE_DIR}/src/lunasvg/plutovg-canvas.c PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
-set_source_files_properties(${PROJECT_SOURCE_DIR}/src/lunasvg/plutovg-font.c PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
-set_source_files_properties(${PROJECT_SOURCE_DIR}/src/lunasvg/plutovg-ft-math.c PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
-set_source_files_properties(${PROJECT_SOURCE_DIR}/src/lunasvg/plutovg-ft-raster.c PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
-set_source_files_properties(${PROJECT_SOURCE_DIR}/src/lunasvg/plutovg-ft-stroker.c PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
-set_source_files_properties(${PROJECT_SOURCE_DIR}/src/lunasvg/plutovg-matrix.c PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
-set_source_files_properties(${PROJECT_SOURCE_DIR}/src/lunasvg/plutovg-paint.c PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
-set_source_files_properties(${PROJECT_SOURCE_DIR}/src/lunasvg/plutovg-path.c PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
-set_source_files_properties(${PROJECT_SOURCE_DIR}/src/lunasvg/plutovg-rasterize.c PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
-set_source_files_properties(${PROJECT_SOURCE_DIR}/src/lunasvg/plutovg-surface.c PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
-
-
+add_executable(tests_project "${PROJECT_SOURCE_DIR}/tests/test_main.cpp"
+	"${PROJECT_SOURCE_DIR}/src/gui/alice_ui.cpp"
+	"${PROJECT_SOURCE_DIR}/src/map/map_state.cpp"
+	"${PROJECT_SOURCE_DIR}/src/map/map_data_loading.cpp"
+	"${PROJECT_SOURCE_DIR}/src/map/map_borders.cpp"
+	"${PROJECT_SOURCE_DIR}/src/map/map.cpp"
+	"${PROJECT_SOURCE_DIR}/src/graphics/xac.cpp"
+	"${PROJECT_SOURCE_DIR}/src/alice.rc")
 target_link_libraries(tests_project PRIVATE AliceCommon)
 
 FetchContent_MakeAvailable(Catch2)
@@ -58,11 +46,6 @@ list(APPEND CMAKE_MODULE_PATH ${Catch2_SOURCE_DIR}/extras)
 include(CTest)
 include(Catch)
 catch_discover_tests(tests_project)
-
-# Stop trying to look for luajit in system directories on linux
-set_target_properties(tests_project PROPERTIES BUILD_RPATH "$ORIGIN")
-
-
 
 # add_custom_command(
 #    TARGET tests_project

@@ -1,9 +1,8 @@
 #pragma once
-#include "dcon_generated_ids.hpp"
+#include "dcon_generated.hpp"
 #include "gui_common_elements.hpp"
 #include "gui_nation_picker.hpp"
 #include "gui_ledger_window.hpp"
-#include "money.hpp"
 
 namespace ui {
 
@@ -37,7 +36,7 @@ public:
 class national_treasury_text : public simple_text_element_base {
 	void on_update(sys::state& state) noexcept override {
 		auto n = retrieve<dcon::nation_id>(state, parent);
-		auto amount = state.world.nation_get_treasury(n);
+		auto amount = state.world.nation_get_stockpiles(n, economy::money);
 		set_text(state, text::format_money(amount));
 	}
 };

@@ -4,311 +4,126 @@
 #include "system_state.hpp"
 #include "economy_government.hpp"
 #include "adaptive_ve.hpp"
-#include "province_templates.hpp"
-#include "advanced_province_buildings.hpp"
-#include "economy_constants.hpp"
-#include "economy_templates.hpp"
-#include "money.hpp"
-#include "province.hpp"
-#include "price.hpp"
-#include "terms.hpp"
 
-#ifdef NDEBUG
-#ifdef _MSC_VER
-#define DCON_RELEASE_INLINE __forceinline
-#define DCON_RESTRICT __restrict
-#else
-#define DCON_RELEASE_INLINE inline __attribute__((always_inline))
-#define DCON_RESTRICT __restrict__
-#endif
-#else
-#define DCON_RELEASE_INLINE inline
-#ifdef _MSC_VER
-#define DCON_RESTRICT __restrict
-#else
-#define DCON_RESTRICT __restrict__
-#endif
-#endif
-namespace adaptive_ve {
-
-template<bool eager, typename left_t, typename right_t, std::enable_if_t<eager, bool> = true>
-DCON_RELEASE_INLINE auto trade_route_get_volume(sys::state const& state, left_t route, right_t cid) {
-	return state.world.trade_route_get_volume(route, cid);
-}
-template<bool eager, typename left_t, typename right_t, std::enable_if_t<!eager, bool> = true>
-constexpr term::fetch_trade_volume<left_t, right_t> trade_route_get_volume(sys::state const& state, left_t route, right_t cid)  {
-	return { route, cid };
-}
-
-template<bool eager, typename left_t, typename right_t, std::enable_if_t<eager, bool> = true>
-DCON_RELEASE_INLINE auto market_get_price(sys::state const& state, left_t market, right_t cid) {
-	return state.world.market_get_price(market, cid);
-}
-template<bool eager, typename left_t, typename right_t, std::enable_if_t<!eager, bool> = true>
-constexpr term::fetch_price<left_t, right_t> market_get_price(sys::state const& state, left_t market, right_t cid) {
-	return { market, cid };
-}
-
-template<bool eager, typename left_t, typename right_t, std::enable_if_t<eager, bool> = true>
-DCON_RELEASE_INLINE auto market_get_expected_probability_to_sell(sys::state const& state, left_t market, right_t cid) {
-	return state.world.market_get_expected_probability_to_sell(market, cid);
-}
-template<bool eager, typename left_t, typename right_t, std::enable_if_t<!eager, bool> = true>
-constexpr term::fetch_expected_probability_to_sell<left_t, right_t> market_get_expected_probability_to_sell(sys::state const& state, left_t market, right_t cid) {
-	return { market, cid };
-}
-
-template<bool eager, typename left_t, typename right_t, std::enable_if_t<eager, bool> = true>
-DCON_RELEASE_INLINE auto market_get_expected_probability_to_buy(sys::state const& state, left_t market, right_t cid) {
-	return state.world.market_get_expected_probability_to_buy(market, cid);
-}
-template<bool eager, typename left_t, typename right_t, std::enable_if_t<!eager, bool> = true>
-constexpr term::fetch_expected_probability_to_buy<left_t, right_t> market_get_expected_probability_to_buy(sys::state const& state, left_t market, right_t cid) {
-	return { market, cid };
-}
-
-template<bool eager, typename left_t, typename right_t, std::enable_if_t<eager, bool> = true>
-DCON_RELEASE_INLINE auto market_get_aggregated_demand_history(sys::state const& state, left_t market, right_t cid) {
-	return state.world.market_get_aggregated_demand_history(market, cid);
-}
-template<bool eager, typename left_t, typename right_t, std::enable_if_t<!eager, bool> = true>
-constexpr term::fetch_aggregated_demand_history<left_t, right_t> market_get_aggregated_demand_history(sys::state const& state, left_t market, right_t cid) {
-	return { market, cid };
-}
-
-template<bool eager, typename left_t, typename right_t, std::enable_if_t<eager, bool> = true>
-DCON_RELEASE_INLINE auto market_get_price_confidence(sys::state const& state, left_t market, right_t cid) {
-	return state.world.market_get_price_confidence(market, cid);
-}
-template<bool eager, typename left_t, typename right_t, std::enable_if_t<!eager, bool> = true>
-constexpr term::fetch_price_confidence<left_t, right_t> market_get_price_confidence(sys::state const& state, left_t market, right_t cid) {
-	return { market, cid };
-}
-
-template<bool eager, typename left_t, std::enable_if_t<eager, bool> = true>
-DCON_RELEASE_INLINE auto market_get_trade_house_budget_import_scale(sys::state const& state, left_t market) {
-	return state.world.market_get_trade_house_budget_import_scale(market);
-}
-template<bool eager, typename left_t,  std::enable_if_t<!eager, bool> = true>
-constexpr term::trade_house_budget_import_scale<left_t> market_get_trade_house_budget_import_scale(sys::state const& state, left_t market) {
-	return { market };
-}
-
-template<bool eager, typename left_t, std::enable_if_t<eager, bool> = true>
-DCON_RELEASE_INLINE auto market_get_naval_transportation_demand_satisfaction(sys::state const& state, left_t market) {
-	return state.world.market_get_naval_transportation_demand_satisfaction(market);
-}
-template<bool eager, typename left_t, std::enable_if_t<!eager, bool> = true>
-constexpr term::naval_transportation_demand_satisfaction<left_t> market_get_naval_transportation_demand_satisfaction(sys::state const& state, left_t market) {
-	return { market };
-}
-
-template<bool eager, typename left_t, std::enable_if_t<eager, bool> = true>
-DCON_RELEASE_INLINE auto market_get_land_transportation_demand_satisfaction(sys::state const& state, left_t market) {
-	return state.world.market_get_land_transportation_demand_satisfaction(market);
-}
-template<bool eager, typename left_t, std::enable_if_t<!eager, bool> = true>
-constexpr term::land_transportation_demand_satisfaction<left_t> market_get_land_transportation_demand_satisfaction(sys::state const& state, left_t market) {
-	return { market };
-}
-
-template<bool eager, typename left_t, std::enable_if_t<eager, bool> = true>
-DCON_RELEASE_INLINE auto trade_route_get_origin(sys::state const& state, left_t route) {
-	return state.world.trade_route_get_origin(route);
-}
-template<bool eager, typename left_t, std::enable_if_t<!eager, bool> = true>
-constexpr term::fetch_trade_origin<left_t> trade_route_get_origin(sys::state const& state, left_t route) {
-	return { route };
-}
-
-template<bool eager, typename left_t, std::enable_if_t<eager, bool> = true>
-DCON_RELEASE_INLINE auto trade_route_get_target(sys::state const& state, left_t route) {
-	return state.world.trade_route_get_target(route);
-}
-template<bool eager, typename left_t, std::enable_if_t<!eager, bool> = true>
-constexpr term::fetch_trade_target<left_t> trade_route_get_target(sys::state const& state, left_t route) {
-	return { route };
-}
-
-template<bool eager, typename left_t, std::enable_if_t<eager, bool> = true>
-DCON_RELEASE_INLINE auto trade_route_get_owner(sys::state const& state, left_t route) {
-	return state.world.trade_route_get_owner(route);
-}
-template<bool eager, typename left_t, std::enable_if_t<!eager, bool> = true>
-constexpr term::fetch_trade_owner<left_t> trade_route_get_owner(sys::state const& state, left_t route) {
-	return { route };
-}
-
-}
-#undef DCON_RELEASE_INLINE
-#undef DCON_RESTRICT
+// implements trade routes
+// when changing logic of trade routes please update it everywhere
+// due to performance reasons we have to duplicate it
 
 namespace economy {
 
-/*
-New model of trade update:
-Assume that there is a segment [0, 1] of traders operating this route.
-Trader 0 gets 0x of the sales.
-Trader 1 gets 2x of the sales.
-Traders inbetween earn a linear combination of trader 0 and trader 1 earning.
-If a certain trader earns less than SPEND, they change their volume (1 - a) times - q dt.
-If a certain trader earns more than SPEND, they change their volume (1 + a) times + q dt.
-We want to find a proportion of traders which would earn more than they spend and update the total traded amount accordingly.
-
-2 * EARN * x + y = 2 * EARN;
-if y = SPEND
-2 * EARN * x + SPEND = 2 * EARN
-x = (2 * EARN - SPEND) / (2 * EARN) --- the ratio of traders with profitable trade
-2 * (x - 0.5) = (EARN - SPEND) / (EARN)  --- signed amount of traders increasing/reducing their volume
-*/
-
-template<bool eager, typename scalar, typename ROUTE_ID, typename COMMODITY_ID, typename VALUE_IN, typename BOOL_IN1, typename BOOL_IN2>
-inline auto trade_route_compute_change_multiplier(
-	sys::state const& state,
-	BOOL_IN1 reset_route,
-	BOOL_IN2 is_sea_route,
-	ROUTE_ID trade_route,
-	COMMODITY_ID c,
-
-	VALUE_IN export_tariff,
-	VALUE_IN import_tariff,
-	VALUE_IN transport_cost,
-	VALUE_IN budget,
-	VALUE_IN trade_good_loss_mult,
-	VALUE_IN merchant_cut,
-	VALUE_IN price_import,
-	VALUE_IN price_export
-) {
-	auto origin = adaptive_ve::trade_route_get_origin<eager, ROUTE_ID>(state, trade_route);
-	auto target = adaptive_ve::trade_route_get_target<eager, ROUTE_ID>(state, trade_route);
-	auto owner = adaptive_ve::trade_route_get_owner<eager, ROUTE_ID>(state, trade_route);
-	auto reset_route_commodity = reset_route;
-	auto current_volume = adaptive_ve::trade_route_get_volume<eager>(state, trade_route, c);
-
-	auto expected_to_buy = adaptive_ve::market_get_expected_probability_to_buy<eager>(state, origin, c);
-	auto expected_to_sell = adaptive_ve::market_get_expected_probability_to_sell<eager>(state, target, c);
-	auto historical_demand = adaptive_ve::market_get_aggregated_demand_history<eager>(state, target, c);
-	auto import_budget_scale = adaptive_ve::market_get_trade_house_budget_import_scale<eager>(state, target);
-	auto naval_transport_availability = adaptive_ve::market_get_naval_transportation_demand_satisfaction<eager>(state, owner);
-	auto land_transport_availability = adaptive_ve::market_get_land_transportation_demand_satisfaction<eager>(state, owner);
-	auto transport_availability = adaptive_ve::select<BOOL_IN2, scalar>(is_sea_route, naval_transport_availability, land_transport_availability);
-
-	auto earn_per_unit = price_import * trade_good_loss_mult;
-	auto pay_per_unit = price_export * (1.f + export_tariff + merchant_cut) + price_import * import_tariff + transport_cost;
-	auto owner_is_exporter = owner == origin;
-	auto price_sold = adaptive_ve::select<decltype(owner_is_exporter), scalar>(owner_is_exporter, price_import, price_export);
-	auto budget_scale = adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), 1.f - import_budget_scale);
-	auto budget_factor = adaptive_ve::min(adaptive_ve::constant_value<scalar>(1.f), adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), budget / (1.f + import_budget_scale * 5.f) / 100.f * budget_scale / (economy::price_properties::commodity::min + price_sold)));
-
-	auto hard_limit = transport_availability;
-	auto soft_limit = expected_to_sell * expected_to_buy;
-	auto change_multiplier =
-		adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), (hard_limit - 0.9f) / 0.1f)
-		* adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), (soft_limit - 0.8f) / 0.2f)
-		* adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), (budget_scale - 0.1f) / 0.2f)
-		* adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), adaptive_ve::min(adaptive_ve::constant_value<scalar>(100.f), budget / (economy::price_properties::commodity::min + 100.f * price_sold) - 0.01f));
-
-	return change_multiplier;
-}
-
-template<bool eager, typename scalar, typename ROUTE_ID, typename COMMODITY_ID, typename VALUE_IN, typename BOOL_IN1, typename BOOL_IN2>
-inline auto trade_route_compute_decay(
-	sys::state const& state,
-	BOOL_IN1 reset_route,
-	BOOL_IN2 is_sea_route,
-	ROUTE_ID trade_route,
-	COMMODITY_ID c,
-
-	VALUE_IN export_tariff,
-	VALUE_IN import_tariff,
-	VALUE_IN transport_cost,
-	VALUE_IN budget,
-	VALUE_IN trade_good_loss_mult,
-	VALUE_IN merchant_cut,
-	VALUE_IN price_import,
-	VALUE_IN price_export
-) {
-	auto origin = adaptive_ve::trade_route_get_origin<eager, ROUTE_ID>(state, trade_route);
-	auto target = adaptive_ve::trade_route_get_target<eager, ROUTE_ID>(state, trade_route);
-	auto owner = adaptive_ve::trade_route_get_owner<eager, ROUTE_ID>(state, trade_route);
-	auto reset_route_commodity = reset_route;
-	auto current_volume = adaptive_ve::trade_route_get_volume<eager>(state, trade_route, c);
-
-	auto expected_to_buy = adaptive_ve::market_get_expected_probability_to_buy<eager>(state, origin, c);
-	auto expected_to_sell = adaptive_ve::market_get_expected_probability_to_sell<eager>(state, target, c);
-	auto historical_demand = adaptive_ve::market_get_aggregated_demand_history<eager>(state, target, c);
-	auto import_budget_scale = adaptive_ve::market_get_trade_house_budget_import_scale<eager>(state, target);
-	auto naval_transport_availability = adaptive_ve::market_get_naval_transportation_demand_satisfaction<eager>(state, owner);
-	auto land_transport_availability = adaptive_ve::market_get_land_transportation_demand_satisfaction<eager>(state, owner);
-	auto transport_availability = adaptive_ve::select<BOOL_IN2, scalar>(is_sea_route, naval_transport_availability, land_transport_availability);
-
-	auto earn_per_unit = price_import * trade_good_loss_mult;
-	auto pay_per_unit = price_export * (1.f + export_tariff + merchant_cut) + price_import * import_tariff + transport_cost;
-	auto owner_is_exporter = owner == origin;
-	auto price_sold = adaptive_ve::select<decltype(owner_is_exporter), scalar>(owner_is_exporter, price_import, price_export);
-	auto budget_scale = adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), 1.f - import_budget_scale);
-	auto budget_factor = adaptive_ve::min(adaptive_ve::constant_value<scalar>(1.f), adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), budget / (1.f + import_budget_scale * 5.f) / 100.f * budget_scale / (economy::price_properties::commodity::min + price_sold)));
-
-	auto hard_limit = transport_availability;
-	auto soft_limit = expected_to_sell * expected_to_buy;
-	auto decay = adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.99f), adaptive_ve::min(adaptive_ve::constant_value<scalar>(1.f), 0.5f + hard_limit * soft_limit * budget_scale));
-
-	return decay;
-}
+// value in [0, 1] range
+// 0 means that trade profit due to price difference is pocketed by exporters
+// 1 means that trade profit due to price difference is pocketed by importers
+constexpr inline float import_profit_priority = 0.5f;
 
 
-template<bool eager, typename scalar, typename ROUTE_ID, typename COMMODITY_ID, typename VALUE_IN, typename BOOL_IN1, typename BOOL_IN2>
-inline auto trade_route_compute_next_volume(
-	sys::state const& state,
-	BOOL_IN1 reset_route,
-	BOOL_IN2 is_sea_route,
-	ROUTE_ID trade_route,
-	COMMODITY_ID c,
-
-	VALUE_IN export_tariff,
-	VALUE_IN import_tariff,
-	VALUE_IN transport_cost,
-	VALUE_IN budget,
-	VALUE_IN trade_good_loss_mult,
-	VALUE_IN merchant_cut,
-	VALUE_IN price_import,
-	VALUE_IN price_export,
-	VALUE_IN change_multiplier,
-	VALUE_IN decay
-) {
-	auto origin = adaptive_ve::trade_route_get_origin<eager, ROUTE_ID>(state, trade_route);
-	auto target = adaptive_ve::trade_route_get_target<eager, ROUTE_ID>(state, trade_route);
-	auto owner = adaptive_ve::trade_route_get_owner<eager, ROUTE_ID>(state, trade_route);
-	auto reset_route_commodity = reset_route;
-	auto current_volume = adaptive_ve::trade_route_get_volume<eager>(state, trade_route, c);
-	
-	auto expected_to_buy = adaptive_ve::market_get_expected_probability_to_buy<eager>(state, origin, c);
-	auto expected_to_sell = adaptive_ve::market_get_expected_probability_to_sell<eager>(state, target, c);
-	auto historical_demand = adaptive_ve::market_get_aggregated_demand_history<eager>(state, target, c);
-	auto naval_transport_availability = adaptive_ve::market_get_naval_transportation_demand_satisfaction<eager>(state, owner);
-	auto land_transport_availability = adaptive_ve::market_get_land_transportation_demand_satisfaction<eager>(state, owner);
-	auto transport_availability = adaptive_ve::select<BOOL_IN2, scalar>(is_sea_route, naval_transport_availability, land_transport_availability);
-	
-	auto earn_per_unit = price_import * trade_good_loss_mult;
-	auto pay_per_unit = price_export * (1.f + export_tariff + merchant_cut) + price_import * import_tariff + transport_cost;
-
-	auto diff = 2.f * (earn_per_unit - pay_per_unit) / (economy::price_properties::commodity::min + earn_per_unit);
-	auto change = 0.01f * (0.1f + 0.001f * current_volume) * diff;
-	auto change_is_negative = change <= adaptive_ve::constant_value<scalar>(0.f);
-	auto change_slow_down_expansion = adaptive_ve::select<decltype(change_is_negative), scalar>(change_is_negative, change, change * change_multiplier);
-	auto next = adaptive_ve::select<BOOL_IN1, scalar>(
-		reset_route_commodity,
-		adaptive_ve::constant_value<scalar>(0.f),
-		adaptive_ve::max(
-			adaptive_ve::constant_value<scalar>(0.f),
-			current_volume * decay + change_slow_down_expansion + adaptive_ve::min(
-				adaptive_ve::constant_value<scalar>(0.f),
-				historical_demand - 0.0001f
-			)
-		)
+// US3AC2 Labour demand for a single trade route
+float trade_route_labour_demand(sys::state& state, dcon::trade_route_id trade_route, dcon::province_id A_capital, dcon::province_id B_capital) {
+	auto cargo = 0.f;
+	state.world.for_each_commodity([&](auto cid) {
+		cargo = cargo + std::abs(state.world.trade_route_get_volume(trade_route, cid));
+	});
+	auto effect_of_scale = std::max(
+		trade_effect_of_scale_lower_bound,
+		1.f - cargo * effect_of_transportation_scale
 	);
+	auto total_demanded_labor = cargo * effect_of_scale
+		* state.world.trade_route_get_distance(trade_route)
+		/ trade_distance_covered_by_pair_of_workers_per_unit_of_good;
+	assert(std::isfinite(total_demanded_labor));
+	return total_demanded_labor;
+}
 
-	return next;
+// US3AC2 Calculate labour demand for trade routes between markets
+float transportation_between_markets_labor_demand(sys::state& state, dcon::market_id market) {
+
+	auto total_demanded_labour = 0.f;
+
+	for(auto route : state.world.market_get_trade_route(market)) {
+		auto A = state.world.trade_route_get_connected_markets(route, 0);
+		auto B = state.world.trade_route_get_connected_markets(route, 1);
+
+		auto A_capital = state.world.state_instance_get_capital(state.world.market_get_zone_from_local_market(A));
+		auto B_capital = state.world.state_instance_get_capital(state.world.market_get_zone_from_local_market(B));
+
+		total_demanded_labour += trade_route_labour_demand(state, route, A_capital, B_capital);
+	}
+
+	return total_demanded_labour;
+}
+
+
+// US3AC3 Calculate labour demand for trade inside the market
+float transportation_inside_market_labor_demand(sys::state& state, dcon::market_id market, dcon::province_id capital) {
+	auto base_cargo_transport_demand = 0.f;
+
+	state.world.for_each_commodity([&](auto commodity) {
+		state.world.market_for_each_trade_route(market, [&](auto trade_route) {
+			auto current_volume = state.world.trade_route_get_volume(trade_route, commodity);
+			auto origin =
+				current_volume > 0.f
+				? state.world.trade_route_get_connected_markets(trade_route, 0)
+				: state.world.trade_route_get_connected_markets(trade_route, 1);
+			auto target =
+				current_volume <= 0.f
+				? state.world.trade_route_get_connected_markets(trade_route, 0)
+				: state.world.trade_route_get_connected_markets(trade_route, 1);
+
+			//auto sat = state.world.market_get_direct_demand_satisfaction(origin, commodity);
+			base_cargo_transport_demand += std::abs(current_volume);
+		});
+	});
+
+	// auto soft_transport_demand_limit = state.world.market_get_max_throughput(market);
+	//if(base_cargo_transport_demand > soft_transport_demand_limit) {
+	//	base_cargo_transport_demand = base_cargo_transport_demand * base_cargo_transport_demand / soft_transport_demand_limit;
+	//}
+
+	return base_cargo_transport_demand;
+}
+
+void make_trade_center_tooltip(sys::state& state, text::columnar_layout& contents, dcon::market_id market) {
+	auto trade_volume = 0.f;
+	auto trade_value = 0.f;
+	auto imports_volume = 0.f;
+	auto imports_value = 0.f;
+	auto exports_volume = 0.f;
+	auto exports_value = 0.f;
+	auto profit = 0.f;
+
+	auto labour_demand = 0.f;
+
+	for(auto commodity : state.world.in_commodity) {
+		for(auto route : state.world.market_get_trade_route(market)) {
+			auto explain = explain_trade_route_commodity(state, route, commodity);
+
+			if(market == explain.origin && explain.amount_origin > 0) {
+				exports_volume += explain.amount_origin;
+				exports_value += explain.amount_origin * explain.price_origin;
+				trade_value += explain.amount_origin * explain.price_origin;
+				trade_volume += explain.amount_origin;
+				profit += explain.amount_origin * explain.payment_received_per_unit;
+			}
+			else if(market == explain.target && explain.amount_target > 0) {
+				imports_volume += explain.amount_target;
+				imports_value += explain.amount_target * explain.price_target;
+				trade_value += explain.amount_target * explain.price_target;
+				trade_volume += explain.amount_target;
+				profit -= explain.amount_target * explain.payment_per_unit;
+			}
+		}
+	}
+
+	text::add_line(state, contents, "trade_centre_trade_volume", text::variable_type::val, text::fp_two_places{ trade_volume });
+	text::add_line(state, contents, "trade_centre_imports_volume", text::variable_type::val, text::fp_two_places{ imports_volume }, 15);
+	text::add_line(state, contents, "trade_centre_exports_volume", text::variable_type::val, text::fp_two_places{ exports_volume }, 15);
+
+	text::add_line(state, contents, "trade_centre_trade_value", text::variable_type::val, text::fp_currency{ trade_value });
+	text::add_line(state, contents, "trade_centre_imports_value", text::variable_type::val, text::fp_currency{ imports_value }, 15);
+	text::add_line(state, contents, "trade_centre_exports_value", text::variable_type::val, text::fp_currency{ exports_value }, 15);
+
+	text::add_line(state, contents, "trade_centre_trade_routes_profit", text::variable_type::val, text::fp_currency{ profit });
+	text::add_line(state, contents, "trade_centre_money", text::variable_type::val, text::fp_currency{ state.world.market_get_stockpile(market, money) });
 }
 
 void make_trade_volume_tooltip(
@@ -321,7 +136,7 @@ void make_trade_volume_tooltip(
 	auto prediction = predict_trade_route_volume_change(state, route, cid);
 
 	auto multiplier = 1.f;
-	auto B = state.world.trade_route_get_target(route);
+	auto B = state.world.trade_route_get_connected_markets(route, 1);
 	if(B == point_of_view) {
 		multiplier = -1.f;
 	}
@@ -350,27 +165,17 @@ void make_trade_volume_tooltip(
 		text::variable_type::val, text::fp_two_places{ multiplier * prediction.profit_score }
 	);
 
-	text::add_line(state, contents, "trade_route_volume_transport_cost",
-		text::variable_type::val, text::format_money( prediction.transport_cost_per_unit )
-	);
-	text::add_line(state, contents, "trade_route_volume_export_price",
-		text::variable_type::val, text::format_money(prediction.export_price)
-	);
-	text::add_line(state, contents, "trade_route_volume_import_price",
-		text::variable_type::val, text::format_money(prediction.import_price)
+	text::add_line(state, contents, "trade_route_volume_profit_score_export",
+		text::variable_type::val, text::fp_two_places{ prediction.export_profit[this_id] / prediction.export_price[this_id] },
+		text::variable_type::x, text::fp_two_places{ prediction.export_profit[this_id] },
+		text::variable_type::y, text::fp_two_places{ prediction.export_price[this_id] }
 	);
 
-	//text::add_line(state, contents, "trade_route_volume_profit_score_export",
-	//	text::variable_type::val, text::fp_two_places{ prediction.export_profit[this_id] / prediction.export_price[this_id] },
-	//	text::variable_type::x, text::fp_two_places{ prediction.export_profit[this_id] },
-	//	text::variable_type::y, text::fp_two_places{ prediction.export_price[this_id] }
-	//);
-
-	//text::add_line(state, contents, "trade_route_volume_profit_score_import",
-	//	text::variable_type::val, text::fp_two_places{ -prediction.export_profit[1 - this_id] / prediction.export_price[1 - this_id] },
-	//	text::variable_type::x, text::fp_two_places{ -prediction.export_profit[1 - this_id] },
-	//	text::variable_type::y, text::fp_two_places{ prediction.export_price[1 - this_id] }
-	//);
+	text::add_line(state, contents, "trade_route_volume_profit_score_import",
+		text::variable_type::val, text::fp_two_places{ -prediction.export_profit[1 - this_id] / prediction.export_price[1 - this_id] },
+		text::variable_type::x, text::fp_two_places{ -prediction.export_profit[1 - this_id] },
+		text::variable_type::y, text::fp_two_places{ prediction.export_price[1 - this_id] }
+	);
 
 	text::add_line(state, contents, "trade_route_volume_base_change",
 		text::variable_type::val, text::fp_two_places{ multiplier * prediction.base_change },
@@ -380,160 +185,14 @@ void make_trade_volume_tooltip(
 	text::add_line(state, contents, "trade_route_volume_expansion_multiplier",
 		text::variable_type::val, text::fp_two_places{ prediction.expansion_multiplier }
 	);
-	text::add_line(state, contents, "trade_route_volume_transport_availability",
-		text::variable_type::val, text::fp_two_places{ prediction.transport_availability }
-	);
-	text::add_line(state, contents, "trade_route_volume_budget_availability",
-		text::variable_type::val, text::fp_two_places{ prediction.import_ratio }
-	);
-	text::add_line(state, contents, "trade_route_volume_risk",
-		text::variable_type::val, text::fp_two_places{ prediction.risk }
-	);
-	//text::add_line(state, contents, "trade_route_confidence_export",
-	//	text::variable_type::val, text::fp_two_places{ prediction.export_price_confidence }
-	//);
-	//text::add_line(state, contents, "trade_route_confidence_import",
-	//	text::variable_type::val, text::fp_two_places{ prediction.import_price_confidence }
-	//);
 
-	//text::add_line(state, contents, "trade_route_volume_decay",
-	//	text::variable_type::val, text::fp_two_places{ multiplier * prediction.decay }
-	//);
+	text::add_line(state, contents, "trade_route_volume_decay",
+		text::variable_type::val, text::fp_two_places{ multiplier * prediction.decay }
+	);
 
 	text::add_line(state, contents, "trade_route_volume_final_change",
 		text::variable_type::val, text::fp_two_places{ multiplier * prediction.final_change }
 	);
-
-	term::bool_t trade_blocked {
-		prediction.trade_blocked,
-		"trade_prediction_impossible"
-	};
-
-	term::bool_t sea_route{
-		state.world.trade_route_get_is_sea_route(route),
-		"trade_prediction_sea_route"
-	};
-
-	term::trade_route_id_wrapper trade_route{
-		route,
-		"trade_prediction_route"
-	};
-
-	term::commodity_id_wrapper cid_wrapper{
-		cid,
-		"trade_prediction_commodity"
-	};
-
-	auto origin = adaptive_ve::trade_route_get_origin<false, term::trade_route_id_wrapper>(state, trade_route);
-	auto target = adaptive_ve::trade_route_get_target<false, term::trade_route_id_wrapper>(state, trade_route);
-	auto price_origin = adaptive_ve::market_get_price<false>(state, origin, cid_wrapper);
-	auto price_target = adaptive_ve::market_get_price<false>(state, target, cid_wrapper);
-	auto confidence_export = adaptive_ve::max(adaptive_ve::constant_value<float>(0.5f), adaptive_ve::market_get_price_confidence<false>(state, origin, cid_wrapper));
-	auto confidence_import = adaptive_ve::max(adaptive_ve::constant_value<float>(0.5f), adaptive_ve::market_get_price_confidence<false>(state, target, cid_wrapper));
-	auto price_export = price_origin / confidence_export;
-	auto price_import = price_target * confidence_import;
-
-	auto price_export_computed = term::compute(state, nullptr, price_export);
-	auto price_import_computed = term::compute(state, nullptr, price_import);
-
-	auto multiplier_value = trade_route_compute_change_multiplier<false, float, term::trade_route_id_wrapper>(
-		state,
-		trade_blocked,
-		sea_route,
-		trade_route,
-		cid_wrapper,
-		term::value_t{ prediction.export_tariff, "export_tariff", text::text_color::dark_red },
-		term::value_t{ prediction.import_tariff, "import_tariff", text::text_color::dark_red },
-		term::value_t{ prediction.transport_cost_per_unit, "transport_cost", text::text_color::dark_red },
-		term::value_t{ prediction.budget, "trade_budget", text::text_color::dark_green },
-		term::value_t{ prediction.trade_good_loss_mult, "trade_good_loss_mult", text::text_color::dark_red },
-		term::value_t{ prediction.merchant_cut, "merchant_cut", text::text_color::dark_red },
-		term::value_t{ price_import_computed.data, "expected_import_price", text::text_color::gold },
-		term::value_t{ price_export_computed.data , "expected_export_price", text::text_color::gold }
-	);
-	auto multiplier_computed = term::compute(state, nullptr, multiplier_value);
-
-
-	auto decay_value = trade_route_compute_decay<false, float, term::trade_route_id_wrapper>(
-		state,
-		trade_blocked,
-		sea_route,
-		trade_route,
-		cid_wrapper,
-		term::value_t{ prediction.export_tariff, "export_tariff", text::text_color::dark_red },
-		term::value_t{ prediction.import_tariff, "import_tariff", text::text_color::dark_red },
-		term::value_t{ prediction.transport_cost_per_unit, "transport_cost", text::text_color::dark_red },
-		term::value_t{ prediction.budget, "trade_budget", text::text_color::dark_green },
-		term::value_t{ prediction.trade_good_loss_mult, "trade_good_loss_mult", text::text_color::dark_red },
-		term::value_t{ prediction.merchant_cut, "merchant_cut", text::text_color::dark_red },
-		term::value_t{ price_import_computed.data, "expected_import_price", text::text_color::gold },
-		term::value_t{ price_export_computed.data , "expected_export_price", text::text_color::gold }
-	);
-	auto decay_computed = term::compute(state, nullptr, decay_value);
-
-	auto value = trade_route_compute_next_volume<false, float, term::trade_route_id_wrapper>(
-		state,
-		trade_blocked,
-		sea_route,
-		trade_route,
-		cid_wrapper,
-		term::value_t{ prediction.export_tariff, "export_tariff", text::text_color::dark_red },
-		term::value_t{ prediction.import_tariff, "import_tariff", text::text_color::dark_red },
-		term::value_t{ prediction.transport_cost_per_unit, "transport_cost", text::text_color::dark_red },
-		term::value_t{ prediction.budget, "trade_budget", text::text_color::dark_green },
-		term::value_t{ prediction.trade_good_loss_mult, "trade_good_loss_mult", text::text_color::dark_red },
-		term::value_t{ prediction.merchant_cut, "merchant_cut", text::text_color::dark_red },
-		term::value_t{ price_import_computed.data, "expected_import_price", text::text_color::gold },
-		term::value_t{ price_export_computed.data , "expected_export_price", text::text_color::gold },
-		term::value_t{ multiplier_computed.data, "trade_volume_speed_multiplier", text::text_color::brown },
-		term::value_t{ decay_computed.data, "trade_route_volume_decay", text::text_color::brown }
-	);
-
-	auto value_computed = term::compute(state, nullptr, value);
-	{
-		auto box = text::open_layout_box(contents, 15);
-		term::evaluate_derivative(state, contents, box, "", value_computed, term::value_t_result ( term::value_t{ prediction.export_tariff, "export_tariff", text::text_color::dark_red }));
-		term::evaluate_derivative(state, contents, box, "", value_computed, term::value_t_result ( term::value_t{ prediction.export_tariff, "import_tariff", text::text_color::dark_red }));
-		text::close_layout_box(contents, box);
-	}
-
-	{
-		auto box = text::open_layout_box(contents, 15);
-		text::localised_format_box(state, contents, box, "expected_export_price");
-		text::add_line_break_to_layout_box(state, contents, box);
-		term::evaluate_string(state, contents, box, "", false, price_export_computed);
-		text::close_layout_box(contents, box);
-	}
-
-	{
-		auto box = text::open_layout_box(contents, 15);
-		text::localised_format_box(state, contents, box, "expected_import_price");
-		text::add_line_break_to_layout_box(state, contents, box);
-		term::evaluate_string(state, contents, box, "", false, price_import_computed);
-		text::close_layout_box(contents, box);
-	}
-
-	{
-		auto box = text::open_layout_box(contents, 15);
-		text::localised_format_box(state, contents, box, "trade_volume_speed_multiplier");
-		text::add_line_break_to_layout_box(state, contents, box);
-		term::evaluate_string(state, contents, box, "", false, multiplier_computed);
-		text::close_layout_box(contents, box);
-	}
-
-	{
-		auto box = text::open_layout_box(contents, 15);
-		text::localised_format_box(state, contents, box, "trade_route_volume_decay");
-		text::add_line_break_to_layout_box(state, contents, box);
-		term::evaluate_string(state, contents, box, "", false, decay_computed);
-		text::close_layout_box(contents, box);
-	}
-
-	{
-		auto box = text::open_layout_box(contents, 15);
-		term::evaluate_string(state, contents, box, "", false, value_computed);
-		text::close_layout_box(contents, box);
-	}
 }
 
 embargo_explanation embargo_exists(
@@ -585,30 +244,29 @@ embargo_explanation embargo_exists(
 }
 
 trade_route_volume_change_reasons predict_trade_route_volume_change(
-	sys::state const& state, dcon::trade_route_id route, dcon::commodity_id cid
+	sys::state& state, dcon::trade_route_id route, dcon::commodity_id cid
 ) {
 	trade_route_volume_change_reasons result{
-		.export_price = 0.f,
-		.import_price = 0.f,
+		.export_price = { 0.f, 0.f },
+		.import_price = { 0.f, 0.f },
+		.export_profit = { 0.f, 0.f },
 
 		.trade_blocked = false,
 		.commodity_is_not_tradable = false
 	};
 
-	auto A = state.world.trade_route_get_origin(route);
-	auto B = state.world.trade_route_get_target(route);
+	auto A = state.world.trade_route_get_connected_markets(route, 0);
+	auto B = state.world.trade_route_get_connected_markets(route, 1);
 	auto s_A = state.world.market_get_zone_from_local_market(A);
 	auto s_B = state.world.market_get_zone_from_local_market(B);
-	auto formal_n_A = state.world.state_instance_get_nation_from_state_ownership(s_A);
-	auto formal_n_B = state.world.state_instance_get_nation_from_state_ownership(s_B);
+	auto n_A = state.world.state_instance_get_nation_from_state_ownership(s_A);
+	auto n_B = state.world.state_instance_get_nation_from_state_ownership(s_B);
 	auto capital_A = state.world.state_instance_get_capital(s_A);
 	auto capital_B = state.world.state_instance_get_capital(s_B);
 	auto port_A = province::state_get_coastal_capital(state, s_A);
 	auto port_B = province::state_get_coastal_capital(state, s_B);
 	auto controller_capital_A = state.world.province_get_nation_from_province_control(capital_A);
 	auto controller_capital_B = state.world.province_get_nation_from_province_control(capital_B);
-	controller_capital_A = controller_capital_A ? controller_capital_A : formal_n_A;
-	controller_capital_B = controller_capital_B ? controller_capital_B : formal_n_B;
 	auto controller_port_A = state.world.province_get_nation_from_province_control(port_A);
 	auto controller_port_B = state.world.province_get_nation_from_province_control(port_B);
 	auto sphere_A = state.world.nation_get_in_sphere_of(controller_capital_A);
@@ -624,8 +282,35 @@ trade_route_volume_change_reasons predict_trade_route_volume_change(
 	auto market_leader_B = nations::get_market_leader(state, controller_capital_B);
 
 	// Equal/unequal trade treaties
-	auto A_is_open_to_B = !state.world.trade_route_get_is_tariff_applied_origin(route);
-	auto B_is_open_to_A = !state.world.trade_route_get_is_tariff_applied_target(route);
+	auto A_open_to_B = false;
+	auto B_open_to_A = false;
+	dcon::unilateral_relationship_id source_tariffs_rel;
+	dcon::unilateral_relationship_id target_tariffs_rel;
+	if(market_leader_A == market_leader_B) {
+		source_tariffs_rel = state.world.get_unilateral_relationship_by_unilateral_pair(controller_capital_B, controller_capital_A);
+		target_tariffs_rel = state.world.get_unilateral_relationship_by_unilateral_pair(controller_capital_A, controller_capital_B);
+
+	}
+	else {
+		source_tariffs_rel = state.world.get_unilateral_relationship_by_unilateral_pair(market_leader_B, market_leader_A);
+		target_tariffs_rel = state.world.get_unilateral_relationship_by_unilateral_pair(market_leader_A, market_leader_B);
+	}
+
+	if(source_tariffs_rel) {
+		auto enddt = state.world.unilateral_relationship_get_no_tariffs_until(source_tariffs_rel);
+		if(enddt) {
+			A_open_to_B = true;
+		}
+	}
+	if(target_tariffs_rel) {
+		auto enddt = state.world.unilateral_relationship_get_no_tariffs_until(target_tariffs_rel);
+		if(enddt) {
+			B_open_to_A = true;
+		}
+	}
+
+	auto A_is_open_to_B = sphere_A == controller_capital_B || overlord_A == controller_capital_B || A_open_to_B;
+	auto B_is_open_to_A = sphere_B == controller_capital_A || overlord_B == controller_capital_A || B_open_to_A;
 
 	auto port_occupied_A = military::are_at_war(state, controller_capital_A, controller_port_A);
 	auto port_occupied_B = military::are_at_war(state, controller_capital_B, controller_port_B);
@@ -636,21 +321,22 @@ trade_route_volume_change_reasons predict_trade_route_volume_change(
 	// if market capital controllers are at war then we will break the link
 	auto at_war = military::are_at_war(state, controller_capital_A, controller_capital_B);
 
-	auto is_A_civ = state.world.nation_get_is_civilized(controller_capital_A);
-	auto is_B_civ = state.world.nation_get_is_civilized(controller_capital_B);
+	auto is_A_civ = state.world.nation_get_is_civilized(n_A);
+	auto is_B_civ = state.world.nation_get_is_civilized(n_B);
 
 	auto is_sea_route = state.world.trade_route_get_is_sea_route(route);
+	auto is_land_route = state.world.trade_route_get_is_land_route(route);
 	auto same_nation = controller_capital_A == controller_capital_B;
 
 	// US3AC7. Ban international sea routes or international land routes based on the corresponding modifiers
-	auto A_bans_sea_trade = state.world.nation_get_modifier_values(controller_capital_A, sys::national_mod_offsets::disallow_naval_trade) > 0.f;
-	auto B_bans_sea_trade = state.world.nation_get_modifier_values(controller_capital_B, sys::national_mod_offsets::disallow_naval_trade) > 0.f;
+	auto A_bans_sea_trade = state.world.nation_get_modifier_values(n_A, sys::national_mod_offsets::disallow_naval_trade) > 0.f;
+	auto B_bans_sea_trade = state.world.nation_get_modifier_values(n_B, sys::national_mod_offsets::disallow_naval_trade) > 0.f;
 	auto sea_trade_banned = A_bans_sea_trade || B_bans_sea_trade;
 	// US3AC8. Ban international sea routes or international land routes based on the corresponding modifiers
-	auto A_bans_land_trade = state.world.nation_get_modifier_values(controller_capital_A, sys::national_mod_offsets::disallow_land_trade) > 0.f;
-	auto B_bans_land_trade = state.world.nation_get_modifier_values(controller_capital_B, sys::national_mod_offsets::disallow_land_trade) > 0.f;
+	auto A_bans_land_trade = state.world.nation_get_modifier_values(n_A, sys::national_mod_offsets::disallow_land_trade) > 0.f;
+	auto B_bans_land_trade = state.world.nation_get_modifier_values(n_B, sys::national_mod_offsets::disallow_land_trade) > 0.f;
 	auto land_trade_banned = A_bans_land_trade || B_bans_land_trade;
-	auto trade_banned = (is_sea_route && sea_trade_banned && !same_nation) || (!is_sea_route && land_trade_banned && !same_nation);
+	auto trade_banned = (is_sea_route && sea_trade_banned && !same_nation) || (is_land_route && land_trade_banned && !same_nation);
 
 	is_sea_route = is_sea_route && !is_A_blockaded && !is_B_blockaded;
 
@@ -666,44 +352,49 @@ trade_route_volume_change_reasons predict_trade_route_volume_change(
 	// US3AC10. diplomatic embargos
 	// US3AC11. sphere joins embargo
 	// US3AC12 subject joins embargo
-	auto A_has_embargo = non_war_embargo_status(state, controller_capital_A, controller_capital_B, market_leader_A, market_leader_B);
+	auto A_has_embargo = non_war_embargo_status(state, n_A, n_B, market_leader_A, market_leader_B);
 	A_joins_sphere_wide_embargo = A_has_embargo || A_joins_sphere_wide_embargo;
 
-	auto B_has_embargo = non_war_embargo_status(state, controller_capital_B, controller_capital_A, market_leader_B, market_leader_A);
+	auto B_has_embargo = non_war_embargo_status(state, n_B, n_A, market_leader_B, market_leader_A);
 	B_joins_sphere_wide_embargo = B_has_embargo || B_joins_sphere_wide_embargo;
 
 	// US3AC13
-	auto merchant_cut = same_nation ? economy::merchant_cut_domestic : economy::merchant_cut_foreign;
-	result.merchant_cut = merchant_cut;
+	auto merchant_cut = 1.f + (same_nation ? economy::merchant_cut_domestic : economy::merchant_cut_foreign);
 
 	// US3AC14
-	auto export_tariff = (same_nation || A_is_open_to_B) ? 0.f : effective_tariff_export_rate(state, controller_capital_A, A);
-	result.export_tariff = export_tariff;
-	auto import_tariff = (same_nation || B_is_open_to_A) ? 0.f : effective_tariff_import_rate(state, controller_capital_B, B);
-	result.import_tariff = import_tariff;
+	auto import_tariff_A = (same_nation || A_is_open_to_B) ? 0.f : effective_tariff_import_rate(state, n_A, A);
+	auto export_tariff_A = (same_nation || A_is_open_to_B) ? 0.f : effective_tariff_export_rate(state, n_A, A);
+	auto import_tariff_B = (same_nation || B_is_open_to_A) ? 0.f : effective_tariff_import_rate(state, n_B, B);
+	auto export_tariff_B = (same_nation || B_is_open_to_A) ? 0.f : effective_tariff_export_rate(state, n_B, B);
 
-	auto distance = state.world.trade_route_get_distance_km(route);
-	auto trade_good_loss_mult = std::max(0.f, 1.f - trade_goods_lost_per_km * distance);
-	result.trade_good_loss_mult = trade_good_loss_mult;
+	auto wage_A = (state.world.province_get_labor_price(capital_A, labor::no_education) + 0.00001f);
+	auto wage_B = (state.world.province_get_labor_price(capital_B, labor::no_education) + 0.00001f);
 
-	auto current_volume = state.world.trade_route_get_volume(route, cid);
-	result.current_volume = current_volume;
+	auto distance = invalid_trade_route_distance;
+	auto land_distance = state.world.trade_route_get_land_distance(route);
+	auto sea_distance = state.world.trade_route_get_sea_distance(route);
 
-	auto owner = state.world.trade_route_get_owner(route);
+	distance = is_land_route ? std::min(distance, land_distance) : distance;
+	distance = is_sea_route ? std::min(distance, sea_distance) : distance;
 
-	auto transport_cost_per_distance_weight = state.world.market_get_land_transportation_price(owner);
-	if(is_sea_route) {
-		transport_cost_per_distance_weight = state.world.market_get_naval_transportation_price(owner);
-	}
+	auto trade_good_loss_mult = std::max(0.f, 1.f - trade_loss_per_distance_unit * distance);
 
-	auto transport_cost_per_weight = distance * transport_cost_per_distance_weight;
-	result.transport_cost_per_unit = transport_cost_per_weight;
+	// US3AC2 we assume that 2 uneducated persons (1 from each market) can transport 1 unit of goods along path of 1 effective day length
+	// we do it this way to avoid another assymetry in calculations
+	auto transport_cost =
+		distance / trade_distance_covered_by_pair_of_workers_per_unit_of_good
+		* (
+			state.world.province_get_labor_price(capital_A, labor::no_education)
+			+ state.world.province_get_labor_price(capital_B, labor::no_education)
+		);
 
 	result.trade_blocked = at_war
 		|| A_joins_sphere_wide_embargo
 		|| B_joins_sphere_wide_embargo
 		|| trade_banned
-		|| !state.world.trade_route_is_valid(route);
+		|| !state.world.trade_route_is_valid(route)
+		|| (!is_sea_route && !is_land_route);
+
 
 	result.commodity_is_not_tradable =
 		state.world.commodity_get_money_rgo(cid)
@@ -713,139 +404,160 @@ trade_route_volume_change_reasons predict_trade_route_volume_change(
 		state.world.commodity_get_rgo_amount(cid) > 0.f
 		&& !state.world.commodity_get_actually_exists_in_nature(cid);
 
-	auto price_export_adjusted = state.world.market_get_price(A, cid) * (1.f + export_tariff + merchant_cut);
-	result.export_price = price_export_adjusted;
+	//if(!state.world.commodity_get_is_available_from_start(cid)) {
+	//	auto unlocked_A = state.world.nation_get_unlocked_commodities(n_A, cid);
+	//	auto unlocked_B = state.world.nation_get_unlocked_commodities(n_B, cid);
+	//	result.commodity_is_not_discovered = result.commodity_is_not_discovered
+	//		|| (!unlocked_A && !unlocked_B);
+	//}
 
-	auto price_import_adjusted = state.world.market_get_price(B, cid) * (1.f - import_tariff) * trade_good_loss_mult;
-	result.import_price = price_import_adjusted;
+	auto current_volume = state.world.trade_route_get_volume(route, cid);
+	auto absolute_volume = std::abs(current_volume);
 
-	auto c = cid;
+	auto effect_of_scale = std::max(trade_effect_of_scale_lower_bound, 1.f - absolute_volume * effect_of_transportation_scale);
+	auto price_A_export = price(state, A, cid) * (1.f + export_tariff_A);
+	auto price_B_export = price(state, B, cid) * (1.f + export_tariff_B);
 
-	auto expected_to_buy = state.world.market_get_expected_probability_to_buy(A, c);
-	auto expected_to_sell = state.world.market_get_expected_probability_to_sell(B, c);
+	result.export_price[0] = price_A_export;
+	result.export_price[1] = price_B_export;
 
-	auto pessimism_confidence_A = 0.5f * (state.world.market_get_aggregated_demand_history(A, c) + state.world.market_get_aggregated_supply_history(A, c));
-	auto pessimism_confidence_B = 0.5f * (state.world.market_get_aggregated_demand_history(B, c) + state.world.market_get_aggregated_supply_history(B, c));
+	auto price_A_import = price(state, A, cid) * (1.f - import_tariff_A) * trade_good_loss_mult;
+	auto price_B_import = price(state, B, cid) * (1.f - import_tariff_B) * trade_good_loss_mult;
 
-	auto sold_boundary = stockpile_to_supply / (stockpile_spoilage + stockpile_to_supply);
+	result.import_price[0] = price_A_import;
+	result.import_price[1] = price_B_import;
 
-	auto confidence_export = std::max(0.5f, state.world.market_get_price_confidence(A, c));
-	auto confidence_import = std::max(0.5f, state.world.market_get_price_confidence(B, c));
+	auto current_profit_A_to_B = std::max(0.f, price_B_import - price_A_export * merchant_cut - transport_cost * effect_of_scale);
+	auto current_profit_B_to_A = std::max(0.f, price_A_import - price_B_export * merchant_cut - transport_cost * effect_of_scale);
 
-	result.export_price_confidence = confidence_export;
-	result.import_price_confidence = confidence_import;
+	result.export_profit[0] = current_profit_A_to_B;
+	result.export_profit[1] = current_profit_B_to_A;
 
-	auto price_export = state.world.market_get_price(A, c) / confidence_export;
-	auto price_import = state.world.market_get_price(B, c) * confidence_import;
+	auto volume_sign = current_volume == 0.f ? 0 : (current_volume > 0.f ? 1.f : -1.f);
+	auto volume_soft_sign = volume_sign * std::min(absolute_volume, 1.f);
 
-	auto transport_availability = is_sea_route
-		? state.world.market_get_naval_transportation_demand_satisfaction(owner)
-		: state.world.market_get_land_transportation_demand_satisfaction(owner);
+	result.current_volume = current_volume;
+	result.profit_score = current_profit_A_to_B / price_A_export - current_profit_B_to_A / price_B_export;
+	auto change = result.profit_score;
 
-	auto import_budget_scale = state.world.market_get_trade_house_budget_import_scale(B);
-	auto budget = 1.f + state.world.market_get_total_earn(B);
-	result.budget = budget;
+	// expand the route slower if goods are not actually bought:
+	auto bought_A = state.world.market_get_demand_satisfaction(A, cid);
+	auto bought_B = state.world.market_get_demand_satisfaction(B, cid);
+	auto bought = current_volume > 0.f ? bought_A :	bought_B;
 
-	auto price_sold = owner == A ? price_import : price_export;
-	auto budget_scale = std::max(0.f, 1.f - import_budget_scale);
-	auto budget_factor = std::min(1.f, std::max(0.f, budget / 100.f / (1.f + 5.f * import_budget_scale) / (economy::price_properties::commodity::min + price_sold)));
-	auto hard_limit = transport_availability;
-	auto soft_limit = expected_to_sell * expected_to_buy;
-	auto change_multiplier =
-		std::max(0.f, (hard_limit - 0.9f) / 0.1f)
-		* std::max(0.f, (soft_limit - 0.8f) / 0.2f)
-		* budget_factor * budget_factor;
-	auto decay = std::max(0.999f, std::min(1.f, 0.5f + budget_scale * soft_limit * hard_limit));
-	auto earn_per_unit = price_import * trade_good_loss_mult;
-	auto pay_per_unit = price_export * (1.f + export_tariff + merchant_cut) + price_import * import_tariff + transport_cost_per_weight;
-	auto diff = 2.f * (earn_per_unit - pay_per_unit) / (earn_per_unit + economy::price_properties::commodity::min);
-	auto base_change = (current_volume * 0.001f + 0.1f) * diff;
-	auto change = base_change <= 0.f ? base_change : base_change * change_multiplier;
-	auto next = std::max(0.f, current_volume * decay + change);
+	result.actually_sold_in_origin = bought;
 
-	result.profit_score = diff;
-	result.expected_to_buy_in_origin_ratio = expected_to_buy;
-	result.expansion_multiplier = change_multiplier;
-	result.import_ratio = budget_scale;
-	result.transport_availability = transport_availability;
-	result.risk = budget_factor;
-	result.profit = earn_per_unit - pay_per_unit;
-	result.base_change = base_change;
-	result.decay = current_volume * (1.f - decay);
-	result.final_change = next;
+	result.expansion_multiplier = std::max(
+		std::max(0.f, min_trade_expansion_multiplier / (1.f + std::abs(change))),
+		(result.actually_sold_in_origin - trade_demand_satisfaction_cutoff) * 2.f * volume_soft_sign * volume_sign
+	);
+
+	change = change * (current_volume + change) >= 0.f
+		? change * result.expansion_multiplier
+		: change;
+
+	result.profit = 0.f;
+	if(current_profit_A_to_B > 0.f) {
+		result.profit = current_profit_A_to_B;
+	} else if(current_profit_B_to_A > 0.f) {
+		result.profit = current_profit_B_to_A;
+	}
+
+	result.base_change = change;
+
+	result.decay = -current_volume * trade_base_multiplicative_decay / (trade_base_multiplicative_decay * 10.f + bought) - trade_base_additive_decay * volume_soft_sign;
+
+	result.final_change = result.base_change + result.decay;
 
 	return result;
 }
 
 void update_trade_routes_volume(
 	sys::state& state,
-	bool ignore_reality,
 	ve::vectorizable_buffer<float, dcon::market_id>& export_tariff_buffer,
 	ve::vectorizable_buffer<float, dcon::market_id>& import_tariff_buffer,
 	ve::vectorizable_buffer<dcon::province_id, dcon::state_instance_id>& coastal_capital_buffer,
 	ve::vectorizable_buffer<float, dcon::state_instance_id>& state_port_is_occupied
 ) {
-
 	state.world.execute_parallel_over_trade_route([&](auto trade_route) {
-		auto origin = state.world.trade_route_get_origin(trade_route);
-		auto target = state.world.trade_route_get_target(trade_route);
+		auto A = ve::apply([&](auto route) {
+			return state.world.trade_route_get_connected_markets(route, 0);
+			}, trade_route);
 
-		auto owner = state.world.trade_route_get_owner(trade_route);
-		auto budget = 1.f + state.world.market_get_total_earn(target);
+		auto B = ve::apply([&](auto route) {
+			return state.world.trade_route_get_connected_markets(route, 1);
+		}, trade_route);
 
-		auto s_origin = state.world.market_get_zone_from_local_market(origin);
-		auto s_target = state.world.market_get_zone_from_local_market(target);
+		auto s_A = state.world.market_get_zone_from_local_market(A);
+		auto s_B = state.world.market_get_zone_from_local_market(B);
 
-		auto capital_origin = state.world.state_instance_get_capital(s_origin);
-		auto capital_target = state.world.state_instance_get_capital(s_target);
+		auto capital_A = state.world.state_instance_get_capital(s_A);
+		auto capital_B = state.world.state_instance_get_capital(s_B);
 
-		auto controller_origin = state.world.province_get_nation_from_province_control(capital_origin);
-		auto controller_target = state.world.province_get_nation_from_province_control(capital_target);
+		auto controller_A = state.world.province_get_nation_from_province_control(capital_A);
+		auto controller_B = state.world.province_get_nation_from_province_control(capital_B);
 
-		auto formal_owner_origin = state.world.province_get_nation_from_province_ownership(capital_origin);
-		auto formal_owner_target = state.world.province_get_nation_from_province_ownership(capital_target);
+		auto A_is_open_to_B = !state.world.trade_route_get_is_tariff_applied_0(trade_route);
+		auto B_is_open_to_A = !state.world.trade_route_get_is_tariff_applied_1(trade_route);
 
-		controller_origin = ve::select(controller_origin != dcon::nation_id{ }, controller_origin, formal_owner_origin);
-		controller_target = ve::select(controller_target != dcon::nation_id{ }, controller_target, formal_owner_target);
-
-		auto origin_tariff_is_applied = state.world.trade_route_get_is_tariff_applied_origin(trade_route);
-		auto target_tariff_is_applied = state.world.trade_route_get_is_tariff_applied_target(trade_route);
-
-		ve::mask_vector is_origin_blockaded = state_port_is_occupied.get(s_origin) > 0.f;
-		ve::mask_vector is_target_blockaded = state_port_is_occupied.get(s_target) > 0.f;
+		ve::mask_vector is_A_blockaded = state_port_is_occupied.get(s_A) > 0.f;
+		ve::mask_vector is_B_blockaded = state_port_is_occupied.get(s_B) > 0.f;
 
 		auto trade_closed = state.world.trade_route_get_is_trade_forbidden(trade_route);
 
-		auto is_origin_civ = state.world.nation_get_is_civilized(controller_origin);
-		auto is_target_civ = state.world.nation_get_is_civilized(controller_target);
-		auto is_sea_route = state.world.trade_route_get_is_sea_route(trade_route);
-		auto blockaded = is_sea_route && (is_origin_blockaded || is_target_blockaded);
-		auto same_nation = controller_origin == controller_target;
-
+		auto is_A_civ = state.world.nation_get_is_civilized(controller_A);
+		auto is_B_civ = state.world.nation_get_is_civilized(controller_B);
+		auto is_sea_route = state.world.trade_route_get_is_sea_route(trade_route) && !is_A_blockaded && !is_B_blockaded;
+		auto is_land_route = state.world.trade_route_get_is_land_route(trade_route);
+		auto same_nation = controller_A == controller_B;
 		// US3AC7 US3AC8 Ban international sea routes or international land routes based on the corresponding modifiers
-		auto origin_bans_sea_trade = state.world.nation_get_modifier_values(controller_origin, sys::national_mod_offsets::disallow_naval_trade) > 0.f;
-		auto target_bans_sea_trade = state.world.nation_get_modifier_values(controller_target, sys::national_mod_offsets::disallow_naval_trade) > 0.f;
-		auto sea_trade_banned = origin_bans_sea_trade || target_bans_sea_trade;
-		auto origin_bans_land_trade = state.world.nation_get_modifier_values(controller_origin, sys::national_mod_offsets::disallow_land_trade) > 0.f;
-		auto target_bans_land_trade = state.world.nation_get_modifier_values(controller_target, sys::national_mod_offsets::disallow_land_trade) > 0.f;
-		auto land_trade_banned = origin_bans_land_trade || target_bans_land_trade;
-		auto trade_banned = (is_sea_route && sea_trade_banned && !same_nation) || (!is_sea_route && land_trade_banned && !same_nation);
+		auto A_bans_sea_trade = state.world.nation_get_modifier_values(controller_A, sys::national_mod_offsets::disallow_naval_trade) > 0.f;
+		auto B_bans_sea_trade = state.world.nation_get_modifier_values(controller_B, sys::national_mod_offsets::disallow_naval_trade) > 0.f;
+		auto sea_trade_banned = A_bans_sea_trade || B_bans_sea_trade;
+		auto A_bans_land_trade = state.world.nation_get_modifier_values(controller_A, sys::national_mod_offsets::disallow_land_trade) > 0.f;
+		auto B_bans_land_trade = state.world.nation_get_modifier_values(controller_B, sys::national_mod_offsets::disallow_land_trade) > 0.f;
+		auto land_trade_banned = A_bans_land_trade || B_bans_land_trade;
+		auto trade_banned = (is_sea_route && sea_trade_banned && !same_nation) || (is_land_route && land_trade_banned && !same_nation);
 
-		auto merchant_cut = ve::select(same_nation, ve::fp_vector{ economy::merchant_cut_domestic }, ve::fp_vector{ economy::merchant_cut_foreign });
+		auto merchant_cut = ve::select(same_nation, ve::fp_vector{ 1.f + economy::merchant_cut_domestic }, ve::fp_vector{ 1.f + economy::merchant_cut_foreign });
 
-		auto export_tariff = ve::select(same_nation || !origin_tariff_is_applied, ve::fp_vector{ 0.f }, export_tariff_buffer.get(origin));
-		auto import_tariff = ve::select(same_nation || !target_tariff_is_applied, ve::fp_vector{ 0.f }, import_tariff_buffer.get(target));
+		auto import_tariff_effect_A = 1.f - ve::select(same_nation || A_is_open_to_B, ve::fp_vector{ 0.f }, import_tariff_buffer.get(A));
+		auto export_tariff_effect_A = 1.f + ve::select(same_nation || A_is_open_to_B, ve::fp_vector{ 0.f }, export_tariff_buffer.get(A));
+		auto import_tariff_effect_B = 1.f - ve::select(same_nation || B_is_open_to_A, ve::fp_vector{ 0.f }, import_tariff_buffer.get(B));
+		auto export_tariff_effect_B = 1.f + ve::select(same_nation || B_is_open_to_A, ve::fp_vector{ 0.f }, export_tariff_buffer.get(B));
 
-		ve::fp_vector distance = state.world.trade_route_get_distance_km(trade_route);
+		auto wage_A = (state.world.province_get_labor_price(capital_A, labor::no_education) + 0.00001f);
+		auto wage_B = (state.world.province_get_labor_price(capital_B, labor::no_education) + 0.00001f);
+
+		ve::fp_vector distance = invalid_trade_route_distance;
+		auto land_distance = state.world.trade_route_get_land_distance(trade_route);
+		auto sea_distance = state.world.trade_route_get_sea_distance(trade_route);
+
+		distance = ve::select(is_land_route, ve::min(distance, land_distance), distance);
+		distance = ve::select(is_sea_route, ve::min(distance, sea_distance), distance);
+
+		ve::apply([&](auto value) {
+			assert(std::isfinite(value));
+		}, distance);
+
+		state.world.trade_route_set_distance(trade_route, distance);
 
 		// US3AC18
-		auto trade_good_loss_mult = ve::max(0.f, 1.f - trade_goods_lost_per_km * distance);
+		auto trade_good_loss_mult = ve::max(0.f, 1.f - trade_loss_per_distance_unit * distance);
 
-		auto transport_cost = distance * ve::select(is_sea_route, state.world.market_get_naval_transportation_price(owner), state.world.market_get_land_transportation_price(owner));
+		// US3AC2. we assume that 2 uneducated persons (1 from each market) can transport 1 unit of goods along path of 1 effective day length
+		// we do it this way to avoid another assymetry in calculations
 
-		auto reset_route =
-			trade_closed || blockaded || trade_banned
-			|| !ve::apply([&](auto r) { return state.world.trade_route_is_valid(r); }, trade_route);
+		auto transport_cost =
+			distance
+			/ trade_distance_covered_by_pair_of_workers_per_unit_of_good
+			* (wage_A + wage_B);
+
+		auto reset_route = trade_closed || trade_banned
+			|| !ve::apply([&](auto r) { return state.world.trade_route_is_valid(r); }, trade_route)
+			|| (!is_sea_route && !is_land_route);
+
+		auto effect_of_scale = trade_route_effect_of_scale(state, trade_route);
 
 		for(auto c : state.world.in_commodity) {
 			// US3AC19
@@ -856,36 +568,67 @@ void update_trade_routes_volume(
 				state.world.commodity_get_rgo_amount(c) > 0.f
 				&& !state.world.commodity_get_actually_exists_in_nature(c)
 			) {
-			                continue;
+				continue;
 			}
+
+			// US3AC20.
+			//auto unlocked_A = state.world.nation_get_unlocked_commodities(controller_A, c);
+			//auto unlocked_B = state.world.nation_get_unlocked_commodities(controller_B, c);
+
 			auto reset_route_commodity = reset_route;
 
-			auto price_origin = adaptive_ve::market_get_price<true>(state, origin, c);
-			auto price_target = adaptive_ve::market_get_price<true>(state, target, c);
-			auto confidence_import = adaptive_ve::max(adaptive_ve::constant_value<ve::fp_vector>(0.5f), adaptive_ve::market_get_price_confidence<true>(state, target, c));
-			auto confidence_export = adaptive_ve::max(adaptive_ve::constant_value<ve::fp_vector>(0.5f), adaptive_ve::market_get_price_confidence<true>(state, origin, c));
-			auto price_import = price_target * confidence_import;
-			auto price_export = price_origin / confidence_export;
+			//if(!state.world.commodity_get_is_available_from_start(c)) {
+			//	reset_route_commodity = reset_route_commodity
+			//		|| (!unlocked_A && !unlocked_B);
+			//}
 
+			auto current_volume = state.world.trade_route_get_volume(trade_route, c);
 
-			auto multiplier_value = trade_route_compute_change_multiplier<true, ve::fp_vector>(
-				state, reset_route, is_sea_route,
-				trade_route, c,
-				export_tariff, import_tariff, transport_cost, budget, trade_good_loss_mult, merchant_cut, price_import, price_export
-			);			
-			auto decay_value = trade_route_compute_decay<true, ve::fp_vector>(
-				state, reset_route, is_sea_route,
-				trade_route, c,
-				export_tariff, import_tariff, transport_cost, budget, trade_good_loss_mult, merchant_cut, price_import, price_export
+			auto absolute_volume = ve::abs(current_volume);
+			auto volume_sign = ve::select(current_volume == 0.f, ve::fp_vector{ 0.f },
+				ve::select(current_volume > 0.f, ve::fp_vector{ 1.f }, ve::fp_vector{ - 1.f })
 			);
-			auto next = trade_route_compute_next_volume<true, ve::fp_vector>(
-				state, reset_route, is_sea_route,
-				trade_route, c,
-				export_tariff, import_tariff, transport_cost, budget, trade_good_loss_mult, merchant_cut, price_import, price_export,
-				multiplier_value, decay_value
+			auto volume_soft_sign = volume_sign * ve::min(absolute_volume, 1.f);
+
+			auto price_A_export = ve_price(state, A, c) * export_tariff_effect_A;
+			auto price_B_export = ve_price(state, B, c) * export_tariff_effect_B;
+
+			auto price_A_import = ve_price(state, A, c) * import_tariff_effect_A * trade_good_loss_mult;
+			auto price_B_import = ve_price(state, B, c) * import_tariff_effect_B * trade_good_loss_mult;
+
+			// US3AC21 effect of scale
+			// volume reduces transport costs
+
+			auto current_profit_A_to_B = ve::max(0.f, price_B_import - price_A_export * merchant_cut - transport_cost * effect_of_scale);
+			auto current_profit_B_to_A = ve::max(0.f, price_A_import - price_B_export * merchant_cut - transport_cost * effect_of_scale);
+
+			auto change = current_profit_A_to_B / price_A_export - current_profit_B_to_A / price_B_export;
+
+			// expand the route slower if goods are not actually bought:
+			auto bought_A = state.world.market_get_demand_satisfaction(A, c);
+			auto bought_B = state.world.market_get_demand_satisfaction(B, c);
+			auto bought = ve::select(
+				current_volume > 0.f,
+				bought_A,
+				bought_B
+			);
+			change = ve::select(
+				change * (current_volume + change) >= 0.f, // change and volume are collinear
+				change * ve::max(ve::max(0.f, min_trade_expansion_multiplier / (1.f + ve::abs(change))), (bought - trade_demand_satisfaction_cutoff) * 2.f * volume_soft_sign * volume_sign),
+				change
 			);
 
-			state.world.trade_route_set_volume(trade_route, c, next);
+			// modifier for trade to slowly decay to create soft limit on transportation
+			// essentially, regularisation of trade weights, but can lead to weird effects
+			change = change - current_volume * trade_base_multiplicative_decay / (trade_base_multiplicative_decay * 10.f + bought) - volume_soft_sign * trade_base_additive_decay;
+
+			auto new_volume = ve::select(reset_route_commodity, 0.f, current_volume + change);
+
+			state.world.trade_route_set_volume(trade_route, c, new_volume);
+
+			ve::apply([&](auto route) {
+				assert(std::isfinite(state.world.trade_route_get_volume(route, c)));
+			}, trade_route);
 		}
 	});
 }
@@ -894,33 +637,78 @@ void update_trade_routes_volume(
 void update_trade_routes_consumption(sys::state& state) {
 	auto const total_commodities = state.world.commodity_size();
 
-	// Register trade demand on goods
+	// register trade demand on goods
 	concurrency::parallel_for(uint32_t(0), total_commodities, [&](uint32_t k) {
 		dcon::commodity_id cid{ dcon::commodity_id::value_base_t(k) };
+
 		if(state.world.commodity_get_money_rgo(cid)) {
 			return;
 		}
+
 		state.world.for_each_trade_route([&](auto trade_route) {
-			auto origin = state.world.trade_route_get_origin(trade_route);
 			auto current_volume = state.world.trade_route_get_volume(trade_route, cid);
-			register_demand(state, origin, cid, current_volume);
+			auto origin =
+				current_volume > 0.f
+				? state.world.trade_route_get_connected_markets(trade_route, 0)
+				: state.world.trade_route_get_connected_markets(trade_route, 1);
+			auto target =
+				current_volume <= 0.f
+				? state.world.trade_route_get_connected_markets(trade_route, 0)
+				: state.world.trade_route_get_connected_markets(trade_route, 1);
+
+			auto absolute_volume = std::abs(current_volume);
+
+			auto s_origin = state.world.market_get_zone_from_local_market(origin);
+			auto s_target = state.world.market_get_zone_from_local_market(target);
+
+			auto n_origin = state.world.state_instance_get_nation_from_state_ownership(s_origin);
+			auto n_target = state.world.state_instance_get_nation_from_state_ownership(s_target);
+
+			register_demand(state, origin, cid, absolute_volume);
 		});
 	});
 
-	// Transportation demand
+	// US3AC2 register trade demand on transportation labor:
+	// money are paid during calculation of trade route profits and actual movement of goods
 	state.world.for_each_trade_route([&](auto trade_route) {
-		auto owner = state.world.trade_route_get_owner(trade_route);
-		auto distance = state.world.trade_route_get_distance_km(trade_route);
-		state.world.for_each_commodity([&](auto cid){
-			auto volume = state.world.trade_route_get_volume(trade_route, cid);
-			if(state.world.trade_route_get_is_sea_route(trade_route)) {
-				auto demand = state.world.market_get_naval_transportation_demand(owner);
-				state.world.market_set_naval_transportation_demand(owner, demand + volume * distance);
-			} else {
-				auto demand = state.world.market_get_land_transportation_demand(owner);
-				state.world.market_set_land_transportation_demand(owner, demand + volume * distance);
-			}
-		});
+
+		auto A = state.world.trade_route_get_connected_markets(trade_route, 0);
+		auto B = state.world.trade_route_get_connected_markets(trade_route, 1);
+
+		auto A_capital = state.world.state_instance_get_capital(state.world.market_get_zone_from_local_market(A));
+		auto B_capital = state.world.state_instance_get_capital(state.world.market_get_zone_from_local_market(B));
+
+		auto total_demanded_labor = trade_route_labour_demand(state, trade_route, A_capital, B_capital);
+
+		state.world.province_get_labor_demand(A_capital, labor::no_education) += total_demanded_labor;
+		state.world.province_get_labor_demand(B_capital, labor::no_education) += total_demanded_labor;
+		assert(std::isfinite(total_demanded_labor));
+		assert(std::isfinite(state.world.province_get_labor_demand(A_capital, labor::no_education)));
+		assert(std::isfinite(state.world.province_get_labor_demand(B_capital, labor::no_education)));
+	});
+
+	// US3AC3 register demand on local transportation/accounting due to trade
+	// all trade generates uneducated labor demand for goods transport locally
+	// labor demand satisfaction does not set limits on transportation: it would be way too jumpy
+	// we assume that 1 human could move 100 units of goods daily locally
+
+	state.world.for_each_market([&](auto market) {
+		auto capital = state.world.state_instance_get_capital(state.world.market_get_zone_from_local_market(market));
+		auto base_cargo_transport_demand = transportation_inside_market_labor_demand(state, market, capital);
+
+		// auto soft_transport_demand_limit = state.world.market_get_max_throughput(market);
+		//if(base_cargo_transport_demand > soft_transport_demand_limit) {
+		//	base_cargo_transport_demand = base_cargo_transport_demand * base_cargo_transport_demand / soft_transport_demand_limit;
+		//}
+
+		state.world.province_get_labor_demand(capital, labor::no_education) += base_cargo_transport_demand / 100.f;
+		assert(std::isfinite(base_cargo_transport_demand));
+		assert(std::isfinite(state.world.province_get_labor_demand(capital, labor::no_education)));
+		// proceed payments:
+		state.world.market_get_stockpile(market, money) -=
+			base_cargo_transport_demand
+			* state.world.province_get_labor_demand_satisfaction(capital, labor::no_education)
+			* state.world.province_get_labor_price(capital, labor::no_education);
 	});
 }
 
@@ -930,7 +718,7 @@ void update_trade_routes_consumption(sys::state& state) {
 
 template<typename TRADE_ROUTE>
 trade_and_tariff<TRADE_ROUTE> explain_trade_route_commodity_internal(
-	sys::state const& state,
+	sys::state& state,
 	TRADE_ROUTE trade_route,
 	tariff_data<TRADE_ROUTE>& additional_data,
 	dcon::commodity_id cid
@@ -938,10 +726,26 @@ trade_and_tariff<TRADE_ROUTE> explain_trade_route_commodity_internal(
 	using VALUE = typename std::conditional_t<ve::is_vector_type_s<TRADE_ROUTE>::value, ve::fp_vector, float>;
 	auto current_volume = state.world.trade_route_get_volume(trade_route, cid);
 
-	auto owner = state.world.trade_route_get_owner(trade_route);
+	auto m0 = ve::apply([&](auto route, auto volume) {
+		return state.world.trade_route_get_connected_markets(route, 0);
+	}, trade_route, current_volume);
 
-	auto origin = state.world.trade_route_get_origin(trade_route);
-	auto target = state.world.trade_route_get_target(trade_route);
+
+	auto origin = ve::apply([&](auto route, auto volume) {
+		return volume > 0.f
+			? state.world.trade_route_get_connected_markets(route, 0)
+			: state.world.trade_route_get_connected_markets(route, 1);
+	}, trade_route, current_volume);
+	auto target = ve::apply([&](auto route, auto volume) {
+		return volume > 0.f
+			? state.world.trade_route_get_connected_markets(route, 1)
+			: state.world.trade_route_get_connected_markets(route, 0);
+	}, trade_route, current_volume);
+
+
+	auto origin_is_0 = origin == m0;
+	auto origin_is_1 = !origin_is_0;
+
 
 	auto s_origin = state.world.market_get_zone_from_local_market(origin);
 	auto s_target = state.world.market_get_zone_from_local_market(target);
@@ -950,49 +754,29 @@ trade_and_tariff<TRADE_ROUTE> explain_trade_route_commodity_internal(
 	auto capital_origin = state.world.state_instance_get_capital(s_origin);
 	auto capital_target = state.world.state_instance_get_capital(s_target);
 
-	auto actual_n_origin = state.world.province_get_nation_from_province_control(capital_origin);
-	auto actual_n_target = state.world.province_get_nation_from_province_control(capital_target);
-
-	actual_n_origin = adaptive_ve::select(actual_n_origin != dcon::nation_id{ }, actual_n_origin, n_origin);
-	actual_n_target = adaptive_ve::select(actual_n_target != dcon::nation_id{ }, actual_n_target, n_target);
-
 	auto price_origin = state.world.market_get_price(origin, cid);
 	auto price_target = state.world.market_get_price(target, cid);
 
-	auto sat = state.world.market_get_actual_probability_to_buy(origin, cid);
+	auto sat = state.world.market_get_direct_demand_satisfaction(origin, cid);
 
 	auto absolute_volume = sat * adaptive_ve::abs(current_volume);
 
 	auto import_amount = absolute_volume * additional_data.loss;
-
-	auto sea_route = state.world.trade_route_get_is_sea_route(trade_route);
-	auto transport_cost = adaptive_ve::select(sea_route, state.world.market_get_naval_transportation_price(owner), state.world.market_get_land_transportation_price(owner));
+	auto transport_cost = additional_data.distance_cost_scaled;
 
 	const VALUE cut_domestic = economy::merchant_cut_domestic;
 	const VALUE cut_foreign = economy::merchant_cut_foreign;
 
-	auto merchant_cut = adaptive_ve::select(actual_n_origin == actual_n_target, cut_domestic, cut_foreign);
+	auto merchant_cut = ve::select(n_origin == n_target, cut_domestic, cut_foreign);
 
-	auto export_tariff = additional_data.export_tariff;
-	auto import_tariff = additional_data.import_tariff;
-
-	auto origin_tariff = price_origin * export_tariff;
-	auto origin_merchant_cut = price_origin * merchant_cut;
-	auto target_tariff = price_target * import_tariff;
-
-	/*
-	When transporting a unit of commodity:
-	Pay for commodity at origin, taxes to governments.
-	The payment will be negated by sales from the stockpile, so actually only tariffs are paid
-	When arriving at target port, receive arbitrage pay and unload goods to their stockpiles.
-	Transport cost is paid separately via mechanics of ships maintenance
-	*/
+	auto export_tariff = ve::select(origin_is_0, additional_data.export_tariff[0], additional_data.export_tariff[1]);
+	auto import_tariff = ve::select(origin_is_0, additional_data.import_tariff[1], additional_data.import_tariff[0]);
 
 	return {
 		.origin = origin,
 		.target = target,
-		.origin_nation = actual_n_origin,
-		.target_nation = actual_n_target,
+		.origin_nation = n_origin,
+		.target_nation = n_target,
 
 		.amount_origin = absolute_volume,
 		.amount_target = import_amount,
@@ -1007,23 +791,31 @@ trade_and_tariff<TRADE_ROUTE> explain_trade_route_commodity_internal(
 		.price_target = price_target,
 
 		.transport_cost = transport_cost,
-
 		.transportaion_loss = additional_data.loss,
 		.distance = additional_data.distance,
 
-		// Origin earns mostly via normal supply demand matching
-		.origin_earn_per_unit = origin_merchant_cut,
-		// Target pays the normal price
-		.target_spend_per_unit = price_target,
-		// We receive payment of target
-		.owner_earn_per_unit = price_target,
-		// We have to actually pay the export price and taxes
-		.owner_spend_per_unit = price_origin + origin_tariff + target_tariff + origin_merchant_cut
+		.payment_per_unit = price_origin
+			* (1.f + export_tariff)
+			* (1.f - import_profit_priority + merchant_cut)
+			+ price_target
+			* import_tariff
+			+ transport_cost,
+
+		// the rest of payment is handled as satisfaction of generic demand
+		.payment_received_per_unit = price_origin * (merchant_cut - import_profit_priority)
 	};
 }
 
+//trade_and_tariff<dcon::trade_route_id> explain_trade_route_commodity(
+//	sys::state& state,
+//	dcon::trade_route_id trade_route,
+//	tariff_data<dcon::trade_route_id>& additional_data,
+//	dcon::commodity_id cid
+//) {
+//	return explain_trade_route_commodity_internal<dcon::trade_route_id>(state, trade_route, additional_data, cid);
+//}
 trade_and_tariff<ve::contiguous_tags<dcon::trade_route_id>> explain_trade_route_commodity(
-	sys::state const& state,
+	sys::state& state,
 	ve::contiguous_tags<dcon::trade_route_id> trade_route,
 	tariff_data<ve::contiguous_tags<dcon::trade_route_id>>& additional_data,
 	dcon::commodity_id cid
@@ -1031,7 +823,7 @@ trade_and_tariff<ve::contiguous_tags<dcon::trade_route_id>> explain_trade_route_
 	return explain_trade_route_commodity_internal(state, trade_route, additional_data, cid);
 }
 trade_and_tariff<ve::partial_contiguous_tags<dcon::trade_route_id>> explain_trade_route_commodity(
-	sys::state const& state,
+	sys::state& state,
 	ve::partial_contiguous_tags<dcon::trade_route_id> trade_route,
 	tariff_data<ve::partial_contiguous_tags<dcon::trade_route_id>>& additional_data,
 	dcon::commodity_id cid
@@ -1039,113 +831,150 @@ trade_and_tariff<ve::partial_contiguous_tags<dcon::trade_route_id>> explain_trad
 	return explain_trade_route_commodity_internal(state, trade_route, additional_data, cid);
 }
 
-bool is_trade_route_relevant(sys::state& state, dcon::trade_route_id trade_route, dcon::nation_id n) {
-	auto origin = state.world.trade_route_get_origin(trade_route);
-	auto target = state.world.trade_route_get_target(trade_route);
-	auto s_origin = state.world.market_get_zone_from_local_market(origin);
-	auto s_target = state.world.market_get_zone_from_local_market(target);
-	auto n_origin = state.world.state_instance_get_nation_from_state_ownership(s_origin);
-	auto n_target = state.world.state_instance_get_nation_from_state_ownership(s_target);
-	auto capital_origin = state.world.state_instance_get_capital(s_origin);
-	auto capital_target = state.world.state_instance_get_capital(s_target);
-	auto controller_capital_origin = state.world.province_get_nation_from_province_control(capital_origin);
-	auto controller_capital_target = state.world.province_get_nation_from_province_control(capital_target);
-
-	controller_capital_origin = controller_capital_origin ? controller_capital_origin : n_origin;
-	controller_capital_target = controller_capital_target ? controller_capital_target : n_target;
-
-	if(controller_capital_origin == n) {
-		return true;
-	}
-	if(controller_capital_target == n) {
-		return true;
-	}
-	return false;
-}
-
-trade_and_tariff<dcon::trade_route_id> explain_trade_route_commodity(sys::state const& state, dcon::trade_route_id trade_route, dcon::commodity_id cid) {
+trade_and_tariff<dcon::trade_route_id> explain_trade_route_commodity(sys::state& state, dcon::trade_route_id trade_route, dcon::commodity_id cid) {
 	auto current_volume = state.world.trade_route_get_volume(trade_route, cid);
-	auto origin = state.world.trade_route_get_origin(trade_route);
-	auto target = state.world.trade_route_get_target(trade_route);
-
-	auto owner = state.world.trade_route_get_owner(trade_route);
+	auto origin =
+		current_volume > 0.f
+		? state.world.trade_route_get_connected_markets(trade_route, 0)
+		: state.world.trade_route_get_connected_markets(trade_route, 1);
+	auto target =
+		current_volume <= 0.f
+		? state.world.trade_route_get_connected_markets(trade_route, 0)
+		: state.world.trade_route_get_connected_markets(trade_route, 1);
 
 	auto s_origin = state.world.market_get_zone_from_local_market(origin);
 	auto s_target = state.world.market_get_zone_from_local_market(target);
 	auto n_origin = state.world.state_instance_get_nation_from_state_ownership(s_origin);
 	auto n_target = state.world.state_instance_get_nation_from_state_ownership(s_target);
+	bool same_nation = n_origin == n_target;
 	auto capital_origin = state.world.state_instance_get_capital(s_origin);
 	auto capital_target = state.world.state_instance_get_capital(s_target);
 	auto controller_capital_origin = state.world.province_get_nation_from_province_control(capital_origin);
 	auto controller_capital_target = state.world.province_get_nation_from_province_control(capital_target);
+	auto sphere_origin = state.world.nation_get_in_sphere_of(controller_capital_origin);
+	auto sphere_target = state.world.nation_get_in_sphere_of(controller_capital_target);
 
-	controller_capital_origin = controller_capital_origin ? controller_capital_origin : n_origin;
-	controller_capital_target = controller_capital_target ? controller_capital_target : n_target;
+	auto overlord_origin = state.world.overlord_get_ruler(
+		state.world.nation_get_overlord_as_subject(controller_capital_origin)
+	);
+	auto overlord_target = state.world.overlord_get_ruler(
+		state.world.nation_get_overlord_as_subject(controller_capital_target)
+	);
+	auto market_leader_origin = nations::get_market_leader(state, controller_capital_origin);
+	auto market_leader_target = nations::get_market_leader(state, controller_capital_target);
+	// Equal/unequal trade agreements
+	// Rel source if obliged towards target
+	auto source_applies_tariffs = true;
+	auto target_applies_tariffs = true;
+	dcon::unilateral_relationship_id source_tariffs_rel;
+	dcon::unilateral_relationship_id target_tariffs_rel;
+	if(market_leader_origin == market_leader_target) {
+		source_tariffs_rel = state.world.get_unilateral_relationship_by_unilateral_pair(controller_capital_target, controller_capital_origin);
+		target_tariffs_rel = state.world.get_unilateral_relationship_by_unilateral_pair(controller_capital_origin, controller_capital_target);
+	}
+	else {
+		source_tariffs_rel = state.world.get_unilateral_relationship_by_unilateral_pair(market_leader_target, market_leader_origin);
+		target_tariffs_rel = state.world.get_unilateral_relationship_by_unilateral_pair(market_leader_origin, market_leader_target);
+	}
 
-	auto origin_apply_tariff = state.world.trade_route_get_is_tariff_applied_origin(trade_route);
-	auto target_apply_tariff = state.world.trade_route_get_is_tariff_applied_target(trade_route);
+	if(source_tariffs_rel) {
+		auto enddt = state.world.unilateral_relationship_get_no_tariffs_until(source_tariffs_rel);
+		if(state.current_date < enddt) {
+			source_applies_tariffs = false;
+		}
+	}
+	if(target_tariffs_rel) {
+		auto enddt = state.world.unilateral_relationship_get_no_tariffs_until(target_tariffs_rel);
+		if(state.current_date < enddt) {
+			target_applies_tariffs = false;
+		}
+	}
 
-	auto sat = state.world.market_get_actual_probability_to_buy(origin, cid);
-	auto absolute_volume = sat * current_volume;
-	auto distance = state.world.trade_route_get_distance_km(trade_route);
+	auto origin_is_open_to_target = sphere_origin == controller_capital_target || overlord_origin == controller_capital_target || !source_applies_tariffs;
+	auto target_is_open_to_origin = sphere_target == controller_capital_origin || overlord_target == controller_capital_origin || !target_applies_tariffs;
 
-	auto trade_good_loss_mult = std::max(0.f, 1.f - trade_goods_lost_per_km * distance);
+	auto sat = state.world.market_get_direct_demand_satisfaction(origin, cid);
+
+	auto absolute_volume = sat * std::abs(current_volume);
+	auto distance = state.world.trade_route_get_distance(trade_route);
+
+	auto trade_good_loss_mult = std::max(0.f, 1.f - trade_loss_per_distance_unit * distance);
 	auto import_amount = absolute_volume * trade_good_loss_mult;
 
-	auto is_sea_route = state.world.trade_route_get_is_sea_route(trade_route);
-	auto transport_cost = is_sea_route ? state.world.market_get_naval_transportation_price(owner) : state.world.market_get_land_transportation_price(owner);
+	auto effect_of_scale = std::max(trade_effect_of_scale_lower_bound, 1.f - absolute_volume * effect_of_transportation_scale);
+	auto transport_cost =
+		distance / trade_distance_covered_by_pair_of_workers_per_unit_of_good
+		* (
+			state.world.province_get_labor_price(capital_origin, labor::no_education)
+			+ state.world.province_get_labor_price(capital_target, labor::no_education)
+		)
+		* effect_of_scale;
 
-	auto export_tariff = origin_apply_tariff ? effective_tariff_export_rate(state, controller_capital_origin, origin) : 0.f;
-	auto import_tariff = target_apply_tariff ? effective_tariff_import_rate(state, controller_capital_target, target) : 0.f;
+	auto export_tariff = origin_is_open_to_target ? 0.f : effective_tariff_export_rate(state, n_origin, origin);
+	auto import_tariff = target_is_open_to_origin ? 0.f : effective_tariff_import_rate(state, n_target, target);
 
-	auto price_origin = state.world.market_get_price(origin, cid);
-	auto price_target = state.world.market_get_price(target, cid);
+	auto price_origin = price(state, origin, cid);
+	auto price_target = price(state, target, cid);
 
-	auto merchant_cut = controller_capital_origin == controller_capital_target ? economy::merchant_cut_domestic : economy::merchant_cut_foreign;
+	if(same_nation) {
+		return {
+			.origin = origin,
+			.target = target,
+			.origin_nation = n_origin,
+			.target_nation = n_target,
 
-	auto origin_tariff = price_origin * export_tariff;
-	auto origin_merchant_cut = price_origin * merchant_cut;
-	auto target_tariff = price_target * import_tariff;
+			.amount_origin = absolute_volume,
+			.amount_target = import_amount,
 
-	/*
-	When transporting a unit of commodity:
-	Pay for commodity at origin, taxes to governments.
-	The payment will be negated by sales from the stockpile, so actually only tariffs are paid
-	When arriving at target port, receive arbitrage pay and unload goods to their stockpiles.
-	Transport cost is paid separately via mechanics of ships maintenance
-	*/
+			.tariff_origin = 0.f,
+			.tariff_target = 0.f,
 
-	return {
-		.origin = origin,
-		.target = target,
-		.origin_nation = controller_capital_origin,
-		.target_nation = controller_capital_target,
+			.tariff_rate_origin = 0.f,
+			.tariff_rate_target = 0.f,
 
-		.amount_origin = absolute_volume,
-		.amount_target = import_amount,
-		.tariff_origin = absolute_volume * price_origin * export_tariff,
-		.tariff_target = import_amount * price_target * import_tariff,
+			.price_origin = price_origin,
+			.price_target = price_target,
 
-		.tariff_rate_origin = export_tariff,
-		.tariff_rate_target = import_tariff,
+			.transport_cost = transport_cost,
+			.transportaion_loss = trade_good_loss_mult,
+			.distance = distance,
 
-		.price_origin = price_origin,
-		.price_target = price_target,
+			.payment_per_unit = price_origin * (1.f - import_profit_priority + economy::merchant_cut_domestic) + transport_cost,
+			// the rest of payment is handled as satisfaction of generic demand
+			.payment_received_per_unit = price_origin * (economy::merchant_cut_domestic - import_profit_priority)
+		};
+	} else {
+		return {
+			.origin = origin,
+			.target = target,
+			.origin_nation = n_origin,
+			.target_nation = n_target,
 
-		.transport_cost = transport_cost,
+			.amount_origin = absolute_volume,
+			.amount_target = import_amount,
+			.tariff_origin = absolute_volume * price_origin * export_tariff,
+			.tariff_target = import_amount * price_target * import_tariff,
 
-		.transportaion_loss = trade_good_loss_mult,
-		.distance = distance,
+			.tariff_rate_origin = export_tariff,
+			.tariff_rate_target = import_tariff,
 
-		// Origin earns mostly via normal supply demand matching
-		.origin_earn_per_unit = origin_merchant_cut,
-		// Target pays the normal price
-		.target_spend_per_unit = price_target,
-		// We receive payment of target
-		.owner_earn_per_unit = price_target,
-		// We have to actually pay the export price and taxes
-		.owner_spend_per_unit = price_origin + origin_tariff + target_tariff + origin_merchant_cut
-	};
+			.price_origin = price_origin,
+			.price_target = price_target,
+
+			.transport_cost = transport_cost,
+			.transportaion_loss = trade_good_loss_mult,
+			.distance = distance,
+
+			.payment_per_unit = price_origin
+				* (1.f + export_tariff)
+				* (1.f - import_profit_priority + economy::merchant_cut_foreign)
+				+ price(state, target, cid)
+				* import_tariff
+				+ transport_cost,
+			// the rest of payment is handled as satisfaction of generic demand
+			.payment_received_per_unit = price_origin * (economy::merchant_cut_foreign - import_profit_priority)
+		};
+	}
 }
 
 // DO NOT USE OUTSIDE OF UI
@@ -1160,19 +989,33 @@ std::vector<trade_breakdown_item> explain_national_tariff(sys::state& state, dco
 			buffer_tariff_per_nation.set(nids, 0.f);
 		});
 
-		state.world.for_each_trade_route([&](auto route) {
-			if(!is_trade_route_relevant(state, route, n)) return;
-			trade_and_tariff route_data = explain_trade_route_commodity(state, route, cid);
+		state.world.nation_for_each_state_ownership(n, [&](auto sid) {
+			auto mid = state.world.state_instance_get_market_from_local_market(state.world.state_ownership_get_state(sid));
+			state.world.market_for_each_trade_route(mid, [&](auto trade_route) {
+				trade_and_tariff route_data = explain_trade_route_commodity(state, trade_route, cid);
 
-			if(import_flag && route_data.target_nation == n) {
-				buffer_volume_per_nation.get(route_data.origin_nation) += route_data.amount_target;
-				buffer_tariff_per_nation.get(route_data.origin_nation) += route_data.tariff_target;
-			}
+				if(!export_flag) {
+					if(route_data.origin == mid) {
+						return;
+					}
+				}
 
-			if(export_flag && route_data.origin_nation == n) {
-				buffer_volume_per_nation.get(route_data.target_nation) += route_data.amount_origin;
-				buffer_tariff_per_nation.get(route_data.target_nation) += route_data.tariff_origin;
-			}
+				if(!import_flag) {
+					if(route_data.target == mid) {
+						return;
+					}
+				}
+
+				if(import_flag && route_data.target == mid) {
+					buffer_volume_per_nation.get(route_data.origin_nation) += route_data.amount_target;
+					buffer_tariff_per_nation.get(route_data.origin_nation) += route_data.tariff_target;
+				}
+
+				if(export_flag && route_data.origin == mid) {
+					buffer_volume_per_nation.get(route_data.target_nation) += route_data.amount_origin;
+					buffer_tariff_per_nation.get(route_data.target_nation) += route_data.tariff_origin;
+				}
+			});
 		});
 
 		state.world.for_each_nation([&](auto nid) {
@@ -1192,155 +1035,6 @@ std::vector<trade_breakdown_item> explain_national_tariff(sys::state& state, dco
 	});
 
 	return result;
-}
-
-
-
-template <typename TRADE_ROUTE>
-auto explain_trade_route(
-	sys::state& state,
-	TRADE_ROUTE trade_route,
-	// Paid for each unit x price
-	ve::vectorizable_buffer<float, dcon::market_id>& export_tariff,
-	// Paid for each unit x price
-	ve::vectorizable_buffer<float, dcon::market_id>& import_tariff
-) {
-	using VALUE = typename std::conditional_t<ve::is_vector_type_s<TRADE_ROUTE>::value, ve::fp_vector, float>;
-
-	auto origin = state.world.trade_route_get_origin(trade_route);
-	auto target = state.world.trade_route_get_target(trade_route);
-	auto owner = state.world.trade_route_get_owner(trade_route);
-
-	auto s_origin = state.world.market_get_zone_from_local_market(origin);
-	auto s_target = state.world.market_get_zone_from_local_market(target);
-	auto capital_origin = state.world.state_instance_get_capital(s_origin);
-	auto capital_target = state.world.state_instance_get_capital(s_target);	
-	auto tariff_applied_origin = state.world.trade_route_get_is_tariff_applied_origin(trade_route);
-	auto tariff_applied_target = state.world.trade_route_get_is_tariff_applied_target(trade_route);
-	auto distance = state.world.trade_route_get_distance_km(trade_route);
-	auto trade_good_loss_mult = adaptive_ve::max<VALUE>(0.f, 1.f - economy::trade_goods_lost_per_km * distance);
-
-	auto is_sea_route = state.world.trade_route_get_is_sea_route(trade_route);
-
-	auto transport_cost_per_distance_weight = adaptive_ve::select(is_sea_route, state.world.market_get_naval_transportation_price(owner), state.world.market_get_land_transportation_price(owner));
-
-	auto export_tariff_origin = ve::select(tariff_applied_origin, export_tariff.get(origin), 0.f);
-	auto import_tariff_target = ve::select(tariff_applied_target, import_tariff.get(target), 0.f);
-
-	tariff_data<TRADE_ROUTE> result{
-		.applies_export_tariff = tariff_applied_origin,
-		.applies_import_tariff = tariff_applied_target,
-		.export_tariff = export_tariff_origin,
-		.import_tariff = import_tariff_target,
-
-		.distance = distance,
-		.loss = trade_good_loss_mult,
-		.transportation_cost = transport_cost_per_distance_weight * distance
-	};
-
-	return result;
-}
-
-void fill_trade_buffers(
-	sys::state& state,
-	const ve::vectorizable_buffer<float, dcon::market_id>& export_tariff_buffer,
-	const ve::vectorizable_buffer<float, dcon::market_id>& import_tariff_buffer,
-	bool presimulation
-) {
-	uint32_t total_commodities = state.world.commodity_size();
-	concurrency::parallel_for(uint32_t(1), total_commodities, [&](uint32_t k) {
-		dcon::commodity_id cid{ dcon::commodity_id::value_base_t(k) };
-		state.world.for_each_trade_route([&](auto route) {
-			auto origin = state.world.trade_route_get_origin(route);
-			auto target = state.world.trade_route_get_target(route);
-			auto distance = state.world.trade_route_get_distance_km(route);
-			auto volume = state.world.trade_route_get_volume(route, cid);
-			auto lost_modifier = std::max(0.f, 1.f - distance * trade_goods_lost_per_km);
-			auto sat = state.world.market_get_actual_probability_to_buy(origin, cid);
-			state.world.market_set_export(origin, cid, state.world.market_get_export(origin, cid) + sat * volume);
-			state.world.market_set_import(target, cid, state.world.market_get_export(target, cid) + sat * volume * lost_modifier);
-			state.world.market_set_stockpile(target, cid, state.world.market_get_stockpile(target, cid) + sat * volume * lost_modifier);
-			if(presimulation && state.world.commodity_get_actually_exists_in_nature(cid)) {
-				state.world.market_set_stockpile(target, cid, state.world.market_get_stockpile(target, cid) + volume);
-			}
-		});
-	});
-	uint32_t total_markets = state.world.market_size();
-	concurrency::parallel_for(uint32_t(1), total_markets, [&](uint32_t k) {
-		{
-			dcon::market_id origin{ dcon::market_id::value_base_t(k) };
-			auto total_earn_export = 0.f;
-			auto total_origin_tariff = 0.f;
-			auto total_arbitrage = 0.f;
-
-			state.world.market_for_each_trade_route_as_origin(origin, [&](auto route) {
-				auto origin = state.world.trade_route_get_origin(route);
-				auto target = state.world.trade_route_get_target(route);
-				auto owner = state.world.trade_route_get_owner(route);
-				auto cut = state.world.trade_route_get_origin_cut_rate(route);
-				auto export_rate =
-					state.world.trade_route_get_is_tariff_applied_origin(route)
-					? export_tariff_buffer.get(origin) : 0.f;
-				auto import_rate =
-					state.world.trade_route_get_is_tariff_applied_target(route)
-					? import_tariff_buffer.get(target) : 0.f;
-
-
-				state.world.for_each_commodity([&](auto cid) {
-					auto sat = state.world.market_get_actual_probability_to_buy(origin, cid);
-					auto volume = state.world.trade_route_get_volume(route, cid) * sat;
-					auto price_origin = state.world.market_get_price(origin, cid);
-					auto price_target = state.world.market_get_price(target, cid);
-					total_earn_export = total_earn_export + volume * (price_origin * cut);
-					total_origin_tariff = total_origin_tariff + volume * (price_origin * export_rate);
-
-					if(owner == origin) {
-						total_arbitrage = total_arbitrage + volume * (price_target * (1.f - import_rate) - price_origin * (1.f + export_rate + cut));
-					}
-				});
-			});
-
-			state.world.market_set_arbitrage(origin, state.world.market_get_arbitrage(origin) + total_arbitrage);
-			state.world.market_set_export_cut(origin, state.world.market_get_export_cut(origin) + total_earn_export);
-			state.world.market_set_tariff_collected(origin, state.world.market_get_tariff_collected(origin) + total_origin_tariff);
-		}
-		{
-			dcon::market_id target{ dcon::market_id::value_base_t(k) };
-			auto total_spend_import = 0.f;
-			auto total_target_tariff = 0.f;
-			auto total_arbitrage = 0.f;
-
-			state.world.market_for_each_trade_route_as_target(target, [&](auto route) {
-				auto origin = state.world.trade_route_get_origin(route);
-				auto target = state.world.trade_route_get_target(route);
-				auto owner = state.world.trade_route_get_owner(route);
-				auto cut = state.world.trade_route_get_origin_cut_rate(route);
-				auto export_rate =
-					state.world.trade_route_get_is_tariff_applied_origin(route)
-					? export_tariff_buffer.get(origin) : 0.f;
-				auto import_rate = 
-					state.world.trade_route_get_is_tariff_applied_target(route)
-					? import_tariff_buffer.get(target) : 0.f;
-
-				state.world.for_each_commodity([&](auto cid) {
-					auto sat = state.world.market_get_actual_probability_to_buy(origin, cid);
-					auto volume = state.world.trade_route_get_volume(route, cid) * sat;
-					auto price_origin = state.world.market_get_price(origin, cid);
-					auto price_target = state.world.market_get_price(target, cid);
-
-					total_spend_import = total_spend_import + volume * (price_target);
-					total_target_tariff = total_target_tariff + volume * (price_target * import_rate);
-					if(owner == target) {
-						total_arbitrage = total_arbitrage + volume * (price_target * (1.f - import_rate) - price_origin * (1.f + export_rate + cut));
-					}
-				});
-			});
-
-			state.world.market_set_arbitrage(target, state.world.market_get_arbitrage(target) + total_arbitrage);
-			state.world.market_set_import_spending(target, state.world.market_get_import_spending(target) + total_spend_import);
-			state.world.market_set_tariff_collected(target, state.world.market_get_tariff_collected(target) + total_target_tariff);
-		}
-	});
 }
 
 }

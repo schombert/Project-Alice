@@ -1,6 +1,6 @@
 #pragma once
 
-#include "dcon_generated_ids.hpp"
+#include "dcon_generated.hpp"
 #include "gui_element_types.hpp"
 #include "gui_graphics.hpp"
 #include "text.hpp"
@@ -140,7 +140,7 @@ public:
 	void populate_layout(sys::state& state, text::endless_layout& contents) noexcept override {
 		auto fat_cb = dcon::fatten(state.world, retrieve<dcon::cb_type_id>(state, parent));
 		auto box = text::open_layout_box(contents);
-		auto fab_time = std::ceil(100.0f / nations::cb_justification_speed(state, state.local_player_nation, fat_cb));
+		auto fab_time = std::ceil(100.0f / (state.defines.cb_generation_base_speed * fat_cb.get_construction_speed() * (state.world.nation_get_modifier_values(state.local_player_nation, sys::national_mod_offsets::cb_generation_speed_modifier) + 1.0f)));
 		auto target_nation = retrieve<dcon::nation_id>(state, parent);
 		auto target_state = retrieve<dcon::state_definition_id>(state, parent);
 
@@ -761,21 +761,6 @@ public:
 	}
 };
 
-
-class nation_gp_opinion_text : public standard_nation_text {
-public:
-	uint16_t rank = 0;
-	std::string get_text(sys::state& state, dcon::nation_id nation_id) noexcept override {
-		auto const great_power_id = nations::get_nth_great_power(state, rank);
-		if(!bool(great_power_id))
-			return "0";
-		auto great_power_rel = state.world.get_gp_relationship_by_gp_influence_pair(nation_id, great_power_id);
-		auto fat_id = dcon::fatten(state.world, great_power_rel);
-		auto influence = fat_id.get_influence();
-		return std::to_string(int32_t(influence));
-	}
-};
-
 class diplomacy_country_info : public listbox_row_element_base<dcon::nation_id> {
 public:
 	void on_create(sys::state& state) noexcept override {
@@ -950,17 +935,6 @@ public:
 		}
 		update(state);
 		
-	}
-};
-
-class overlapping_wg_icon : public listbox_row_element_base<military::wg_summary> {
-public:
-	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
-		if(name == "wargoal_icon") {
-			return make_element_by_type<wg_icon>(state, id);
-		} else {
-			return nullptr;
-		}
 	}
 };
 
@@ -2117,7 +2091,7 @@ public:
 			text::add_line(state, contents, "fab_is_paused");
 		} else {
 			auto rem_progress = 100.0f - state.world.nation_get_constructing_cb_progress(fab_by);
-			auto daily_progress = nations::cb_justification_speed(state, fab_by, state.world.nation_get_constructing_cb_type(fab_by));
+			auto daily_progress = state.defines.cb_generation_base_speed * state.world.nation_get_constructing_cb_type(fab_by).get_construction_speed()* (state.world.nation_get_modifier_values(fab_by, sys::national_mod_offsets::cb_generation_speed_modifier) + 1.0f);
 			auto days = int32_t(std::ceil(rem_progress / daily_progress));
 			text::add_line(state, contents, "fab_finish_date", text::variable_type::date, state.current_date + days);
 		}

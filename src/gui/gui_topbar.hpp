@@ -6,18 +6,19 @@
 #include "gui_diplomacy_window.hpp"
 #include "gui_technology_window.hpp"
 #include "gui_politics_window.hpp"
+#include "gui_population_window.hpp"
 #include "gui_military_window.hpp"
 #include "gui_chat_window.hpp"
 #include "gui_common_elements.hpp"
-#include "gui_diplomacy_request_templates.hpp"
+#include "gui_diplomacy_request_topbar.hpp"
 #include "nations.hpp"
 #include "politics.hpp"
 #include "rebels.hpp"
 #include "system_state.hpp"
 #include "text.hpp"
 #include "gui_event.hpp"
-#include "gui_units.hpp"
-#include "logistics.hpp"
+
+#include "gui_armygroups.hpp"
 
 namespace ui {
 
@@ -79,34 +80,6 @@ public:
 		active_modifiers_description(state, contents, nation_id, 0, sys::national_mod_offsets::prestige, true);
 		text::add_line_break_to_layout(state, contents);
 		active_modifiers_description(state, contents, nation_id, 0, sys::national_mod_offsets::permanent_prestige, true);
-	}
-};
-
-
-class nation_militancy_text : public standard_nation_text {
-public:
-	std::string get_text(sys::state& state, dcon::nation_id nation_id) noexcept override {
-		auto militancy = state.world.nation_get_demographics(nation_id, demographics::militancy);
-		auto total_pop = state.world.nation_get_demographics(nation_id, demographics::total);
-		return text::format_float(militancy / total_pop);
-	}
-};
-
-class nation_consciousness_text : public standard_nation_text {
-public:
-	std::string get_text(sys::state& state, dcon::nation_id nation_id) noexcept override {
-		auto consciousness = state.world.nation_get_demographics(nation_id, demographics::consciousness);
-		auto total_pop = state.world.nation_get_demographics(nation_id, demographics::total);
-		return text::format_float(consciousness / total_pop);
-	}
-};
-
-class nation_colonial_power_text : public standard_nation_text {
-public:
-	std::string get_text(sys::state& state, dcon::nation_id nation_id) noexcept override {
-		auto fcp = nations::free_colonial_points(state, nation_id);
-		auto mcp = nations::max_colonial_points(state, nation_id);
-		return text::format_ratio(fcp, mcp);
 	}
 };
 
@@ -327,127 +300,6 @@ public:
 	}
 
 };
-
-text::text_color get_color_from_satisfaction(float sat) {
-	if(sat <= 0.25f) {
-		return text::text_color::red;
-	} else if(sat <= 0.75f) {
-		return text::text_color::yellow;
-	} else {
-		return text::text_color::green;
-	}
-}
-text::text_color get_color_from_loss(float loss) {
-	if(loss <= 0.15f) {
-		return text::text_color::green;
-	} else if(loss <= 0.35f) {
-		return text::text_color::yellow;
-	} else {
-		return text::text_color::red;
-	}
-}
-
-template<concepts::military_unit unit_type>
-class logistics_satisfaction_text : public multiline_text_element_base {
-public:
-	void on_update(sys::state& state) noexcept override {
-		// Satisfaction of BOTH supply & reinforcement for all owned armies or navies
-		float sat = military::nation_average_military_satisfaction_by_type<unit_type>(state, state.local_player_nation);
-		text::text_color color = get_color_from_satisfaction(sat);
-		auto layout = text::create_endless_layout(state, internal_layout,
-		text::layout_parameters{ 0, 0, int16_t(base_data.size.x), int16_t(base_data.size.y), base_data.data.text.font_handle, 0, text::alignment::left, text::text_color::white, false });
-		auto box = text::open_layout_box(layout, 0);
-		text::add_to_layout_box(state, layout, box, text::fp_percentage{ sat }, color);
-		text::close_layout_box(layout, box);
-	}
-	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
-		return tooltip_behavior::variable_tooltip;
-	}
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
-
-		float total_sat = military::nation_average_military_satisfaction_by_type<unit_type>(state, state.local_player_nation);
-
-		float supply_sat = military::nation_average_military_satisfaction_by_type<military::unit_consumption_type::supply, unit_type>(state, state.local_player_nation);
-		float reinf_sat = military::nation_average_military_satisfaction_by_type<military::unit_consumption_type::reinforcement, unit_type>(state, state.local_player_nation);
-
-		std::string_view tooltip_key = [&]() {
-			if constexpr(std::is_same_v<unit_type, dcon::army_id>) {
-				return "logistics_topbar_army_tooltip";
-			}
-			else if constexpr(std::is_same_v<unit_type, dcon::navy_id>) {
-				return "logistics_topbar_navy_tooltip";
-			}
-		}();
-
-		text::add_line(state, contents, tooltip_key, text::variable_type::total, text::fp_percentage{ total_sat }, text::variable_type::x, text::fp_percentage{ supply_sat }, text::variable_type::y, text::fp_percentage{  reinf_sat });
-	}
-
-};
-
-
-
-class logistics_supply_loss_text : public multiline_text_element_base {
-public:
-	void on_update(sys::state& state) noexcept override {
-
-		float sup_loss = logistics::nation_get_avg_supply_loss(state, state.local_player_nation);
-		text::text_color color = get_color_from_loss(sup_loss);
-		auto layout = text::create_endless_layout(state, internal_layout,
-		text::layout_parameters{ 0, 0, int16_t(base_data.size.x), int16_t(base_data.size.y), base_data.data.text.font_handle, 0, text::alignment::left, text::text_color::white, false });
-		auto box = text::open_layout_box(layout, 0);
-		text::add_to_layout_box(state, layout, box, text::fp_percentage{ sup_loss }, color);
-		text::close_layout_box(layout, box);
-	}
-	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
-		return tooltip_behavior::variable_tooltip;
-	}
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
-
-		float total_sup_loss = logistics::nation_get_avg_supply_loss(state, state.local_player_nation);
-
-		// Includes both supply and reinforcement
-		float army_routes_loss = logistics::nation_get_avg_military_supply_loss_by_type<dcon::army_id>(state, state.local_player_nation);
-		float navy_routes_loss = logistics::nation_get_avg_military_supply_loss_by_type<dcon::navy_id>(state, state.local_player_nation);
-
-		float construction_routes_loss = logistics::nation_get_avg_construction_supply_loss(state, state.local_player_nation);
-
-		text::add_line(state, contents, "logistics_topbar_supply_loss_tooltip", text::variable_type::total, text::fp_percentage{ total_sup_loss }, text::variable_type::x, text::fp_percentage{ army_routes_loss }, text::variable_type::y, text::fp_percentage{ navy_routes_loss }, text::variable_type::val, text::fp_percentage{ construction_routes_loss });
-	}
-
-};
-
-class logistics_supply_throughput_text : public multiline_text_element_base {
-public:
-	void on_update(sys::state& state) noexcept override {
-		
-		float sup_throughput = logistics::nation_get_avg_supply_throughput(state, state.local_player_nation);
-		text::text_color color = get_color_from_satisfaction(sup_throughput);
-		auto layout = text::create_endless_layout(state, internal_layout,
-		text::layout_parameters{ 0, 0, int16_t(base_data.size.x), int16_t(base_data.size.y), base_data.data.text.font_handle, 0, text::alignment::left, text::text_color::white, false });
-		auto box = text::open_layout_box(layout, 0);
-		text::add_to_layout_box(state, layout, box, text::fp_percentage{ sup_throughput }, color);
-		text::close_layout_box(layout, box);
-	}
-	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
-		return tooltip_behavior::variable_tooltip;
-	}
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
-
-		float total_sup_throughput = logistics::nation_get_avg_supply_throughput(state, state.local_player_nation);
-
-		// Includes both supply and reinforcement
-		float army_routes_throughput = logistics::nation_get_avg_military_supply_throughput_by_type<dcon::army_id>(state, state.local_player_nation);
-		float navy_routes_throughput = logistics::nation_get_avg_military_supply_throughput_by_type<dcon::navy_id>(state, state.local_player_nation);
-
-		float construction_routes_loss = logistics::nation_get_avg_construction_supply_throughput(state, state.local_player_nation);
-
-		text::add_line(state, contents, "logistics_topbar_supply_throughput_tooltip", text::variable_type::total, text::fp_percentage{ total_sup_throughput }, text::variable_type::x, text::fp_percentage{ army_routes_throughput }, text::variable_type::y, text::fp_percentage{ navy_routes_throughput }, text::variable_type::val, text::fp_percentage{ construction_routes_loss });
-	}
-
-};
-
-
-
 
 class topbar_treasury_text : public multiline_text_element_base {
 public:
@@ -1093,14 +945,6 @@ public:
 	}
 };
 
-class topbar_logistics_tab_button : public topbar_tab_button {
-public:
-	sound::audio_instance& get_click_sound(sys::state& state) noexcept override {
-		return sound::get_tab_military_sound(state);
-	}
-};
-
-
 class topbar_population_view_button : public topbar_tab_button {
 public:
 	sound::audio_instance& get_click_sound(sys::state& state) noexcept override {
@@ -1147,15 +991,15 @@ public:
 	}
 	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
 		if(state.network_mode == sys::network_mode_type::host) {
-			for(auto pl : state.world.in_client) {
-				auto& hshake_buffer = state.world.client_get_hshake_buffer(pl);
-				auto mp_player = state.world.client_get_mp_player_from_player_client(pl);
-				auto last_seen = state.world.client_get_last_seen(pl);
+			for(auto& pl : state.network_state.clients) {
+				if(!pl.is_active()) {
+					continue;
+				}
 				text::substitution_map sub{};
 
-				text::add_to_substitution_map(sub, text::variable_type::name, hshake_buffer.nickname.to_string_view());
-				text::add_to_substitution_map(sub, text::variable_type::country, state.world.mp_player_get_nation_from_player_nation(mp_player));
-				text::add_to_substitution_map(sub, text::variable_type::date, last_seen);
+				text::add_to_substitution_map(sub, text::variable_type::name, pl.hshake_buffer.nickname.to_string_view());
+				text::add_to_substitution_map(sub, text::variable_type::country, state.world.mp_player_get_nation_from_player_nation(pl.player_id));
+				text::add_to_substitution_map(sub, text::variable_type::date, pl.last_seen);
 
 				auto box = text::open_layout_box(contents);
 				text::localised_format_box(state, contents, box, "alice_player_date_sync", sub);
@@ -2338,14 +2182,6 @@ public:
 			btn->topbar_subwindow = tab.get();
 			state.ui_state.root->add_child_to_back(std::move(tab));
 			return btn;
-		} else if(name == "topbarbutton_logistics") {
-			auto btn = make_element_by_type<topbar_logistics_tab_button>(state, id);
-			auto tab = alice_ui::make_logisticswindow_main(state);
-			tab->set_visible(state, false);
-			btn->topbar_subwindow = tab.get();
-			state.ui_state.logistics_window = tab.get();
-			state.ui_state.root->add_child_to_back(std::move(tab));
-			return btn;
 		} else if(name == "button_speedup") {
 			return make_element_by_type<topbar_speedup_button>(state, id);
 		} else if(name == "button_speeddown") {
@@ -2424,26 +2260,6 @@ public:
 			return make_element_by_type<topbar_nation_militancy_text>(state, id);
 		} else if(name == "population_avg_con_value") {
 			return make_element_by_type<topbar_nation_consciousness_text>(state, id);
-		} else if(name == "icon_logistics") {
-			return make_element_by_type<image_element_base>(state, id);
-		} else if(name == "text_logistics") {
-			return make_element_by_type<simple_text_element_base>(state, id);
-		} else if(name == "topbar_army_logistics") {
-			return make_element_by_type<image_element_base>(state, id);
-		} else if(name == "logistics_army_value") {
-			return make_element_by_type<logistics_satisfaction_text<dcon::army_id>>(state, id);
-		} else if(name == "topbar_navy_logistics") {
-			return make_element_by_type<image_element_base>(state, id);
-		} else if(name == "logistics_navy_value") {
-			return make_element_by_type<logistics_satisfaction_text<dcon::navy_id>>(state, id);
-		} else if(name == "topbar_supply_loss_logistics") {
-			return make_element_by_type<image_element_base>(state, id);
-		} else if(name == "logistics_supply_loss_value") {
-			return make_element_by_type<logistics_supply_loss_text>(state, id);
-		} else if(name == "topbar_supply_throughput_logistics") {
-			return make_element_by_type<image_element_base>(state, id);
-		} else if(name == "logistics_supply_throughput_value") {
-			return make_element_by_type<logistics_supply_throughput_text>(state, id);
 		} else if(name == "diplomacy_status") {
 			auto ptr = make_element_by_type<topbar_at_peace_text>(state, id);
 			atpeacetext = ptr.get();

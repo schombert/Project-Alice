@@ -1,11 +1,9 @@
 #pragma once
 
 #include <variant>
+#include "gui_common_elements.hpp"
 #include "gui_element_types.hpp"
 #include "unit_tooltip.hpp"
-#include "economy_tooltips.hpp"
-#include "construction.hpp"
-#include "game_scene.hpp"
 
 namespace ui {
 
@@ -97,7 +95,7 @@ public:
 			);
 		} else if(std::holds_alternative<dcon::factory_construction_id>(content)) {
 			auto fcid = std::get<dcon::factory_construction_id>(content);
-			economy::factory_construction_tooltip(state, contents, fcid);
+			factory_construction_tooltip(state, contents, fcid);
 		}
 	}
 	void on_update(sys::state& state) noexcept override {
@@ -117,12 +115,14 @@ public:
 
 		if(std::holds_alternative<dcon::army_id>(content)) {
 			auto army = fatten(state.world, std::get<dcon::army_id>(content));
-			game_scene::deselect_units(state);
+			state.selected_armies.clear();
+			state.selected_navies.clear();
 			state.select(army.id);
 			state.map_state.center_map_on_province(state, army.get_location_from_army_location());
 		} else if(std::holds_alternative<dcon::navy_id>(content)) {
 			auto navy = fatten(state.world, std::get<dcon::navy_id>(content));
-			game_scene::deselect_units(state);
+			state.selected_armies.clear();
+			state.selected_navies.clear();
 			state.select(navy.id);
 			state.map_state.center_map_on_province(state, navy.get_location_from_navy_location());
 		} else if(std::holds_alternative<dcon::gp_relationship_id>(content)) {
@@ -246,10 +246,10 @@ public:
 		auto content = retrieve< outliner_data>(state, parent);
 		if(std::holds_alternative<dcon::army_id>(content)) {
 			auto v = std::get<dcon::army_id>(content);
-			visible = bool(state.world.army_get_arrival_time(v)) && !bool(state.world.army_get_battle_from_army_battle_participation(v));
+			visible = bool(state.world.army_get_arrival_time(v));
 		} else if(std::holds_alternative<dcon::navy_id>(content)) {
 			auto v = std::get<dcon::navy_id>(content);
-			visible = bool(state.world.navy_get_arrival_time(v) && !bool(state.world.navy_get_battle_from_navy_battle_participation(v)));
+			visible = bool(state.world.navy_get_arrival_time(v));
 		} else {
 			visible = false;
 		}
@@ -437,10 +437,24 @@ public:
 			set_text(state, full_str);
 		}
 		else if(std::holds_alternative<dcon::factory_construction_id>(content)) {
-			auto construction = std::get<dcon::factory_construction_id>(content);
-			auto ftid = state.world.factory_construction_get_type(construction);
-			auto progress = economy::construction_progress(state, construction);
+			auto st_con = fatten(state.world, std::get<dcon::factory_construction_id>(content));
+			auto ftid = state.world.factory_construction_get_type(st_con);
+
+			float total = 0.0f;
+			float purchased = 0.0f;
+			auto& goods = state.world.factory_type_get_construction_costs(st_con.get_type());
+
+			float factory_mod = economy::factory_build_cost_multiplier(state, st_con.get_nation(), st_con.get_province(), st_con.get_is_pop_project());
+			float refit_discount = (st_con.get_refit_target()) ? state.defines.alice_factory_refit_cost_modifier : 1.0f;
+
+			for(uint32_t i = 0; i < economy::commodity_set::set_size; ++i) {
+				total += goods.commodity_amounts[i] * factory_mod * refit_discount;
+				purchased += st_con.get_purchased_goods().commodity_amounts[i];
+			}
+			auto progress = total > 0.0f ? purchased / total : 0.0f;
+
 			auto full_str = text::produce_simple_string(state, state.world.factory_type_get_name(ftid)) + " (" + text::format_percentage(progress, 0) + ")";
+
 			color = text::text_color::white;
 			set_text(state, full_str);
 		}
@@ -448,7 +462,7 @@ public:
 			auto pbcid = std::get<dcon::province_building_construction_id>(content);
 			auto btid = state.world.province_building_construction_get_type(pbcid);
 			auto name = economy::province_building_type_get_name(economy::province_building_type(btid));
-			auto progress = economy::construction_progress(state, pbcid);
+			float progress = economy::province_building_construction(state, state.world.province_building_construction_get_province(pbcid), economy::province_building_type(btid)).progress;
 
 			auto full_str = text::produce_simple_string(state, name) + " (" + text::format_percentage(progress, 0) + ")";
 
@@ -459,7 +473,7 @@ public:
 			auto plcid = std::get<dcon::province_land_construction_id>(content);
 			auto utid = state.world.province_land_construction_get_type(plcid);
 			auto unitname = utid ? state.military_definitions.unit_base_definitions[utid].name : dcon::text_key{};
-			float progress = economy::construction_progress(state, plcid);
+			float progress = economy::unit_construction_progress(state, plcid);
 			auto pop = state.world.province_land_construction_get_pop(plcid);
 			auto province = state.world.pop_get_province_from_pop_location(pop);
 
@@ -477,7 +491,7 @@ public:
 			auto pncid = std::get<dcon::province_naval_construction_id>(content);
 			auto utid = state.world.province_naval_construction_get_type(pncid);
 			auto unitname = state.military_definitions.unit_base_definitions[utid].name;
-			float progress = economy::construction_progress(state, pncid);
+			float progress = economy::unit_construction_progress(state, pncid);
 			auto province = state.world.province_naval_construction_get_province(pncid);
 
 			text::substitution_map sub;

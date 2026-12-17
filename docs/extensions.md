@@ -547,12 +547,10 @@ These relate to the added ability for reserve regiments to reinforce while in ba
 - `alice_reg_deploy_from_reserve_str = 0.0f`: if a reserve regiments strength is greater than this decimal, it can be deployed to the front, if alice_reg_deploy_from_reserve_org is also fufilled. Default 0.0
 
 
-These relate to battles:
+These relate to naval battles:
 - `alice_naval_combat_enemy_stacking_target_select_bonus = 0.5f`: The target-picking bonus a ship gets if they are outnumbered in a battle. This is added to the base, which by default is 0.5. It makes outnumbered navies find a target faster
 - `alice_naval_combat_stacking_damage_penalty = 0.5f`: The max damage reduction to org and str applied to a fleet which outnumbers the enemy by define:NAVAL_COMBAT_MAX_TARGETS or more. The penalty will scale up starting when a side is outnumbered, and will max out at the given value when outnumbered by NAVAL_COMBAT_MAX_TARGETS times.
-- `alice_fort_mil_tactics_discipline_per_level = 0.1f`: Modifier to military tactics and discipline to units per fort level while defending.
-- `alice_combat_min_dice_roll = 0.0f`: Minimum dice roll which can be rolled in combat (inclusive)
-- `alice_combat_max_dice_roll = 9.0f`: Maxmimum dice roll which can be rolled in combat (inclusive)
+
 
 These relate to army attrition
 - `alice_army_sea_transport_attrition = 2.5f`: The monthly attrition (in percent) for armies on the sea in transports to take. Can be reduced by national "land_attrition" modifiers
@@ -576,35 +574,9 @@ These relate to occupations
 These relate to gamerules
 
 - `alice_can_goto_war_against_spherelord_default_setting = 1.0f` - Sets the default setting for the hardcoded gamerule deciding whether a sphereling can goto war against its spherelord. Can be either 1 (which means they can declare war against spherelord), or 0 (which means they cannot). Default is 1
-- `alice_fog_of_war_default_setting = 1.0f` - Sets the default setting for the hardcoded gamerule deciding whether fog og war is on or off. 1.0 means fog of war is on, 0.0 means it is off, and at 2.0 it is disabled only for the observer tag
+- `alice_allow_partial_retreat_default_setting = 0.0f` - Sets the default setting for the hardcoded gamerule deciding whether armies can partial-retreat from battles. 1.0 means it is enabled, while 0 means it is disabled.
+- `alice_fog_of_war_default_setting = 1.0f` - Sets the default setting for the hardcoded gamerule deciding whether fog og war is on or off. 1.0 means fog of war is on, where 0.0 means it is off.
 - `alice_auto_concession_peace_default_setting = 1.0f` - Sets the default setting for the hardcoded gamerule deciding whether a peacedeal will be force-accepted if it is conceding all wargoals (or if the peacedeal concedes 100 warscore or higher). 1.0 means forced-peaces are disabled, where 0.0 means they are enabled.
-- `alice_command_units_default_setting = 0.0f` - Decides whether AI puppets' units can be commanded by players while at war. A value of 0.0f means it is disabled, while a value of 1.0f means it is enabled
-
-These relate to logistics
-
-- `alice_base_land_supply_speed = 0.1f` - Base land supply speed. Equivalent to adding "land_supply_speed_add = 0.1" in the "nation_base" static modifier
-- `alice_base_naval_supply_speed = 0.4f` - Base naval supply speed. Equivalent to adding "naval_supply_speed_add = 0.1" in the "nation_base" static modifier
-- `alice_fastest_land_unit_supply_speed_mult = 1.0f` - Land supply speed gained from the fastest land unit (eg. if 1.0, then if the fastest unit is 4 km/h then land supply speed is increased by 4.0. Equivalent to adding "land_supply_speed_add = 1" to the "fastest_land_unit_speed" static_modifier
-- `alice_fastest_transport_unit_supply_speed_mult = 1.0f` - Naval supply speed gained from the fastest transport unit (eg. if 1.0f, then if the fastest unit is 4 km/h then naval supply speed is increased by 4.  Equivalent to adding "naval_supply_speed_add = 1" to the "fastest_transport_unit_speed" static_modifier
-- `alice_sea_base_supply_thoughput = 1000.0f` - Base sea province supply throughput. Equivalent to adding "supply_throughput_add = 0.1" in the "sea_zone" static modifier
-- `alice_land_base_supply_thoughput = 0.1f`- Base sea province supply throughput. Equivalent to adding "supply_throughput_add = 0.1" in the "land_province_" static modifier
-- `alice_supply_throughput_per_km_land_supply_speed = 1.0f` - Supply throughput in land provinces per 1 land supply speed. Eg if set to 100 and a nation has a speed of 4 km/h, then nation gains 400 land supply throughput
-- `alice_supply_throughput_per_km_naval_supply_speed = 1.0f` - Supply throughput in sea provinces per 1 naval supply speed. Eg if set to 100 and a nation has a speed of 4 km/h, then nation gains 400 naval supply throughput
-- `alice_supply_throughput_infrastructure = 30.0f` - Extra supply throughput at 100% infrastrucure (scales linearly). Equivalent to adding "supply_throughput_add = 30" in the "infrastucture" static modifier
-- `alice_army_supply_throughput_blockade_threshold = 0.9f` - This amount of POP_SIZE_PER_REGIMENT army strength is required to fully block enemy supply throughput in a land province. Throughput scales linearly with the amount of strength present. Also includes strength in battles. Set to zero to disable
-- `alice_navy_port_supply_capacity_blockade_threshold = 10.0f` - This amount of ships at full strength is required to to fully block enemy port capacity throughput in a port province (and ONLY a port province, blockades do not work on other arbitrary sea provinces). Throughput scales linearly with the amount of strength present. Also includes strength in battles. Set to zero to disable
-- `alice_base_land_supply_loss = 2.0f` - Base supply loss for all land provinces. Equivalent to adding "supply_loss_add = 2.0" in the "land_province" static modifier
-- `alice_base_sea_supply_loss = 0.0f` - Base supply loss for all sea provinces. Equivalent to adding "supply_loss_add = 0" in the "sea_zone_" static modifier
-- `alice_control_level_supply_loss = -2.0f` - the supply loss if province control is 100%. Modifier is scaled back to 0% linearly. Equivalent to adding "supply_loss_add = -2" in the "province_control" static modifier
-- `alice_militancy_supply_loss = 2.0f` - The supply loss when the province has 10 militancy. Scales down linearly. Equivalent to adding "supply_loss_add = -2" in the "province_militancy" static modifier
-- `alice_hostile_army_supply_loss = 0.0f` - The supply loss per POP_SIZE_PER_REGIMENT enemy strength present in the land province
-- `alice_max_supply_route_loss = 0.50f` - The maximum supply loss % a route may incur. 1.0 means a route may lose 100%, while 0.0f means no loss is possible
-- `alice_base_port_supply_capacity = 0.1f` - Base supply capacity for all coastal provinces. Equivalent to adding "port_supply_capacity_add = 0.1" in the "coastal" static modifier
-- `alice_naval_base_port_supply_capacity = 5.0f` - Supply capacity per port level. Equivalent to adding "port_supply_capacity_add = 5" modifier to the naval base building definition 
-- `alice_civilian_port_throughput_capacity = 0.2f` - The port supply capacity gained for each 1000 level of civilian port. Equivalent of adding "port_supply_capacity_add = 0.2" in the "civilian_port" static modifier
-- `alice_supply_throughput_from_movement_cost_mult = 2.5f` - Multiplier for the amount of supply throughput gained (or lost) from movement cost modifiers. Eg. a value of 1.0 means that a movement cost modifier of 1.5 will give -50% supply throughput, and a movement cost modifier of 0.5 will give +50% supply throughput. Set to 0.0 to disable
-- `alice_supply_throughput_from_movement_cost_max_penalty = -0.95f` // Max percentage penalty from "supply_throughput_from_movement_cost_mult". -0.95 means a maximum penalty of -95%. Should always be a negative number
-
 
 ### Support for reforms based on party issues
 
@@ -869,14 +841,23 @@ scripted_gamerule = {
 	name = "test_gamerule"
 	option = {
 		name = "test__gameruleopt_1"
-		on_select = "opt1_on_select"
-		on_deselect = "opt1_on_deselect"
+		on_select = {
+			set_global_flag = rule_1
+		}
+		on_deselect = {
+			clr_global_flag = rule_1
+		}
 	}
 	option = {
 		name = "test__gameruleopt_2"
 		default_option = yes
-		on_select = "opt2_on_select"
-		on_deselect = "opt2_on_deselect"
+		on_select = {
+			set_global_flag = rule_2
+		}
+		on_deselect = {
+			clr_global_flag = rule_2
+		}
+	}
 	
 }
 ```
@@ -888,8 +869,7 @@ Each gamerule may have one or more options. Each option also has a mandatory `na
 
 Next there is the `default_option` member. This simply signals which of the options is selected by default on a new save.
 
-Lastly, there is the `on_select` and `on_deselect` members. These describe the name of a lua function which should be run when the corrosponding option is selected/deselected. The function should start with the "alice" prefix take a single parameter, which is the numeric ID of the gamerule which was changed.
-Eg. in the previous example, if `"test_gameruleopt_2"` was selected, the function named `alice.opt2_on_select` would be run.
+Lastly, there is the `on_select` and `on_deselect` members. These describe a scripted effect to run when said option is either selected or deselected respectively. In the example above it will set a global flag when enabled, and clear that same flag when disabled.
 
 You can also check the state of a gamerule directly in a trigger, with the following trigger:
 
@@ -900,7 +880,6 @@ check_gamerule = {
 }_
 ```
 Here, it evaluates if the gamerule with name `test_gamerule` is set to the option with the name `test_gameruleopt_1`.
-The gamerule can also be checked in lua code, by calling `GAMERULE.check_gamerule_option_by_name` or `GAMERULE.check_gamerule_option_by_id`. 
 
 There are also some hardcoded gamerules which interact with base gameplay directly which is not present in the gamerules.txt file. These can also have their selected option checked with `check_gamerule` trigger. Below is a list of names of the hardcoded gamerules and their options:
 
@@ -919,7 +898,3 @@ There are also some hardcoded gamerules which interact with base gameplay direct
 - `alice_gamerule_auto_concession_peace`: Name of gamerule for enabling/disabling auto peacing in cases of the enemy conceding all wargoals
 	- `alice_gamerule_auto_concession_peace_opt_cannot_reject`: Option for the auto-peace being enabled
 	- `alice_gamerule_auto_concession_peace_opt_can_reject`: Option for the auto-peace being disabled
-
-- `alice_gamerule_command_units`: Name of gamerule for enabling/disabling commanding AI puppets' troops in wars
-    - `alice_gamerule_command_units_opt_disabled`: Option for it being disabled
-    - `alice_gamerule_command_units_opt_disabled`: Option for it being enabled

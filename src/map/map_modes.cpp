@@ -1,16 +1,13 @@
 #include "map_modes.hpp"
 
 #include "color.hpp"
-#include "color_templates.hpp"
 #include "demographics.hpp"
 #include "system_state.hpp"
-#include "dcon_generated_ids.hpp"
+#include "dcon_generated.hpp"
 #include "province.hpp"
 #include "nations.hpp"
 #include "economy_stats.hpp"
 #include "economy_production.hpp"
-#include "economy_viewer.hpp"
-#include "money.hpp"
 
 #include <unordered_map>
 
@@ -36,9 +33,6 @@
 #include "modes/colonial.hpp"
 #include "modes/rgo_output.hpp"
 #include "modes/religion.hpp"
-#include "gui_element_types.hpp"
-#include "province_templates.hpp"
-#include "logistics.hpp"
 
 //
 // EXTRA MAP MODES
@@ -335,29 +329,20 @@ std::vector<uint32_t> growth_map_from(sys::state& state) {
 	return prov_color;
 }
 std::vector<uint32_t> income_map_from(sys::state& state) {
-	std::vector<float> prov_money(state.world.province_size() + 1);
-	//std::unordered_map<int32_t, float> continent_max_pop = {};
-	float max_value = 0.f;
-	float min_value = 0.f;
+	std::vector<float> prov_population(state.world.province_size() + 1);
+	std::unordered_map<int32_t, float> continent_max_pop = {};
 	auto sel_nation = state.world.province_get_nation_from_province_ownership(state.map_state.get_selected_province());
 	state.world.for_each_province([&](dcon::province_id prov_id) {
 		auto nation = state.world.province_get_nation_from_province_ownership(prov_id);
 		if((sel_nation && nation == sel_nation) || !sel_nation) {
 			auto fat_id = dcon::fatten(state.world, prov_id);
-			float savings = 0.f;
+			float population = 0.f;
 			for(const auto pl : state.world.province_get_pop_location_as_province(prov_id))
-				savings += pl.get_pop().get_savings();
-			auto sid = state.world.province_get_state_membership(prov_id);
-			//if(state.world.state_instance_get_capital(sid) == prov_id) {
-			//	savings += state.world.market_get_stockpile(state.world.state_instance_get_market_from_local_market(sid), economy::money);
-			//}
-			auto population = state.world.province_get_demographics(prov_id, demographics::total) + 1.f;
-			savings = savings / population;
+				population += pl.get_pop().get_savings();
 			auto cid = fat_id.get_continent().id.index();
-			max_value = std::max(max_value, savings);
-			min_value = std::min(min_value, savings);
+			continent_max_pop[cid] = std::max(continent_max_pop[cid], population);
 			auto i = province::to_map_id(prov_id);
-			prov_money[i] = savings;
+			prov_population[i] = population;
 		}
 	});
 	uint32_t province_size = state.world.province_size() + 1;
@@ -369,7 +354,7 @@ std::vector<uint32_t> income_map_from(sys::state& state) {
 			auto fat_id = dcon::fatten(state.world, prov_id);
 			auto cid = fat_id.get_continent().id.index();
 			auto i = province::to_map_id(prov_id);
-			float gradient_index = 1.f - ((prov_money[i] - min_value) / (max_value - min_value));
+			float gradient_index = 1.f - (prov_population[i] / continent_max_pop[cid]);
 			auto color = ogl::color_gradient(gradient_index, 210, 100 << 8);
 			prov_color[i] = color;
 			prov_color[i + texture_size] = color;
@@ -385,8 +370,11 @@ std::vector<uint32_t> employment_map_from(sys::state& state) {
 	state.world.for_each_province([&](dcon::province_id prov_id) {
 		auto nation = state.world.province_get_nation_from_province_ownership(prov_id);
 		if((sel_nation && nation == sel_nation) || !sel_nation) {
-			auto value = state.world.province_get_demographics(prov_id, demographics::employed) / (1.f + state.world.province_get_demographics(prov_id, demographics::total));
-			uint32_t color = ogl::color_gradient_viridis(value);
+			auto value = state.world.province_get_demographics(prov_id, demographics::employed) / state.world.province_get_demographics(prov_id, demographics::employable);
+			uint32_t color = ogl::color_gradient(value,
+				sys::pack_color(46, 247, 15), // green
+				sys::pack_color(247, 15, 15) // red
+			);
 			auto i = province::to_map_id(prov_id);
 			prov_color[i] = color;
 			prov_color[i + texture_size] = color;
@@ -731,7 +719,7 @@ std::vector<uint32_t> players_map_from(sys::state& state) {
 	return prov_color;
 }
 
-
+#include "gui_element_types.hpp"
 
 std::vector<uint32_t> select_states_map_from(sys::state& state) {
 	uint32_t province_size = state.world.province_size();
@@ -787,380 +775,6 @@ std::vector<uint32_t> select_national_identity_map_from(sys::state& state) {
 	return prov_color;
 }
 
-std::vector<uint32_t> supply_loss_map_from(sys::state& state) {
-	uint32_t province_size = state.world.province_size();
-	uint32_t texture_size = province_size + 256 - province_size % 256;
-
-	std::vector<uint32_t> prov_color(texture_size * 2);
-
-	auto selected = state.map_state.selected_province;
-	auto for_nation = state.world.province_get_nation_from_province_ownership(selected);
-	if(for_nation) {
-		float mx = 0.0f;
-		float mn = 99999999.0f;
-		for(auto p : state.world.nation_get_province_ownership(for_nation)) {
-			auto v = logistics::calculate_supply_loss_in_province(state, p.get_province(), state.local_player_nation);
-			mn = std::min(mn, v);
-			mx = std::max(mx, v);
-		}
-		for(auto p : state.world.nation_get_province_ownership(for_nation)) {
-			auto v =  logistics::calculate_supply_loss_in_province(state, p.get_province(), state.local_player_nation);
-
-			uint32_t color = [&]() {
-				if(mx > mn) {
-					return ogl::color_gradient((v - mn) / (mx - mn),
-					sys::pack_color(247, 15, 15),	// from red
-					sys::pack_color(46, 247, 15)	// to green
-					);
-				}
-				else {
-					return sys::pack_color(46, 247, 15); // Just green if all provinces have the same value
-				}
-			}();
-			auto i = province::to_map_id(p.get_province());
-			prov_color[i] = color;
-			prov_color[i + texture_size] = color;
-		}
-		
-	} else {
-		float mx = 0.0f;
-		float mn = 99999999.0f;
-		province::for_each_land_province(state, [&](dcon::province_id prov) {
-			auto v = logistics::calculate_supply_loss_in_province(state, prov, state.local_player_nation);
-			mn = std::min(mn, v);
-			mx = std::max(mx, v);
-		});
-		province::for_each_land_province(state, [&](dcon::province_id prov) {
-			auto v = logistics::calculate_supply_loss_in_province(state, prov, state.local_player_nation);
-
-			uint32_t color = [&]() {
-				if(mx > mn) {
-					return ogl::color_gradient((v - mn) / (mx - mn),
-					sys::pack_color(247, 15, 15),	// from red
-					sys::pack_color(46, 247, 15)	// to green
-					);
-				} else {
-					return sys::pack_color(46, 247, 15); // Just green if all provinces have the same value
-				}
-			}();
-			auto i = province::to_map_id(prov);
-			prov_color[i] = color;
-			prov_color[i + texture_size] = color;
-
-		});
-
-	}
-	return prov_color;
-}
-
-
-
-
-std::vector<uint32_t> supply_throughput_map_from(sys::state& state) {
-	uint32_t province_size = state.world.province_size();
-	uint32_t texture_size = province_size + 256 - province_size % 256;
-
-	std::vector<uint32_t> prov_color(texture_size * 2);
-
-	auto selected = state.map_state.selected_province;
-	auto for_nation = state.world.province_get_nation_from_province_ownership(selected);
-	if(for_nation) {
-		float mx = 0.0f;
-		float mn = 1.0f;
-		for(auto p : state.world.nation_get_province_ownership(for_nation)) {
-			// Only include provinces we have potential access to
-			if(province::has_supply_access_to_province(state, state.local_player_nation, p.get_province())) {
-				auto v = logistics::calculate_supply_throughput_in_province(state, p.get_province(), state.local_player_nation);
-				mn = std::min(mn, v);
-				mx = std::max(mx, v);
-			}
-
-		}
-
-		for(auto p : state.world.nation_get_province_ownership(for_nation)) {
-			auto i = province::to_map_id(p.get_province());
-			if(province::has_supply_access_to_province(state, state.local_player_nation, p.get_province())) {
-				auto v = logistics::calculate_supply_throughput_in_province(state, p.get_province(), state.local_player_nation);
-
-				uint32_t color = [&]() {
-					if(mx > mn) {
-						return ogl::color_gradient((v - mn) / (mx - mn),
-						sys::pack_color(46, 247, 15),	// to green
-						sys::pack_color(247, 15, 15)	// from red
-						);
-					} else {
-						return sys::pack_color(46, 247, 15); // return green if all values are the same
-					}
-				}();
-				prov_color[i] = color;
-				prov_color[i + texture_size] = color;
-			}
-			else {
-				// Black out provinces we know we can't potentially access
-				prov_color[i] = sys::pack_color(0, 0, 0);
-				prov_color[i + texture_size] = sys::pack_color(0, 0, 0);
-			}
-			
-		}
-		
-	}
-	else {
-		float mx = 0.0f;
-		float mn = 1.0f;
-		province::for_each_land_province(state, [&](dcon::province_id prov) {
-			if(province::has_supply_access_to_province(state, state.local_player_nation, prov)) {
-				auto v = logistics::calculate_supply_throughput_in_province(state, prov, state.local_player_nation);
-				mn = std::min(mn, v);
-				mx = std::max(mx, v);
-			}
-		});
-
-		province::for_each_land_province(state, [&](dcon::province_id prov) {
-			auto i = province::to_map_id(prov);
-			if(province::has_supply_access_to_province(state, state.local_player_nation, prov)) {
-				auto v = logistics::calculate_supply_throughput_in_province(state, prov, state.local_player_nation);
-
-				uint32_t color = [&]() {
-					if(mx > mn) {
-						return ogl::color_gradient((v - mn) / (mx - mn),
-						sys::pack_color(46, 247, 15),	// to green
-						sys::pack_color(247, 15, 15)	// from red
-						);
-					} else {
-						return sys::pack_color(46, 247, 15); // return green if all values are the same
-					}
-					}();
-				prov_color[i] = color;
-				prov_color[i + texture_size] = color;
-			}
-			else {
-				// Black out provinces we know we can't potentially access
-				prov_color[i] = sys::pack_color(0, 0, 0);
-				prov_color[i + texture_size] = sys::pack_color(0, 0, 0);
-			}
-
-		});
-		
-	}
-	return prov_color;
-}
-
-
-std::vector<uint32_t> port_supply_capacity_map_from(sys::state& state) {
-	uint32_t province_size = state.world.province_size();
-	uint32_t texture_size = province_size + 256 - province_size % 256;
-
-	std::vector<uint32_t> prov_color(texture_size * 2);
-
-	auto selected = state.map_state.selected_province;
-	auto for_nation = state.world.province_get_nation_from_province_ownership(selected);
-	if(for_nation) {
-		float mx = 0.0f;
-		float mn = 1.0f;
-		for(auto p : state.world.nation_get_province_ownership(for_nation)) {
-			// Only include ports and provinces we know we can access in the min/max gradient
-			if(province::prov_is_coastal(state, p.get_province()) && province::has_supply_access_to_province(state, state.local_player_nation, p.get_province())) {
-				auto v = logistics::port_supply_capacity_in_province(state, p.get_province(), state.local_player_nation);
-				mn = std::min(mn, v);
-				mx = std::max(mx, v);
-			}
-		}
-
-		for(auto p : state.world.nation_get_province_ownership(for_nation)) {
-			auto i = province::to_map_id(p.get_province());
-			// Non-port non-accessible provinces are blacked out
-			if(province::prov_is_coastal(state, p.get_province()) && province::has_supply_access_to_province(state, state.local_player_nation, p.get_province())) {
-				auto v = logistics::port_supply_capacity_in_province(state, p.get_province(), state.local_player_nation);
-
-				uint32_t color = [&]() {
-					if(mx > mn) {
-						return ogl::color_gradient((v - mn) / (mx - mn),
-						sys::pack_color(46, 247, 15),	// to green
-						sys::pack_color(247, 15, 15)	// from red
-						);
-					} else {
-						return sys::pack_color(46, 247, 15); // return green if all values are the same
-					}
-				}();
-				prov_color[i] = color;
-				prov_color[i + texture_size] = color;
-			}
-			else {
-				prov_color[i] = sys::pack_color(0, 0, 0);
-				prov_color[i + texture_size] = sys::pack_color(0, 0, 0);
-			}
-		}
-
-	} else {
-		float mx = 0.0f;
-		float mn = 1.0f;
-		province::for_each_land_province(state, [&](dcon::province_id prov) {
-			// Only include ports and provinces we know we can access in the min/max gradient
-			if(province::prov_is_coastal(state, prov) && province::has_supply_access_to_province(state, state.local_player_nation, prov)) {
-				auto v = logistics::port_supply_capacity_in_province(state, prov, state.local_player_nation);
-				mn = std::min(mn, v);
-				mx = std::max(mx, v);
-			}
-		});
-
-		province::for_each_land_province(state, [&](dcon::province_id prov) {
-			auto i = province::to_map_id(prov);
-			// Non-port non-accessible provinces are blacked out
-			if(province::prov_is_coastal(state, prov) && province::has_supply_access_to_province(state, state.local_player_nation, prov)) {
-				auto v = logistics::calculate_supply_throughput_in_province(state, prov, state.local_player_nation);
-				uint32_t color = [&]() {
-					if(mx > mn) {
-						return ogl::color_gradient((v - mn) / (mx - mn),
-						sys::pack_color(46, 247, 15),	// to green
-						sys::pack_color(247, 15, 15)	// from red
-						);
-					} else {
-						return sys::pack_color(46, 247, 15); // return green if all values are the same
-					}
-				}();
-				prov_color[i] = color;
-				prov_color[i + texture_size] = color;
-			}
-			else {
-				prov_color[i] = sys::pack_color(0, 0, 0);
-				prov_color[i + texture_size] = sys::pack_color(0, 0, 0);
-			}
-
-
-
-		});
-
-	}
-	return prov_color;
-}
-
-// Province is green when high efficiency, red when low. Adjacencies with 0 available throughput are ignored
-std::vector<uint32_t> supply_route_efficiency_map_from(sys::state& state) {
-	uint32_t province_size = state.world.province_size();
-	uint32_t texture_size = province_size + 256 - province_size % 256;
-
-	std::vector<uint32_t> prov_color(texture_size * 2);
-
-	auto selected = state.map_state.selected_province;
-	auto for_nation = state.world.province_get_nation_from_province_ownership(selected);
-	float mx_eff = 0.0f;
-	float mn_eff = 1.0f;
-	if(for_nation) {
-		for(auto p : state.world.nation_get_province_ownership(for_nation)) {
-			auto prov = p.get_province();
-			// Skip provinces which we do not have supply access to
-			if(province::has_supply_access_to_province(state, state.local_player_nation, prov)) {
-				for(auto adj : prov.get_province_adjacency_as_connected_provinces()) {
-					auto indx = (adj.get_connected_provinces(0).id != prov ? 0 : 1);
-					auto adj_prov = adj.get_connected_provinces(indx);
-					auto available_throughput = logistics::calculate_supply_throughput_in_adjacency(state, adj, state.local_player_nation);
-					// Only include if they have greater than 0 throughput
-					if(available_throughput > 0.0f) {
-						auto eff = logistics::supply_throughput_efficiency(state, adj, state.local_player_nation);
-
-						mn_eff = std::min(mn_eff, eff);
-						mx_eff = std::max(mx_eff, eff);
-					}
-				}
-			}
-		}
-
-		for(auto p : state.world.nation_get_province_ownership(for_nation)) {
-
-			auto i = province::to_map_id(p.get_province());
-			auto prov = p.get_province();
-			if(province::has_supply_access_to_province(state, state.local_player_nation, prov)) {
-				float eff = 1.0f;
-				for(auto adj : prov.get_province_adjacency_as_connected_provinces()) {
-					auto indx = (adj.get_connected_provinces(0).id != prov ? 0 : 1);
-					auto adj_prov = adj.get_connected_provinces(indx);
-					auto available_throughput = logistics::calculate_supply_throughput_in_adjacency(state, adj, state.local_player_nation);
-					if(available_throughput > 0.0f) {
-						eff = std::min(logistics::supply_throughput_efficiency(state, adj, state.local_player_nation), eff);
-					}
-				}
-
-				uint32_t color = [&]() {
-					if(mx_eff > mn_eff) {
-						return ogl::color_gradient((eff - mn_eff) / (mx_eff - mn_eff),
-						sys::pack_color(46, 247, 15),	// to green
-						sys::pack_color(247, 15, 15)	// from red
-						);
-					} else {
-						return sys::pack_color(46, 247, 15); // green if all land values are the same
-					}
-					}();
-
-				prov_color[i] = color;
-				prov_color[i + texture_size] = color;
-			}
-			else {
-				// Black out provinces which we cannot access
-				prov_color[i] = sys::pack_color(0, 0, 0);
-				prov_color[i + texture_size] = sys::pack_color(0, 0, 0);
-			}
-			
-		}
-	} else {
-		province::for_each_land_province(state, [&](dcon::province_id p) {
-			auto prov = fatten(state.world, p);
-			// Skip provinces which we do not have supply access to
-			if(province::has_supply_access_to_province(state, state.local_player_nation, prov)) {
-				for(auto adj : prov.get_province_adjacency_as_connected_provinces()) {
-					auto indx = (adj.get_connected_provinces(0).id != prov ? 0 : 1);
-					auto adj_prov = adj.get_connected_provinces(indx);
-					auto available_throughput = logistics::calculate_supply_throughput_in_adjacency(state, adj, state.local_player_nation);
-					if(available_throughput > 0.0f) {
-						auto eff = logistics::supply_throughput_efficiency(state, adj, state.local_player_nation);
-						mn_eff = std::min(mn_eff, eff);
-						mx_eff = std::max(mx_eff, eff);
-					}
-				}
-			}
-		});
-		province::for_each_land_province(state, [&](dcon::province_id p) {
-			auto prov = fatten(state.world, p);
-			auto i = province::to_map_id(prov);
-			if(province::has_supply_access_to_province(state, state.local_player_nation, prov)) {
-				auto eff = 1.0f;
-				for(auto adj : prov.get_province_adjacency_as_connected_provinces()) {
-					auto indx = (adj.get_connected_provinces(0).id != prov ? 0 : 1);
-					auto adj_prov = adj.get_connected_provinces(indx);
-					auto available_throughput = logistics::calculate_supply_throughput_in_adjacency(state, adj, state.local_player_nation);
-					if(available_throughput > 0.0f) {
-						eff = std::min(logistics::supply_throughput_efficiency(state, adj, state.local_player_nation), eff);
-					}
-				}
-
-				uint32_t color = [&]() {
-					if(mx_eff > mn_eff) {
-						return ogl::color_gradient((eff - mn_eff) / (mx_eff - mn_eff),
-						sys::pack_color(46, 247, 15),	// to green
-						sys::pack_color(247, 15, 15)	// from red
-						);
-					} else {
-						return sys::pack_color(46, 247, 15); // green if all land values are the same
-					}
-					}();
-				prov_color[i] = color;
-				prov_color[i + texture_size] = color;
-			}
-			else {
-				// Black out provinces which we cannot access
-				prov_color[i] = sys::pack_color(0, 0, 0);
-				prov_color[i + texture_size] = sys::pack_color(0, 0, 0);
-			}
-
-		});
-		
-	}
-	return prov_color;
-}
-
-
-
-
-
 namespace map_mode {
 
 void set_map_mode(sys::state& state, mode mode) {
@@ -1191,10 +805,6 @@ void set_map_mode(sys::state& state, mode mode) {
 		case map_mode::mode::officers:
 		case map_mode::mode::life_rating:
 		case map_mode::mode::clerk_to_craftsmen_ratio:
-		case map_mode::mode::supply_loss:
-		case map_mode::mode::supply_throughput:
-		case map_mode::mode::port_supply_capacity:
-		case map_mode::mode::supply_route_efficiency:
 			if(state.ui_state.map_gradient_legend)
 				state.ui_state.map_gradient_legend->set_visible(state, true);
 			break;
@@ -1251,10 +861,6 @@ void set_map_mode(sys::state& state, mode mode) {
 	} else {
 		if(state.ui_state.map_rec_legend)
 			state.ui_state.map_rec_legend->set_visible(state, false);
-	}
-
-	if(state.flow_map.source == flow_map::data_source::administration && mode != mode::admin) {
-		state.flow_map.request_update(flow_map::data_source::commodity);
 	}
 
 	switch(mode) {
@@ -1314,7 +920,6 @@ void set_map_mode(sys::state& state, mode mode) {
 		break;
 	case mode::admin:
 		prov_color = admin_map_from(state);
-		state.flow_map.request_update(flow_map::data_source::administration);
 		break;
 	case mode::naval:
 		prov_color = naval_map_from(state);
@@ -1397,18 +1002,6 @@ void set_map_mode(sys::state& state, mode mode) {
 		break;
 	case mode::workforce:
 		prov_color = workforce_map_from(state);
-		break;
-	case mode::supply_loss:
-		prov_color = supply_loss_map_from(state);
-		break;
-	case mode::supply_throughput:
-		prov_color = supply_throughput_map_from(state);
-		break;
-	case mode::port_supply_capacity:
-		prov_color = port_supply_capacity_map_from(state);
-		break;
-	case mode::supply_route_efficiency:
-		prov_color = supply_route_efficiency_map_from(state);
 		break;
 	default:
 		return;

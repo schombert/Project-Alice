@@ -1,5 +1,5 @@
 #include "gui_trigger_tooltips.hpp"
-#include "dcon_generated_ids.hpp"
+#include "dcon_generated.hpp"
 #include "system_state.hpp"
 #include "text.hpp"
 #include "script_constants.hpp"
@@ -925,7 +925,7 @@ void tf_sea_zone_scope(TRIGGER_DISPLAY_PARAMS) {
 
 	auto sea_zone = primary_slot != -1 ? [&ws](int32_t p_slot) {
 		auto pid = fatten(ws.world, trigger::to_prov(p_slot));
-		for(auto adj : pid.get_province_adjacency_as_connected_provinces()) {
+		for(auto adj : pid.get_province_adjacency()) {
 			if(adj.get_connected_provinces(0).id.index() >= ws.province_definitions.first_sea_province.index()) {
 				return adj.get_connected_provinces(0).id;
 			} else if(adj.get_connected_provinces(1).id.index() >= ws.province_definitions.first_sea_province.index()) {
@@ -6512,13 +6512,6 @@ void tf_is_liberation_crisis(TRIGGER_DISPLAY_PARAMS) {
 			text::produce_simple_string(ws, "liberation_crisis"), ws, layout, box);
 	text::close_layout_box(layout, box);
 }
-void tf_is_colonial_crisis(TRIGGER_DISPLAY_PARAMS) {
-	auto box = text::open_layout_box(layout, indentation);
-	make_condition(tval, ws, layout, primary_slot, this_slot, from_slot, indentation, show_condition, desaturate, box);
-	display_with_comparison(tval[0], text::produce_simple_string(ws, "current_crisis"),
-			text::produce_simple_string(ws, "colonial_crisis"), ws, layout, box);
-	text::close_layout_box(layout, box);
-}
 void tf_is_claim_crisis(TRIGGER_DISPLAY_PARAMS) {
 	auto box = text::open_layout_box(layout, indentation);
 	make_condition(tval, ws, layout, primary_slot, this_slot, from_slot, indentation, show_condition, desaturate, box);
@@ -8500,7 +8493,6 @@ constexpr inline void (*trigger_functions[])(TRIGGER_DISPLAY_PARAMS) = {
 		tf_diplo_points, //TRIGGER_BYTECODE_ELEMENT(0x02E4, tf_diplo_points, 2)
 		tf_suppression_points, //TRIGGER_BYTECODE_ELEMENT(0x02E5, tf_suppression_points, 2)
 		tf_check_gamerule, //TRIGGER_BYTECODE_ELEMENT(0x02E6, check_gamerule, 2)
-		tf_is_colonial_crisis, //TRIGGER_BYTECODE_ELEMENT(0x02E7, is_colonial_crisis, 0)
 
 		//
 		// scopes

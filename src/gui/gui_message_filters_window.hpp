@@ -2,7 +2,6 @@
 
 #include "gui_common_elements.hpp"
 #include "gui_element_types.hpp"
-#include "text_utility.hpp"
 
 namespace ui {
 
@@ -118,7 +117,7 @@ public:
 			auto ptr = make_element_by_type<generic_tab_button<dcon::modifier_id>>(state, id);
 			ptr->target = ([&]() {
 				dcon::modifier_id filter_mod_id{0};
-				auto k = state.lookup_key(text::lowercase_str(filter_name));
+				auto k = state.lookup_key(parsers::lowercase_str(filter_name));
 				if(k)
 					state.world.for_each_modifier([&](dcon::modifier_id mod_id) {
 						auto fat_id = dcon::fatten(state.world, mod_id);
@@ -141,7 +140,7 @@ public:
 				state.world.for_each_nation([&](dcon::nation_id id) {
 					auto rel = state.world.get_diplomatic_relation_by_diplomatic_pair(id, state.local_player_nation);
 					if(state.world.diplomatic_relation_get_are_allied(rel) ||
-							military::are_on_same_side_in_common_war(state, state.local_player_nation, id) ||
+							military::are_allied_in_war(state, state.local_player_nation, id) ||
 							military::are_at_war(state, state.local_player_nation, id) ||
 							state.world.nation_get_in_sphere_of(id) == state.local_player_nation ||
 							state.world.get_nation_adjacency_by_nation_adjacency_pair(state.local_player_nation, id))

@@ -4,8 +4,6 @@
 #include "military.hpp"
 #include "ai_campaign_values.hpp"
 #include "ai_alliances.hpp"
-#include "diplomatic_messages.hpp"
-#include "military_templates.hpp"
 
 namespace ui {
 
@@ -296,7 +294,7 @@ public:
 class diplomacy_action_command_units_button : public diplomacy_action_btn_logic {
 public:
 	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
-		if(nations::is_units_commanded_by_overlord(state, target)) {
+		if(nations::is_commanding_subject_units(state, target, state.local_player_nation)) {
 			return state.lookup_key("CANCEL_UNIT_COMMAND_BUTTON");
 		} else {
 			return state.lookup_key("GIVE_UNIT_COMMAND_BUTTON");
@@ -304,7 +302,7 @@ public:
 	}
 
 	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
-		if(nations::is_units_commanded_by_overlord(state, target)) {
+		if(nations::is_commanding_subject_units(state, target, state.local_player_nation)) {
 			return command::can_give_back_units(state, state.local_player_nation, target);
 		} else {
 			return command::can_command_units(state, state.local_player_nation, target);
@@ -313,7 +311,7 @@ public:
 
 
 	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
-		if(nations::is_units_commanded_by_overlord(state, target)) {
+		if(nations::is_commanding_subject_units(state, target, state.local_player_nation)) {
 			command::give_back_units(state, state.local_player_nation, target);
 		} else {
 			command::command_units(state, state.local_player_nation, target);
@@ -321,7 +319,7 @@ public:
 	}
 
 	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
-		if(nations::is_units_commanded_by_overlord(state, target)) {
+		if(nations::is_commanding_subject_units(state, target, state.local_player_nation)) {
 			text::add_line(state, contents, "CANCEL_UNIT_COMMAND_DESC");
 		} else {
 			text::add_line(state, contents, "GIVE_UNIT_COMMAND_DESC");
@@ -331,7 +329,7 @@ public:
 			text::add_line_with_condition(state, contents, "alice_command_units_condition_2", asker_wars.begin() != asker_wars.end() && target_wars.begin() != target_wars.end());
 		}
 
-		if(gamerule::check_gamerule(state, state.hardcoded_gamerules.command_units, uint8_t(gamerule::command_units_settings::disabled))) {
+		if(state.network_mode == sys::network_mode_type::single_player) {
 			text::add_line_with_condition(state, contents, "alice_command_units_condition_4", false);
 		}
 
@@ -531,8 +529,9 @@ class diplomacy_action_call_ally_button : public diplomacy_action_btn_logic {
 class diplomacy_action_military_access_button : public diplomacy_action_btn_logic {
 public:
 	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
+		auto urid = state.world.get_unilateral_relationship_by_unilateral_pair(target, state.local_player_nation);
 
-		if(military::has_military_access_to(state, state.local_player_nation, target)) {
+		if(state.world.unilateral_relationship_get_military_access(urid)) {
 			return state.lookup_key("cancelaskmilitaryaccess_button");
 		} else {
 			return state.lookup_key("askmilitaryaccess_button");
@@ -542,7 +541,7 @@ public:
 	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
 		auto urid = state.world.get_unilateral_relationship_by_unilateral_pair(target, state.local_player_nation);
 
-		if(military::has_military_access_to(state, state.local_player_nation, target)) {
+		if(state.world.unilateral_relationship_get_military_access(urid)) {
 			return command::can_cancel_military_access(state, state.local_player_nation, target);
 		} else {
 			if(command::can_ask_for_access(state, state.local_player_nation, target)) {
@@ -572,8 +571,9 @@ public:
 	}
 
 	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
+		auto urid = state.world.get_unilateral_relationship_by_unilateral_pair(target, state.local_player_nation);
 
-		if(military::has_military_access_to(state, state.local_player_nation, target)) {
+		if(state.world.unilateral_relationship_get_military_access(urid)) {
 			command::cancel_military_access(state, state.local_player_nation, target);
 		} else {
 			command::ask_for_military_access(state, state.local_player_nation, target);
@@ -581,8 +581,9 @@ public:
 	}
 
 	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
+		auto urid = state.world.get_unilateral_relationship_by_unilateral_pair(target, state.local_player_nation);
 
-		if(military::has_military_access_to(state, state.local_player_nation, target)) {
+		if(state.world.unilateral_relationship_get_military_access(urid)) {
 			text::add_line(state, contents, "cancelaskmilitaryaccess_desc");
 			text::add_line_break_to_layout(state, contents);
 
@@ -622,8 +623,9 @@ public:
 class diplomacy_action_give_military_access_button : public diplomacy_action_btn_logic {
 public:
 	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
+		auto urid = state.world.get_unilateral_relationship_by_unilateral_pair(state.local_player_nation, target);
 
-		if(military::has_military_access_to(state, target, state.local_player_nation)) {
+		if(state.world.unilateral_relationship_get_military_access(urid)) {
 			return state.lookup_key("cancelgivemilitaryaccess_button");
 		} else {
 			return state.lookup_key("givemilitaryaccess_button");
@@ -631,8 +633,9 @@ public:
 	}
 
 	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
+		auto urid = state.world.get_unilateral_relationship_by_unilateral_pair(state.local_player_nation, target);
 
-		if(military::has_military_access_to(state, target, state.local_player_nation)) {
+		if(state.world.unilateral_relationship_get_military_access(urid)) {
 			return command::can_cancel_given_military_access(state, state.local_player_nation, target);
 		} else {
 			return command::can_give_military_access(state, state.local_player_nation, target);
@@ -640,8 +643,9 @@ public:
 	}
 
 	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
+		auto urid = state.world.get_unilateral_relationship_by_unilateral_pair(state.local_player_nation, target);
 
-		if(military::has_military_access_to(state, target, state.local_player_nation)) {
+		if(state.world.unilateral_relationship_get_military_access(urid)) {
 			command::cancel_given_military_access(state, state.local_player_nation, target);
 		} else {
 			command::give_military_access(state, state.local_player_nation, target);
@@ -649,8 +653,9 @@ public:
 	}
 
 	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
+		auto urid = state.world.get_unilateral_relationship_by_unilateral_pair(state.local_player_nation, target);
 
-		if(military::has_military_access_to(state, target, state.local_player_nation)) {
+		if(state.world.unilateral_relationship_get_military_access(urid)) {
 			text::add_line(state, contents, "cancelgivemilitaryaccess_desc");
 			text::add_line_break_to_layout(state, contents);
 
@@ -827,7 +832,7 @@ public:
 				return false;  // cannot declare war on own sphereling
 			}
 			return !(state.local_player_nation == target ||
-				!military::can_use_cb_against<false>(state, state.local_player_nation, target) ||
+				!military::can_use_cb_against(state, state.local_player_nation, target) ||
 				state.world.nation_get_diplomatic_points(state.local_player_nation) < state.defines.declarewar_diplomatic_cost ||
 				military::are_in_common_war(state, state.local_player_nation, target) ||
 				nations::are_allied(state, state.local_player_nation, target) ||
@@ -896,7 +901,7 @@ public:
 			if(state.defines.declarewar_diplomatic_cost > 0) {
 				text::add_line_with_condition(state, contents, "war_explain_3", state.world.nation_get_diplomatic_points(state.local_player_nation) >= state.defines.declarewar_diplomatic_cost, text::variable_type::x, int64_t(state.defines.declarewar_diplomatic_cost));
 			}
-			text::add_line_with_condition(state, contents, "war_explain_2", military::can_use_cb_against<false>(state, state.local_player_nation, target));
+			text::add_line_with_condition(state, contents, "war_explain_2", military::can_use_cb_against(state, state.local_player_nation, target));
 			text::add_line_with_condition(state, contents, "war_explain_4", !military::are_in_common_war(state, state.local_player_nation, target));
 			auto target_ol_rel = state.world.nation_get_overlord_as_subject(target);
 			auto overlord = state.world.overlord_get_ruler(target_ol_rel);

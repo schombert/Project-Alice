@@ -739,13 +739,13 @@ std::string prettify_currency(float num) {
 		"%.1fZ £"
 	};
 	constexpr static char const* sufx_zero[] = {
-		"%d £",
-		"%dK £",
-		"%dM £",
-		"%dB £",
-		"%dT £",
-		"%dP £",
-		"%dZ £"
+		"%.1f £",
+		"%.1fK £",
+		"%.1fM £",
+		"%.1fB £",
+		"%.1fT £",
+		"%.1fP £",
+		"%.1fZ £"
 	};
 	char buffer[200] = { 0 };
 	double dval = double(num);
@@ -761,7 +761,7 @@ std::string prettify_currency(float num) {
 			} else if(std::abs(reduced) < 100.0) {
 				snprintf(buffer, sizeof(buffer), sufx_one[i], float(reduced));
 			} else {
-				snprintf(buffer, sizeof(buffer), sufx_zero[i], int(reduced));
+				snprintf(buffer, sizeof(buffer), sufx_zero[i], float(reduced));
 			}
 			return std::string(buffer);
 		}
@@ -798,13 +798,13 @@ std::string prettify_float(float num) {
 		"%.1fZ"
 	};
 	constexpr static char const* sufx_zero[] = {
-		"%d",
-		"%dK",
-		"%dM",
-		"%dB",
-		"%dT",
-		"%dP",
-		"%dZ"
+		"%.1f",
+		"%.1fK",
+		"%.1fM",
+		"%.1fB",
+		"%.1fT",
+		"%.1fP",
+		"%.1fZ"
 	};
 	char buffer[200] = { 0 };
 	double dval = double(num);
@@ -820,7 +820,7 @@ std::string prettify_float(float num) {
 			} else if(std::abs(reduced) < 100.0) {
 				snprintf(buffer, sizeof(buffer), sufx_one[i], float(reduced));
 			} else {
-				snprintf(buffer, sizeof(buffer), sufx_zero[i], int(reduced));
+				snprintf(buffer, sizeof(buffer), sufx_zero[i], float(reduced));
 			}
 			return std::string(buffer);
 		}
@@ -973,58 +973,6 @@ dcon::text_key get_ruler_title(sys::state& state, dcon::nation_id n) {
 		return k;
 	}
 	return state.world.government_type_get_ruler_name(gov);
-}
-
-std::string get_name_as_string(sys::state& state, dcon::nation_id n) {
-	return text::produce_simple_string(state, get_name(state, n));
-}
-std::string get_name_as_string(sys::state& state, dcon::ideology_id n) {
-	return text::produce_simple_string(state, state.world.ideology_get_name(n));
-}
-std::string get_name_as_string(sys::state& state, dcon::political_party_id n) {
-	return text::produce_simple_string(state, state.world.political_party_get_name(n));
-}
-std::string get_name_as_string(sys::state& state, dcon::religion_id n) {
-	return text::produce_simple_string(state, state.world.religion_get_name(n));
-}
-std::string get_name_as_string(sys::state& state, dcon::technology_id n){
-	return text::produce_simple_string(state, state.world.technology_get_name(n));
-}
-std::string get_name_as_string(sys::state& state, dcon::culture_id n){
-	return text::produce_simple_string(state, state.world.culture_get_name(n));
-}
-std::string get_name_as_string(sys::state& state, dcon::commodity_id n) {
-	return text::produce_simple_string(state, state.world.commodity_get_name(n));
-}
-std::string get_name_as_string(sys::state& state, dcon::issue_id n) {
-	return text::produce_simple_string(state, state.world.issue_get_name(n));
-}
-std::string get_name_as_string(sys::state& state, dcon::issue_option_id n) {
-	return text::produce_simple_string(state, state.world.issue_option_get_name(n));
-}
-std::string get_name_as_string(sys::state& state, dcon::modifier_id n) {
-	return text::produce_simple_string(state, state.world.modifier_get_name(n));
-}
-std::string get_name_as_string(sys::state& state, dcon::province_id n) {
-	return text::produce_simple_string(state, state.world.province_get_name(n));
-}
-std::string get_name_as_string(sys::state& state, dcon::national_identity_id n) {
-	return text::produce_simple_string(state, state.world.national_identity_get_name(n));
-}
-std::string get_name_as_string(sys::state& state, dcon::reform_option_id n) {
-	return text::produce_simple_string(state, state.world.reform_option_get_name(n));
-}
-std::string get_name_as_string(sys::state& state, dcon::state_definition_id n) {
-	return text::produce_simple_string(state, state.world.state_definition_get_name(n));
-}
-dcon::text_key get_adjective(sys::state& state, dcon::national_identity_id ident) {
-	return state.world.national_identity_get_adjective(ident);
-}
-std::string get_adjective_as_string(sys::state& state, dcon::nation_id n) {
-	return text::produce_simple_string(state, get_adjective(state, n));
-}
-std::string get_adjective_as_string(sys::state& state, dcon::national_identity_id n) {
-	return text::produce_simple_string(state, get_adjective(state, n));
 }
 
 std::string get_focus_category_name(sys::state const& state, nations::focus_type category) {
@@ -1285,7 +1233,7 @@ void add_line_break_to_layout(sys::state& state, endless_layout& dest) {
 }
 
 void add_to_layout_box(sys::state& state, layout_base& dest, layout_box& box, embedded_flag ico) {
-	auto v_amount = state.font_collection.get_font(state, text::font_index_from_font_id(state, dest.fixed_parameters.font_id)).retrieve_instance(state, text::size_from_font_id(dest.fixed_parameters.font_id)).ascender(state);
+	auto v_amount = state.font_collection.get_font(state, text::font_index_from_font_id(state, dest.fixed_parameters.font_id)).internal_ascender * text::size_from_font_id(dest.fixed_parameters.font_id) / 64.0f;
 
 	if(dest.native_rtl == layout_base::rtl_status::rtl) {
 		box.x_position -= v_amount * 1.5f;
@@ -1296,7 +1244,7 @@ void add_to_layout_box(sys::state& state, layout_base& dest, layout_box& box, em
 	}
 }
 void add_to_layout_box(sys::state& state, layout_base& dest, layout_box& box, embedded_icon ico) {
-	auto v_amount = state.font_collection.get_font(state, text::font_index_from_font_id(state, dest.fixed_parameters.font_id)).retrieve_instance(state, text::size_from_font_id(dest.fixed_parameters.font_id)).ascender(state);
+	auto v_amount = state.font_collection.get_font(state, text::font_index_from_font_id(state, dest.fixed_parameters.font_id)).internal_ascender * text::size_from_font_id(dest.fixed_parameters.font_id) / 64.0f;
 
 	if(dest.native_rtl == layout_base::rtl_status::rtl) {
 		box.x_position -= v_amount;
@@ -1308,7 +1256,7 @@ void add_to_layout_box(sys::state& state, layout_base& dest, layout_box& box, em
 }
 
 void add_to_layout_box(sys::state& state, layout_base& dest, layout_box& box, embedded_unit_icon ico) {
-	auto v_amount = state.font_collection.get_font(state, text::font_index_from_font_id(state, dest.fixed_parameters.font_id)).retrieve_instance(state, text::size_from_font_id(dest.fixed_parameters.font_id)).ascender(state);
+	auto v_amount = state.font_collection.get_font(state, text::font_index_from_font_id(state, dest.fixed_parameters.font_id)).internal_ascender * text::size_from_font_id(dest.fixed_parameters.font_id) / 64.0f;
 
 	if(dest.native_rtl == layout_base::rtl_status::rtl) {
 		box.x_position -= v_amount;
@@ -1320,7 +1268,7 @@ void add_to_layout_box(sys::state& state, layout_base& dest, layout_box& box, em
 }
 
 void add_to_layout_box(sys::state& state, layout_base& dest, layout_box& box, embedded_commodity_icon ico) {
-	auto v_amount = state.font_collection.get_font(state, text::font_index_from_font_id(state, dest.fixed_parameters.font_id)).retrieve_instance(state, text::size_from_font_id(dest.fixed_parameters.font_id)).ascender(state);
+	auto v_amount = state.font_collection.get_font(state, text::font_index_from_font_id(state, dest.fixed_parameters.font_id)).internal_ascender * text::size_from_font_id(dest.fixed_parameters.font_id) / 64.0f;
 
 	if(dest.native_rtl == layout_base::rtl_status::rtl) {
 		box.x_position -= v_amount;
@@ -1393,6 +1341,7 @@ void add_to_layout_box(sys::state& state, layout_base& dest, layout_box& box, st
 
 	bool first_in_line = true;
 	auto font_size = text::size_from_font_id(dest.fixed_parameters.font_id);
+	auto font_scaling_factor = state.font_collection.scaling_factor(state, dest.fixed_parameters.font_id);
 
 	UErrorCode errorCode = U_ZERO_ERROR;
 	UBreakIterator* lb_it = ubrk_openBinaryRules(state.font_collection.compiled_ubrk_rules.data(), int32_t(state.font_collection.compiled_ubrk_rules.size()), (UChar const*)text.data(), int32_t(text.size()), &errorCode);
@@ -1403,13 +1352,15 @@ void add_to_layout_box(sys::state& state, layout_base& dest, layout_box& box, st
 
 	ubrk_first(lb_it);
 
-	text::stored_glyphs all_glyphs(state, text::size_from_font_id(dest.fixed_parameters.font_id), text::font_index_from_font_id(state, dest.fixed_parameters.font_id), std::span<uint16_t>((uint16_t*)(const_cast<char16_t*>(text.data())), text.size()), text::stored_glyphs::no_bidi{});
+	text::stored_glyphs all_glyphs(state, text::font_index_from_font_id(state, dest.fixed_parameters.font_id), std::span<uint16_t>((uint16_t*)(const_cast<char16_t*>(text.data())), text.size()), text::stored_glyphs::no_bidi{});
 
+	if(dest.edit_details)
+		dest.edit_details->scaling_factor = font_scaling_factor;
 
 	auto append_glyphs = [&](std::span<uint16_t> glyph_span, uint32_t cluster_start_position, int16_t extent) {
 		size_t details_glyphs_start_pos = dest.edit_details ? dest.edit_details->grapheme_placement.size() : size_t(0);
 		dest.base_layout.contents.push_back(text_chunk{
-					text::stored_glyphs(state,text::size_from_font_id(dest.fixed_parameters.font_id), text::font_index_from_font_id(state, dest.fixed_parameters.font_id), glyph_span, cluster_start_position, dest.edit_details, dest.fixed_parameters.font_id),
+					text::stored_glyphs(state, text::font_index_from_font_id(state, dest.fixed_parameters.font_id), glyph_span, cluster_start_position, dest.edit_details),
 					box.x_position, (!dest.fixed_parameters.suppress_hyperlinks) ? source : std::monostate{}, int16_t(box.y_position), extent, int16_t(text_height), tmp_color });
 		if(dest.edit_details) {
 			for(size_t i = details_glyphs_start_pos; i < dest.edit_details->grapheme_placement.size(); ++i) {
@@ -1452,6 +1403,10 @@ void add_to_layout_box(sys::state& state, layout_base& dest, layout_box& box, st
 				box.y_size = std::max(box.y_size, box.y_position + line_height);
 				box.x_size = std::max(box.x_size, int32_t(dest.fixed_parameters.right - box.x_position));
 
+				//dest.base_layout.contents.push_back(text_chunk{
+				//	text::stored_glyphs(state, text::font_index_from_font_id(state, dest.fixed_parameters.font_id), std::span<uint16_t>((uint16_t*)(text.data()) + cluster_start_position, next_cluster_position - cluster_start_position), uint32_t(cluster_start_position), dest.edit_details),
+				//	box.x_position, (!dest.fixed_parameters.suppress_hyperlinks) ? source : std::monostate{}, int16_t(box.y_position), int16_t(extent), int16_t(text_height), tmp_color });
+
 				append_glyphs(std::span<uint16_t>((uint16_t*)(const_cast<char16_t*>(text.data())) + cluster_start_position, next_cluster_position - cluster_start_position),
 					uint32_t(cluster_start_position), int16_t(extent));
 
@@ -1469,6 +1424,10 @@ void add_to_layout_box(sys::state& state, layout_base& dest, layout_box& box, st
 				box.y_size = std::max(box.y_size, box.y_position + line_height);
 				box.x_size = std::max(box.x_size, int32_t(dest.fixed_parameters.right - box.x_position));
 
+				//dest.base_layout.contents.push_back(
+				//	text_chunk{ text::stored_glyphs(state, text::font_index_from_font_id(state, dest.fixed_parameters.font_id), std::span<uint16_t>((uint16_t*)(text.data()) + cluster_start_position, cluster_position - cluster_start_position), uint32_t(cluster_start_position), dest.edit_details),
+				//	box.x_position, (!dest.fixed_parameters.suppress_hyperlinks) ? source : std::monostate{}, int16_t(box.y_position), int16_t(extent), int16_t(text_height), tmp_color });
+
 				append_glyphs(std::span<uint16_t>((uint16_t*)(const_cast<char16_t*>(text.data())) + cluster_start_position, cluster_position - cluster_start_position),
 					uint32_t(cluster_start_position), int16_t(extent));
 
@@ -1480,20 +1439,14 @@ void add_to_layout_box(sys::state& state, layout_base& dest, layout_box& box, st
 				ubrk_previous(lb_it);
 				first_in_line = true;
 			} else if(dest.fixed_parameters.single_line && box.x_position - extent <= dest.fixed_parameters.left) {
-				auto& font_inst = font.retrieve_instance(state, font_size);
-				auto glyphid = FT_Get_Char_Index(font_inst.font_face, 0x2026);
+				auto glyphid = FT_Get_Char_Index(font.font_face, 0x2026);
 
 				bool ellipsis_valid = true;
-				font_inst.make_glyph(uint16_t(glyphid), 0);
-				auto& gso = font_inst.get_glyph(uint16_t(glyphid), 0);
-				auto width_of_ellipsis = float(gso.bitmap_left + gso.width) / state.user_settings.ui_scale;
+				auto width_of_ellipsis = font.base_glyph_width(glyphid) * font_size / 64.f;
 
 				if(width_of_ellipsis <= 0 || glyphid == 0) {
 					ellipsis_valid = false;
-					auto dot_g = FT_Get_Char_Index(font_inst.font_face, '.');
-					font_inst.make_glyph(uint16_t(dot_g), 0);
-					auto& gso2 = font_inst.get_glyph(uint16_t(dot_g), 0);
-					width_of_ellipsis = float(gso2.bitmap_left + gso2.width) * 3.0f / state.user_settings.ui_scale;
+					width_of_ellipsis = font.base_glyph_width(FT_Get_Char_Index(font.font_face, '.')) * 3.0f * font_size / 64.f;
 				}
 				if(state.user_settings.use_classic_fonts) {
 					ellipsis_valid = false;
@@ -1518,6 +1471,10 @@ void add_to_layout_box(sys::state& state, layout_base& dest, layout_box& box, st
 					tempv.push_back('.'); tempv.push_back('.'); tempv.push_back('.');
 				}
 
+				//dest.base_layout.contents.push_back(
+				//	text_chunk{ text::stored_glyphs(state, text::font_index_from_font_id(state, dest.fixed_parameters.font_id), std::span<uint16_t>(tempv.data(), tempv.size()), uint32_t(cluster_start_position), dest.edit_details),
+				//	box.x_position, (!dest.fixed_parameters.suppress_hyperlinks) ? source : std::monostate{}, int16_t(box.y_position), int16_t(extent), int16_t(text_height), tmp_color });
+
 				append_glyphs(std::span<uint16_t>(tempv.data(), tempv.size()),
 					uint32_t(cluster_start_position), int16_t(extent));
 
@@ -1531,6 +1488,9 @@ void add_to_layout_box(sys::state& state, layout_base& dest, layout_box& box, st
 				box.y_size = std::max(box.y_size, box.y_position + line_height);
 				box.x_size = std::max(box.x_size, int32_t(dest.fixed_parameters.right - box.x_position));
 
+				//dest.base_layout.contents.push_back(text_chunk{
+				//	text::stored_glyphs(state, text::font_index_from_font_id(state, dest.fixed_parameters.font_id), std::span<uint16_t>((uint16_t*)(text.data()) + cluster_start_position, next_cluster_position - cluster_start_position), uint32_t(cluster_start_position), dest.edit_details),
+				//	box.x_position, (!dest.fixed_parameters.suppress_hyperlinks) ? source : std::monostate{}, int16_t(box.y_position), int16_t(extent), int16_t(text_height), tmp_color });
 				append_glyphs(std::span<uint16_t>((uint16_t*)(const_cast<char16_t*>(text.data())) + cluster_start_position, next_cluster_position - cluster_start_position),
 					uint32_t(cluster_start_position), int16_t(extent));
 
@@ -1577,6 +1537,7 @@ void add_to_layout_box(sys::state& state, layout_base& dest, layout_box& box, st
 			if(!dest.fixed_parameters.single_line && first_in_line && int32_t(box.x_offset + dest.fixed_parameters.left) == box.x_position && box.x_position + extent >= dest.fixed_parameters.right) {
 				// too long, but no line breaking opportunities earlier in the line
 
+				//dest.base_layout.contents.push_back(text_chunk{ text::stored_glyphs(state, text::font_index_from_font_id(state, dest.fixed_parameters.font_id), std::span<uint16_t>((uint16_t*)(text.data()) + cluster_start_position, next_cluster_position - cluster_start_position), uint32_t(cluster_start_position), dest.edit_details), box.x_position, (!dest.fixed_parameters.suppress_hyperlinks) ? source : std::monostate{}, int16_t(box.y_position), int16_t(extent), int16_t(text_height), tmp_color });
 				append_glyphs(std::span<uint16_t>((uint16_t*)(const_cast<char16_t*>(text.data())) + cluster_start_position, next_cluster_position - cluster_start_position),
 					uint32_t(cluster_start_position), int16_t(extent));
 
@@ -1594,6 +1555,9 @@ void add_to_layout_box(sys::state& state, layout_base& dest, layout_box& box, st
 			} else if(!dest.fixed_parameters.single_line && box.x_position + extent >= dest.fixed_parameters.right) {
 
 				extent = state.font_collection.text_extent(state, all_glyphs, glyph_start_position, glyph_position - glyph_start_position, dest.fixed_parameters.font_id);
+				//dest.base_layout.contents.push_back(
+				//	text_chunk{ text::stored_glyphs(state, text::font_index_from_font_id(state, dest.fixed_parameters.font_id), std::span<uint16_t>((uint16_t*)(text.data()) + cluster_start_position, cluster_position - cluster_start_position), uint32_t(cluster_start_position), dest.edit_details),
+				//	box.x_position, (!dest.fixed_parameters.suppress_hyperlinks) ? source : std::monostate{}, int16_t(box.y_position), int16_t(extent), int16_t(text_height), tmp_color });
 				append_glyphs(std::span<uint16_t>((uint16_t*)(const_cast<char16_t*>(text.data())) + cluster_start_position, cluster_position - cluster_start_position),
 					uint32_t(cluster_start_position), int16_t(extent));
 				box.x_position += extent;
@@ -1608,20 +1572,14 @@ void add_to_layout_box(sys::state& state, layout_base& dest, layout_box& box, st
 				ubrk_previous(lb_it);
 				first_in_line = true;
 			} else if(dest.fixed_parameters.single_line && box.x_position + extent >= dest.fixed_parameters.right) {
-				auto& font_inst = font.retrieve_instance(state, font_size);
-				auto glyphid = FT_Get_Char_Index(font_inst.font_face, 0x2026);
+				auto glyphid = FT_Get_Char_Index(font.font_face, 0x2026);
 
 				bool ellipsis_valid = true;
-				font_inst.make_glyph(uint16_t(glyphid), 0);
-				auto& gso = font_inst.get_glyph(uint16_t(glyphid), 0);
-				auto width_of_ellipsis = float(gso.bitmap_left + gso.width) / state.user_settings.ui_scale;
+				auto width_of_ellipsis = font.base_glyph_width(glyphid) * font_size / 64.f;
 
 				if(width_of_ellipsis <= 0 || glyphid == 0) {
 					ellipsis_valid = false;
-					auto dot_g = FT_Get_Char_Index(font_inst.font_face, '.');
-					font_inst.make_glyph(uint16_t(dot_g), 0);
-					auto& gso2 = font_inst.get_glyph(uint16_t(dot_g), 0);
-					width_of_ellipsis = float(gso2.bitmap_left + gso2.width) * 3.0f / state.user_settings.ui_scale;
+					width_of_ellipsis = font.base_glyph_width(FT_Get_Char_Index(font.font_face, '.')) * 3.0f * font_size / 64.f;
 				}
 				if(state.user_settings.use_classic_fonts) {
 					ellipsis_valid = false;
@@ -1646,6 +1604,9 @@ void add_to_layout_box(sys::state& state, layout_base& dest, layout_box& box, st
 					tempv.push_back('.'); tempv.push_back('.'); tempv.push_back('.');
 				}
 
+				//dest.base_layout.contents.push_back(
+				//	text_chunk{ text::stored_glyphs(state, text::font_index_from_font_id(state, dest.fixed_parameters.font_id), std::span<uint16_t>(tempv.data(), tempv.size()), uint32_t(cluster_start_position), dest.edit_details),
+				//	box.x_position, (!dest.fixed_parameters.suppress_hyperlinks) ? source : std::monostate{}, int16_t(box.y_position), int16_t(extent), int16_t(text_height), tmp_color });
 				append_glyphs(std::span<uint16_t>(tempv.data(), tempv.size()),
 					uint32_t(cluster_start_position), int16_t(extent));
 				box.x_position = dest.fixed_parameters.right;
@@ -1654,6 +1615,7 @@ void add_to_layout_box(sys::state& state, layout_base& dest, layout_box& box, st
 			} else if(next_cluster_position >= int32_t(text.size())) {
 				// no remaining text
 
+				//dest.base_layout.contents.push_back(text_chunk{ text::stored_glyphs(state, text::font_index_from_font_id(state, dest.fixed_parameters.font_id), std::span<uint16_t>((uint16_t*)(text.data()) + cluster_start_position, next_cluster_position - cluster_start_position), uint32_t(cluster_start_position), dest.edit_details), box.x_position, (!dest.fixed_parameters.suppress_hyperlinks) ? source : std::monostate{}, int16_t(box.y_position), int16_t(extent), int16_t(text_height), tmp_color });
 				append_glyphs(std::span<uint16_t>((uint16_t*)(const_cast<char16_t*>(text.data())) + cluster_start_position, next_cluster_position - cluster_start_position),
 					uint32_t(cluster_start_position), int16_t(extent));
 
@@ -1969,12 +1931,9 @@ void add_to_layout_box(sys::state& state, layout_base& dest, layout_box& box, st
 }
 void add_space_to_layout_box(sys::state& state, layout_base& dest, layout_box& box) {
 	auto& font = state.font_collection.get_font(state, text::font_index_from_font_id(state, dest.fixed_parameters.font_id));
-	auto& font_inst = font.retrieve_instance(state, text::size_from_font_id(dest.fixed_parameters.font_id));
-	auto glyphid = FT_Get_Char_Index(font_inst.font_face, ' ');
+	auto glyphid = FT_Get_Char_Index(font.font_face, ' ');
+	float amount = font.base_glyph_width(glyphid) * text::size_from_font_id(dest.fixed_parameters.font_id) / 64.f;;
 
-	FT_Load_Glyph(font_inst.font_face, glyphid, FT_LOAD_TARGET_NORMAL);
-	float amount = float(font_inst.font_face->glyph->metrics.horiAdvance) / (text::fixed_to_fp * state.user_settings.ui_scale) ;
-	
 	if(dest.native_rtl == layout_base::rtl_status::rtl)
 		box.x_position -= amount;
 	else
@@ -2280,26 +2239,6 @@ void add_line(sys::state& state, layout_base& dest, std::string_view key, variab
 }
 
 
-void add_line(sys::state& state, layout_base& dest, std::string_view key, variable_type subkey, substitution value,
-		variable_type subkey_b, substitution value_b, variable_type subkey_c, substitution value_c, variable_type subkey_d,
-		substitution value_d, variable_type subkey_e, substitution value_e, int32_t indent) {
-	auto box = text::open_layout_box(dest, indent);
-	if(auto k = state.lookup_key(key); k) {
-		text::substitution_map sub;
-		text::add_to_substitution_map(sub, subkey, value);
-		text::add_to_substitution_map(sub, subkey_b, value_b);
-		text::add_to_substitution_map(sub, subkey_c, value_c);
-		text::add_to_substitution_map(sub, subkey_d, value_d);
-		text::add_to_substitution_map(sub, subkey_e, value_e);
-
-		add_to_layout_box(state, dest, box, k, sub);
-	} else {
-		add_to_layout_box(state, dest, box, key);
-	}
-	text::close_layout_box(dest, box);
-}
-
-
 void add_divider_to_layout_box(sys::state& state, layout_base& dest, layout_box& box) {
 	text::add_line_break_to_layout_box(state, dest, box);
 	text::add_to_layout_box(state, dest, box, std::string_view(" "));
@@ -2426,18 +2365,3 @@ void single_line_layout::add_text(sys::state& state, dcon::text_key source_text)
 }
 
 } // namespace text
-
-namespace term {
-
-void evaluate_string(sys::state& state, text::layout_base& dest, text::layout_box& box, std::string indent, text::text_color color, std::string description, float value) {
-	std::string result;
-	if(description.size() > 0) {
-		result = indent + text::produce_simple_string(state, description) + ": " + text::prettify_float(value);
-	} else {
-		result = indent + text::prettify_float(value);
-	}
-	text::add_to_layout_box(state, dest, box, result, color);
-	text::add_line_break_to_layout_box(state, dest, box);
-};
-
-}

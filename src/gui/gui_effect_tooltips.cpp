@@ -1,16 +1,14 @@
 #include "gui_effect_tooltips.hpp"
-#include "dcon_generated_ids.hpp"
+#include "dcon_generated.hpp"
 #include "gui_event.hpp"
 #include "gui_modifier_tooltips.hpp"
 #include "gui_trigger_tooltips.hpp"
-#include "gui_templates.hpp"
 #include "prng.hpp"
 #include "script_constants.hpp"
 #include "effects.hpp"
 #include "system_state.hpp"
 #include "text.hpp"
 #include "triggers.hpp"
-#include "nations_templates.hpp"
 
 namespace ui {
 
@@ -269,7 +267,7 @@ uint32_t es_else_if_scope(EFFECT_DISPLAY_PARAMS) {
 uint32_t es_x_neighbor_province_scope(EFFECT_DISPLAY_PARAMS) {
 	if((tval[0] & effect::is_random_scope) != 0) {
 		if(primary_slot != -1) {
-			auto neighbor_range = ws.world.province_get_province_adjacency_as_connected_provinces(trigger::to_prov(primary_slot));
+			auto neighbor_range = ws.world.province_get_province_adjacency(trigger::to_prov(primary_slot));
 
 			std::vector<dcon::province_id> rlist;
 
@@ -458,21 +456,24 @@ uint32_t es_x_country_scope_nation(EFFECT_DISPLAY_PARAMS) {
 }
 uint32_t es_x_event_country_scope_nation(EFFECT_DISPLAY_PARAMS) {
 	if((tval[0] & effect::is_random_scope) != 0) {
-		dcon::nation_id affected_nation;
+		std::vector<dcon::nation_id> rlist;
 		if((tval[0] & effect::scope_has_limit) != 0) {
 			auto limit = trigger::payload(tval[2]).tr_id;
-			affected_nation = nations::get_random_nation(ws, r_hi, r_lo, [&](dcon::nation_id n) {
-				return nations::exists(ws, n) && n != trigger::to_nation(primary_slot) && trigger::evaluate(ws, limit, trigger::to_generic(n), this_slot, from_slot);
-			});
+			for(auto n : ws.world.in_nation) {
+				if(n != trigger::to_nation(primary_slot) && trigger::evaluate(ws, limit, trigger::to_generic(n.id), this_slot, from_slot))
+					rlist.push_back(n.id);
+			}
 		} else {
-			affected_nation = nations::get_random_nation(ws, r_hi, r_lo, [&](dcon::nation_id n) {
-				return nations::exists(ws, n) && n != trigger::to_nation(primary_slot);
-			});
+			for(auto n : ws.world.in_nation) {
+				if(n != trigger::to_nation(primary_slot))
+					rlist.push_back(n.id);
+			}
 		}
-		if(affected_nation) {
-			show_full_random_tooltip(ws, tval[0], "nation", layout, affected_nation, indentation);
-			show_limit(ws, tval, layout, trigger::to_generic(affected_nation), this_slot, from_slot, indentation);
-			return 1 + display_subeffects(ws, tval, layout, trigger::to_generic(affected_nation), this_slot, from_slot, r_hi, r_lo + 1,
+		if(rlist.size() != 0) {
+			auto r = rng::get_random(ws, r_hi, r_lo) % rlist.size();
+			show_full_random_tooltip(ws, tval[0], "nation", layout, rlist[r], indentation);
+			show_limit(ws, tval, layout, trigger::to_generic(rlist[r]), this_slot, from_slot, indentation);
+			return 1 + display_subeffects(ws, tval, layout, trigger::to_generic(rlist[r]), this_slot, from_slot, r_hi, r_lo + 1,
 				indentation + indentation_amount);
 		}
 		return 0;
@@ -543,7 +544,7 @@ uint32_t es_x_decision_country_scope(EFFECT_DISPLAY_PARAMS) {
 uint32_t es_x_empty_neighbor_province_scope(EFFECT_DISPLAY_PARAMS) {
 	if((tval[0] & effect::is_random_scope) != 0) {
 		if(primary_slot != -1) {
-			auto neighbor_range = ws.world.province_get_province_adjacency_as_connected_provinces(trigger::to_prov(primary_slot));
+			auto neighbor_range = ws.world.province_get_province_adjacency(trigger::to_prov(primary_slot));
 			std::vector<dcon::province_id> rlist;
 
 			if((tval[0] & effect::scope_has_limit) != 0) {
@@ -1262,7 +1263,7 @@ uint32_t es_sea_zone_scope(EFFECT_DISPLAY_PARAMS) {
 
 	auto sea_zone = primary_slot != -1 ? [&ws](int32_t p_slot) {
 		auto pid = fatten(ws.world, trigger::to_prov(p_slot));
-		for(auto adj : pid.get_province_adjacency_as_connected_provinces()) {
+		for(auto adj : pid.get_province_adjacency()) {
 			if(adj.get_connected_provinces(0).id.index() >= ws.province_definitions.first_sea_province.index()) {
 				return adj.get_connected_provinces(0).id;
 			} else if(adj.get_connected_provinces(1).id.index() >= ws.province_definitions.first_sea_province.index()) {

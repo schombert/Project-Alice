@@ -2,8 +2,6 @@
 #include "ai_campaign_values.hpp"
 #include "ai_types.hpp"
 #include "prng.hpp"
-#include "system_state.hpp"
-#include "commands.hpp"
 
 namespace ai {
 
@@ -182,8 +180,8 @@ void update_ai_research(sys::state& state) {
 				base *= 2.0f;
 			}
 
-			auto cost = (float) std::pow(std::max(1.0f, culture::effective_technology_rp_cost(state, year, n, pt.id)), 2);
-			pt.weight = (rng::get_random(state, id * pt.id.value) % 100) * base / cost;
+			auto cost = std::max(1.0f, culture::effective_technology_rp_cost(state, year, n, pt.id));
+			pt.weight = base / cost;
 		}
 		auto rval = rng::get_random(state, id);
 		std::sort(potential.begin(), potential.end(), [&](potential_techs& a, potential_techs& b) {
