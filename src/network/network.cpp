@@ -1,4 +1,5 @@
 //#pragma message("IS IT WINDOWS???")
+#include "game_scene.hpp"
 #ifdef _WIN64 // WINDOWS
 
 #ifndef UNICODE
@@ -345,7 +346,6 @@ static void socket_add_to_send_queue(std::vector<char>& buffer, const void* data
 
 
 static void disconnect_client(sys::state& state, dcon::client_id client, bool make_ai, disconnect_reason reason) {
-	//std::vector<char> last_send_buffer;
 	assert(client);
 	auto leaving_player_nation = state.world.mp_player_get_nation_from_player_nation(state.world.client_get_mp_player_from_player_client(client));
 	auto& early_send_buffer = state.network_state.server_get_early_send_buffer(client);
@@ -1143,8 +1143,7 @@ int client_process_handshake(sys::state& state) {
 			finish(state, false);
 			break;
 		}
-		// sucess
-		default:
+		case handshake_result::sucess:
 		{
 			if(!state.scenario_checksum.is_equal(state.network_state.s_hshake.scenario_checksum)) {
 				bool found_match = false;
@@ -1187,6 +1186,9 @@ int client_process_handshake(sys::state& state) {
 			state.local_player_id = state.network_state.s_hshake.assigned_player_id;
 			state.host_settings = state.network_state.s_hshake.host_settings;
 			state.world.nation_set_is_player_controlled(state.local_player_nation, true);
+			if (state.network_state.s_hshake.game_in_progress) {
+				game_scene::switch_scene(state, game_scene::scene_id::in_game_basic);
+			}
 
 #ifndef NDEBUG
 			const auto now = std::chrono::system_clock::now();
@@ -1199,7 +1201,12 @@ int client_process_handshake(sys::state& state) {
 			state.ui_state.invoke_on_ui_thread([](sys::state& state, ui::ui_function_argument) {
 				state.set_selected_province(dcon::province_id{});
 			});
-
+			break;
+		}
+		default:
+		{
+			auto discard = state.error_windows.try_push(ui::error_window{ text::produce_simple_string(state, "disconnected_message_header"), text::produce_simple_string(state, "disconnected_message_invalid_handshake") });
+			finish(state, false);
 			break;
 		}
 		}
@@ -1213,6 +1220,7 @@ void server_send_handshake(sys::state& state, dcon::client_id client, dcon::nati
 	/* Send it data so the client is in sync with everyone else! */
 	network::server_handshake_data hshake;
 	hshake.result = network::handshake_result::sucess;
+	hshake.game_in_progress = state.current_scene.game_in_progress;
 	hshake.seed = state.game_seed;
 	hshake.assigned_nation = player_nation;
 	hshake.scenario_checksum = state.scenario_checksum;
@@ -1671,13 +1679,6 @@ void send_post_handshake_commands(sys::state& state, dcon::client_id client) {
 	command::notify_save_loaded(state, selector_arg{ client }, false, [](dcon::client_id other_client, const sys::state& state, const selector_arg arg) {
 		return other_client == arg.client;
 	});
-	
-
-	if(in_progress) {
-		command::notify_start_game(state, selector_arg{ client }, false, [](dcon::client_id other_client, const sys::state& state, const selector_arg arg) {
-			return other_client == arg.client;
-		});
-	}
 
 	if(paused) {
 		unpause_game(state);

@@ -930,11 +930,9 @@ size_t sizeof_handwritten_save_section(sys::state& state, bool exclude_local_han
 	size_t sz = 0;
 
 	// hand-written contribution
-
-	sz += serialize_size(state.unit_names);
-	sz += serialize_size(state.unit_names_indices);
 	if(!exclude_local_handwritten_fields) {
-		sz += sizeof(state.local_player_nation);
+		sz += serialize_size(state.unit_names);
+		sz += serialize_size(state.unit_names_indices);
 	}
 	sz += sizeof(state.current_date);
 	sz += sizeof(state.game_seed);
