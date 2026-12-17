@@ -2,11 +2,7 @@
 #include "system_state.hpp"
 #include "commands.hpp"
 #include "nations.hpp"
-#include "ai_campaign.hpp"
-#include "ai_war.hpp"
-#include "ai_types.hpp"
-#include "ai_campaign_values.hpp"
-#include "ai_alliances.hpp"
+#include "ai.hpp"
 
 namespace diplomatic_message {
 
@@ -26,7 +22,7 @@ void decline(sys::state& state, message const& m) {
 			},
 			"msg_access_refused_title",
 			m.to, m.from, dcon::nation_id{},
-			sys::message_base_type::mil_access_declined, dcon::province_id{ }
+			sys::message_base_type::mil_access_declined
 		});
 		break;
 	case type::alliance_request:
@@ -41,11 +37,11 @@ void decline(sys::state& state, message const& m) {
 			},
 			"msg_alliance_declined_title",
 			m.to, m.from, dcon::nation_id{},
-			sys::message_base_type::alliance_declined, dcon::province_id{ }
+			sys::message_base_type::alliance_declined
 		});
 		break;
 	case type::call_ally_request: {
-		if(!command::can_call_to_arms(state, m.from, m.to, m.data.war, m.automatic_call))
+		if(!command::can_call_to_arms(state, m.from, m.to, m.data.war))
 			return;
 
 		nations::adjust_relationship(state, m.from, m.to, state.defines.callally_relation_on_decline);
@@ -67,7 +63,7 @@ void decline(sys::state& state, message const& m) {
 					},
 					"msg_alliance_ends_title",
 					m.to, m.from, dcon::nation_id{},
-					sys::message_base_type::alliance_ends, dcon::province_id{ }
+					sys::message_base_type::alliance_ends
 				});
 			}
 		}
@@ -87,7 +83,7 @@ void decline(sys::state& state, message const& m) {
 			},
 			"msg_ally_call_declined_title",
 			m.to, m.from, dcon::nation_id{},
-			sys::message_base_type::ally_called_declined, dcon::province_id{ }
+			sys::message_base_type::ally_called_declined
 		});
 
 		break;
@@ -109,7 +105,7 @@ void decline(sys::state& state, message const& m) {
 			},
 			"msg_crisis_joffer_rejected",
 			m.to, m.from, dcon::nation_id{},
-			sys::message_base_type::crisis_join_offer_declined, dcon::province_id{ }
+			sys::message_base_type::crisis_join_offer_declined
 		});
 		break;
 	case type::crisis_peace_offer:
@@ -128,24 +124,22 @@ void decline(sys::state& state, message const& m) {
 			},
 			"msg_crisis_not_settled_title",
 			m.to,  m.from, dcon::nation_id{},
-			sys::message_base_type::crisis_resolution_declined, dcon::province_id{ }
+			sys::message_base_type::crisis_resolution_declined
 		});
 
 		break;
 	case type::state_transfer:
 		break;
-	case type::free_trade_agreement:
-		break;
 	}
 }
 
-bool can_accept_crisis_offer(sys::state& state, dcon::nation_id from, dcon::nation_id to, sys::full_wg offer) {
-	if(state.current_crisis_state != sys::crisis_state::heating_up)
+bool can_accept_crisis_offer(sys::state& state, dcon::nation_id from, dcon::nation_id to, sys::crisis_join_offer const& offer) {
+	if(state.current_crisis_mode != sys::crisis_mode::heating_up)
 		return false;
 	if(from != state.primary_crisis_attacker && from != state.primary_crisis_defender)
 		return false;
 
-	if(to == offer.target_nation || from == offer.target_nation)
+	if(to == offer.target || from == offer.target)
 		return false;
 
 	// to must be merely interested participant
@@ -165,7 +159,7 @@ bool can_accept_crisis_offer(sys::state& state, dcon::nation_id from, dcon::nati
 		if(!par.id) {
 			return false; // not in crisis
 		}
-		if(par.id == offer.target_nation) {
+		if(par.id == offer.target) {
 			if(par.merely_interested)
 				return false;
 			if(par.supports_attacker && from == state.primary_crisis_attacker)
@@ -177,12 +171,12 @@ bool can_accept_crisis_offer(sys::state& state, dcon::nation_id from, dcon::nati
 		}
 	}
 
-	auto cb_type = state.world.cb_type_get_type_bits(offer.cb);
+	auto cb_type = state.world.cb_type_get_type_bits(offer.wargoal_type);
 	if((cb_type & military::cb_flag::always) == 0 && (cb_type & military::cb_flag::is_not_constructing_cb) != 0)
 		return false;
 
-	if(!military::cb_instance_conditions_satisfied(state, to, offer.target_nation, offer.cb, offer.state,
-				 offer.wg_tag, offer.secondary_nation)) {
+	if(!military::cb_instance_conditions_satisfied(state, to, offer.target, offer.wargoal_type, offer.wargoal_state,
+				 offer.wargoal_tag, offer.wargoal_secondary_nation)) {
 
 		return false;
 	}
@@ -190,7 +184,7 @@ bool can_accept_crisis_offer(sys::state& state, dcon::nation_id from, dcon::nati
 	return true;
 }
 
-void add_to_crisis_with_offer(sys::state& state, dcon::nation_id from, dcon::nation_id to, sys::full_wg offer) {
+void add_to_crisis_with_offer(sys::state& state, dcon::nation_id from, dcon::nation_id to, sys::crisis_join_offer const& offer) {
 
 	for(auto& par : state.crisis_participants) {
 		if(!par.id) {
@@ -199,22 +193,18 @@ void add_to_crisis_with_offer(sys::state& state, dcon::nation_id from, dcon::nat
 		if(par.id == to) {
 			par.merely_interested = false;
 			par.supports_attacker = (from == state.primary_crisis_attacker);
-			if(par.supports_attacker) {
-				nations::crisis_add_wargoal(state.crisis_attacker_wargoals, offer);
-			}
-			else {
-				nations::crisis_add_wargoal(state.crisis_defender_wargoals, offer);
-			}
+			par.joined_with_offer = offer;
 			break;
 		}
 	}
 
-	auto infamy = military::crisis_cb_addition_infamy_cost(state, offer.cb, to, offer.target_nation, offer.state);
-	state.world.nation_set_infamy(from, state.world.nation_get_infamy(from) + infamy);
+	auto infamy = military::crisis_cb_addition_infamy_cost(state, offer.wargoal_type, to, offer.target) *
+								state.defines.crisis_wargoal_infamy_mult;
+	state.world.nation_get_infamy(from) += infamy;
 }
 
 bool can_accept_crisis_peace_offer(sys::state& state, dcon::nation_id from, dcon::nation_id to, dcon::peace_offer_id peace) {
-	if(state.current_crisis_state != sys::crisis_state::heating_up)
+	if(state.current_crisis_mode != sys::crisis_mode::heating_up)
 		return false;
 	if(from != state.primary_crisis_attacker && from != state.primary_crisis_defender)
 		return false;
@@ -226,28 +216,53 @@ bool can_accept_crisis_peace_offer(sys::state& state, dcon::nation_id from, dcon
 	// check: all goals in offer are part of the crisis
 	for(auto wg : state.world.peace_offer_get_peace_offer_item(peace)) {
 		bool found = [&]() {
-			for(auto par : state.crisis_attacker_wargoals) {
-				if(par.added_by == wg.get_wargoal().get_added_by()) {
-					if(wg.get_wargoal().get_associated_state() == par.state &&
-							wg.get_wargoal().get_associated_tag() == par.wg_tag &&
-							wg.get_wargoal().get_secondary_nation() == par.secondary_nation &&
-							wg.get_wargoal().get_target_nation() == par.target_nation &&
-							wg.get_wargoal().get_type() == par.cb)
-						return true;
+			for(auto& par : state.crisis_participants) {
+				if(!par.id) {
+					return false; // not in crisis
 				}
-			}
-			for(auto par : state.crisis_defender_wargoals) {
-				if(par.added_by == wg.get_wargoal().get_added_by()) {
-					if(wg.get_wargoal().get_associated_state() == par.state &&
-							wg.get_wargoal().get_associated_tag() == par.wg_tag &&
-							wg.get_wargoal().get_secondary_nation() == par.secondary_nation &&
-							wg.get_wargoal().get_target_nation() == par.target_nation &&
-							wg.get_wargoal().get_type() == par.cb)
+				if(par.id == wg.get_wargoal().get_added_by()) {
+					if(wg.get_wargoal().get_associated_state() == par.joined_with_offer.wargoal_state &&
+							wg.get_wargoal().get_associated_tag() == par.joined_with_offer.wargoal_tag &&
+							wg.get_wargoal().get_secondary_nation() == par.joined_with_offer.wargoal_secondary_nation &&
+							wg.get_wargoal().get_target_nation() == par.joined_with_offer.target &&
+							wg.get_wargoal().get_type() == par.joined_with_offer.wargoal_type)
 						return true;
+					else
+						return false;
 				}
 			}
 			return false;
 		}();
+
+		if(!found) {
+			if(wg.get_wargoal().get_added_by() == state.primary_crisis_attacker) {
+				if(state.current_crisis == sys::crisis_type::colonial) {
+					auto colonizers = state.world.state_definition_get_colonization(state.crisis_colony);
+					auto num_colonizers = colonizers.end() - colonizers.begin();
+					if(num_colonizers >= 2) {
+						auto col_a = (*colonizers.begin()).get_colonizer();
+						auto col_b = (*(colonizers.begin() + 1)).get_colonizer();
+
+						if(wg.get_wargoal().get_associated_state() == state.crisis_colony &&
+								wg.get_wargoal().get_type() == state.military_definitions.crisis_colony &&
+								((wg.get_wargoal().get_added_by() == col_a && wg.get_wargoal().get_target_nation() == col_b) ||
+										(wg.get_wargoal().get_added_by() == col_b && wg.get_wargoal().get_target_nation() == col_a))) {
+
+							found = true;
+						}
+					}
+				} else if(state.current_crisis == sys::crisis_type::liberation) {
+					if(wg.get_wargoal().get_associated_tag() == state.crisis_liberation_tag &&
+							wg.get_wargoal().get_associated_state() == state.world.state_instance_get_definition(state.crisis_state) &&
+							wg.get_wargoal().get_type() == state.military_definitions.crisis_liberate &&
+							wg.get_wargoal().get_target_nation() ==
+									state.world.state_instance_get_nation_from_state_ownership(state.crisis_state)) {
+
+						found = true;
+					}
+				}
+			}
+		}
 
 		if(!found)
 			return false;
@@ -265,7 +280,7 @@ bool can_accept(sys::state& state, message const& m) {
 	case type::alliance_request:
 		return command::can_ask_for_alliance(state, m.from, m.to, true);
 	case type::call_ally_request:
-		return command::can_call_to_arms(state, m.from, m.to, m.data.war, true, m.automatic_call);
+		return command::can_call_to_arms(state, m.from, m.to, m.data.war, true);
 	case type::be_crisis_primary_attacker:
 	case type::be_crisis_primary_defender:
 	case type::peace_offer:
@@ -276,8 +291,6 @@ bool can_accept(sys::state& state, message const& m) {
 		return can_accept_crisis_peace_offer(state, m.from, m.to, m.data.peace);
 	case type::state_transfer:
 		return command::can_state_transfer(state, m.from, m.to, m.data.state);
-	case type::free_trade_agreement:
-		return command::can_ask_for_free_trade_agreement(state, m.from, m.to, true);
 	}
 	return true;
 }
@@ -303,7 +316,7 @@ void accept(sys::state& state, message const& m) {
 			},
 			"msg_access_granted_title",
 			m.to, m.from, dcon::nation_id{},
-			sys::message_base_type::mil_access_start, dcon::province_id{ }
+			sys::message_base_type::mil_access_start
 		});
 		break;
 	}
@@ -330,7 +343,7 @@ void accept(sys::state& state, message const& m) {
 			},
 			"msg_ally_call_accepted_title",
 			m.to, m.from, dcon::nation_id{},
-			sys::message_base_type::ally_called_accepted, dcon::province_id{ }
+			sys::message_base_type::ally_called_accepted
 		});
 
 		break;
@@ -353,7 +366,7 @@ void accept(sys::state& state, message const& m) {
 			},
 			"msg_crisis_joffer_accepted",
 			m.to, m.from, dcon::nation_id{},
-			sys::message_base_type::crisis_join_offer_accepted, dcon::province_id{ }
+			sys::message_base_type::crisis_join_offer_accepted
 		});
 		break;
 	case type::crisis_peace_offer:
@@ -364,17 +377,9 @@ void accept(sys::state& state, message const& m) {
 			},
 			"msg_crisis_settled_title",
 			m.to, m.from, dcon::nation_id{},
-			sys::message_base_type::crisis_resolution_accepted, dcon::province_id{ }
+			sys::message_base_type::crisis_resolution_accepted
 		});
 		break;
-	case type::free_trade_agreement:
-	{
-		nations::adjust_relationship(state, m.from, m.to, state.defines.askmilaccess_relation_on_accept);
-		nations::adjust_relationship(state, m.to, m.from, state.defines.askmilaccess_relation_on_accept);
-
-		nations::create_free_trade_agreement_both_ways(state, m.to, m.from);
-		break;
-	}
 	case type::state_transfer:
 		for(const auto ab : state.world.state_definition_get_abstract_state_membership(m.data.state)) {
 			if(ab.get_province().get_province_ownership().get_nation() == m.from) {
@@ -388,12 +393,6 @@ void accept(sys::state& state, message const& m) {
 	}
 }
 
-/// <summary>
-/// Returns the appropriate acceptance evaluation for a given diplomatic message. It is required to define a new case and method for new diplomatic requests.
-/// </summary>
-/// <param name="state"></param>
-/// <param name="m"></param>
-/// <returns></returns>
 bool ai_will_accept(sys::state& state, message const& m) {
 	if(state.world.nation_get_is_player_controlled(m.from) && state.cheat_data.always_accept_deals)
 		return true;
@@ -401,12 +400,13 @@ bool ai_will_accept(sys::state& state, message const& m) {
 	switch(m.type) {
 		case type::none:
 			std::abort();
+			break;
 		case type::access_request:
 			return ai::ai_will_grant_access(state, m.to, m.from);
 		case type::alliance_request:
 			return ai::ai_will_accept_alliance(state, m.to, m.from);
 		case type::call_ally_request:
-			if(!command::can_call_to_arms(state, m.from, m.to, m.data.war, true, m.automatic_call))
+			if(!command::can_call_to_arms(state, m.from, m.to, m.data.war, true))
 				return false;
 			return ai::will_join_war(state, m.to, m.data.war, military::get_role(state, m.data.war, m.from) == military::war_role::attacker);
 		case type::be_crisis_primary_defender:
@@ -419,44 +419,13 @@ bool ai_will_accept(sys::state& state, message const& m) {
 			return ai::will_join_crisis_with_offer(state, m.to, m.data.crisis_offer);
 		case type::crisis_peace_offer:
 			return ai::will_accept_crisis_peace_offer(state, m.to, m.data.peace);
-		case type::free_trade_agreement:
-			return ai::ai_will_accept_free_trade(state, m.to, m.from);
 		case type::state_transfer:
-			auto rel = state.world.nation_get_overlord_as_subject(m.to);
-			auto overlord = state.world.overlord_get_ruler(rel);
-			if(overlord == m.from) {
-				return true; // Always accept overlord reorganizing states
-			}
-			auto target_states = ai::prepare_and_sort_list_of_desired_states(state, m.to, m.from);
-			for(auto sid : target_states) {
-				if(
-					state.world.state_instance_get_definition(sid.target) == m.data.state
-				) {
-					return true; // AI wants this state
-				}
-			}
 			return false;
 	}
 	return false;
 }
 
-/// <summary>
-/// Pushes a diplomatic message to the list of pending diplomatic requests for the specified recipient (m.to), will simply skip and evaluate a response immediately if the recipient is AI-controlled.
-/// </summary>
-/// <param name="state"></param>
-/// <param name="m"></param>
 void post(sys::state& state, message const& m) {
-	// a subject should be forced to accept military access,s and being called into wars from its overlord
-	if(nations::is_nation_subject_of(state, m.to, m.from)) {
-		switch(m.type) {
-		case type_t::access_request:
-		case type_t::call_ally_request:
-			accept(state, m);
-			return;
-		default:
-			break;
-		}
-	}
 	if(state.world.nation_get_is_player_controlled(m.to) == false) {
 		if(ai_will_accept(state, m)) {
 			accept(state, m);
@@ -482,7 +451,7 @@ void post(sys::state& state, message const& m) {
 
 void update_pending(sys::state& state) {
 	for(auto& m : state.pending_messages) {
-		if(m.type != type::none && m.when + int32_t(state.defines.alice_message_expiration_days) <= state.current_date) {
+		if(m.type != type::none && m.when + expiration_in_days <= state.current_date) {
 
 			decline(state, m);
 			m.type = type::none;

@@ -136,13 +136,6 @@ public:
 	void button_action(sys::state& state) noexcept override;
 	bool is_active(sys::state& state) noexcept override;
 };
-
-class disband_confirmation_checkbox : public checkbox_button {
-public:
-	void button_action(sys::state& state) noexcept override;
-	bool is_active(sys::state& state) noexcept override;
-};
-
 class spoilers_checkbox : public checkbox_button {
 public:
 	void button_action(sys::state& state) noexcept override;
@@ -168,6 +161,12 @@ class zoom_speed_scrollbar : public scrollbar {
 	void on_update(sys::state& state) noexcept final;
 };
 
+class fow_checkbox : public checkbox_button {
+public:
+	void on_create(sys::state& state) noexcept override;
+	bool is_active(sys::state& state) noexcept override;
+	void button_action(sys::state& state) noexcept override;
+};
 class render_models_checkbox : public checkbox_button {
 public:
 	bool is_active(sys::state& state) noexcept override;
@@ -273,19 +272,6 @@ class color_blind_display : public simple_text_element_base {
 	void on_update(sys::state& state) noexcept override;
 };
 
-class graphics_left : public button_element_base {
-public:
-	void button_action(sys::state& state) noexcept override;
-};
-class graphics_right : public button_element_base {
-public:
-	void button_action(sys::state& state) noexcept override;
-};
-class graphics_display : public simple_text_element_base {
-	void on_update(sys::state& state) noexcept override;
-};
-
-
 class music_player_left : public button_element_base {
 public:
 	void button_action(sys::state& state) noexcept override;
@@ -327,8 +313,6 @@ class options_menu_window : public window_element_base {
 			return make_element_by_type<map_zoom_mode_right>(state, id);
 		} else if(name == "tooltip_mode_checkbox") {
 			return make_element_by_type<tooltip_mode_checkbox>(state, id);
-		} else if(name == "disband_confirmation_checkbox") {
-			return make_element_by_type<disband_confirmation_checkbox>(state, id);
 		} else if(name == "spoilers_checkbox") {
 			return make_element_by_type<spoilers_checkbox>(state, id);
 		} else if(name == "dm_popup_checkbox") {
@@ -361,6 +345,8 @@ class options_menu_window : public window_element_base {
 			return make_element_by_type<fonts_mode_checkbox>(state, id);
 		} else if(name == "mouse_left_click_mode_checkbox") {
 			return make_element_by_type<left_mouse_click_mode_checkbox>(state, id);
+		} else if(name == "fow_checkbox") {
+			return make_element_by_type<fow_checkbox>(state, id);
 		} else if(name == "render_models_checkbox") {
 			return make_element_by_type<render_models_checkbox>(state, id);
 		} else if(name == "black_map_font_checkbox") {
@@ -405,12 +391,6 @@ class options_menu_window : public window_element_base {
 			return make_element_by_type<color_blind_left>(state, id);
 		} else if(name == "color_blind_right") {
 			return make_element_by_type<color_blind_right>(state, id);
-		} else if(name == "graphics_details_value") {
-			return make_element_by_type<graphics_display>(state, id);
-		} else if(name == "graphics_details_left") {
-			return make_element_by_type<graphics_left>(state, id);
-		} else if(name == "graphics_details_right") {
-			return make_element_by_type<graphics_right>(state, id);
 		} else if(name == "close_button") {
 			return make_element_by_type<generic_close_button>(state, id);
 		} else if(name == "background") {

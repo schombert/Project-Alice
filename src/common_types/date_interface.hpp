@@ -9,9 +9,6 @@ struct year_month_day {
 	int32_t year;
 	uint16_t month;
 	uint16_t day;
-
-	bool operator== (const year_month_day& other) const = default;
-	bool operator!= (const year_month_day& other) const = default;
 };
 
 class absolute_time_point {
@@ -108,11 +105,6 @@ public:
 		return int32_t(value);
 	}
 	year_month_day to_ymd(absolute_time_point base) const noexcept;
-	std::string to_string(absolute_time_point base) noexcept {
-		auto dt = to_ymd(base);
-
-		return std::to_string(dt.year) + std::to_string(dt.month) + std::to_string(dt.day);
-	};
 };
 
 bool is_playable_date(date d, absolute_time_point start, absolute_time_point end);

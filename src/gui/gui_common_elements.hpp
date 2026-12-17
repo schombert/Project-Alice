@@ -3,10 +3,6 @@
 #include "dcon_generated.hpp"
 #include "demographics.hpp"
 #include "economy.hpp"
-#include "economy_production.hpp"
-#include "economy_government.hpp"
-#include "construction.hpp"
-#include "economy_stats.hpp"
 #include "gui_graphics.hpp"
 #include "gui_element_types.hpp"
 #include "military.hpp"
@@ -19,7 +15,6 @@
 #include "triggers.hpp"
 #include <unordered_map>
 #include <vector>
-#include "labour_details.hpp"
 
 namespace ui {
 
@@ -60,16 +55,7 @@ enum class country_list_filter : uint8_t {
 bool country_category_filter_check(sys::state& state, country_list_filter filt, dcon::nation_id a, dcon::nation_id b);
 void sort_countries(sys::state& state, std::vector<dcon::nation_id>& list, country_list_sort sort, bool sort_ascend);
 
-struct production_selection_wrapper {
-	dcon::province_id data{};
-	bool is_build = false;
-	xy_pair focus_pos{ 0, 0 };
-};
-
-// Open Build new Factory window
-void open_build_factory(sys::state& state, dcon::province_id pid);
-// Open Build new Factory abroad (investment) window
-void open_build_foreign_factory(sys::state& state, dcon::province_id st);
+void open_build_foreign_factory(sys::state& state, dcon::state_instance_id st);
 void open_foreign_investment(sys::state& state, dcon::nation_id n);
 
 std::string get_status_text(sys::state& state, dcon::nation_id nation_id);
@@ -243,7 +229,7 @@ public:
 
 		auto content = retrieve<T>(state, parent);
 		auto color = black_text ? text::text_color::black : text::text_color::white;
-		auto container = text::create_endless_layout(state,
+		auto container = text::create_endless_layout(state, 
 			internal_layout,
 			text::layout_parameters{
 				border.x,
@@ -294,19 +280,11 @@ public:
 	}
 };
 
-class province_name_text : public simple_text_element_base {
+class state_factory_count_text : public simple_text_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
-		auto content = retrieve<dcon::province_id>(state, parent);
-		set_text(state, text::produce_simple_string(state, state.world.province_get_name(content)));
-	}
-};
-
-class province_factory_count_text : public simple_text_element_base {
-public:
-	void on_update(sys::state& state) noexcept override {
-		auto content = retrieve<dcon::province_id>(state, parent);
-		int32_t count = economy::province_factory_count(state, content);
+		auto content = retrieve<dcon::state_instance_id>(state, parent);
+		int32_t count = economy::state_factory_count(state, content, state.local_player_nation);
 		auto txt = std::to_string(count) + "/" + std::to_string(int32_t(state.defines.factories_per_state));
 		set_text(state, txt);
 	}
@@ -315,8 +293,8 @@ public:
 class state_admin_efficiency_text : public simple_text_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
-		auto content = retrieve<dcon::province_id>(state, parent);
-		set_text(state, text::format_percentage(state.world.province_get_control_ratio(content), 1));
+		auto content = retrieve<dcon::state_instance_id>(state, parent);
+		set_text(state, text::format_percentage(province::state_admin_efficiency(state, content), 1));
 	}
 };
 
@@ -564,16 +542,19 @@ public:
 
 		auto iweight = state.defines.investment_score_factor;
 		for(auto si : state.world.nation_get_state_ownership(n)) {
-			float score = 0.f;
-			float workers = 0.f;
+			float total_level = 0;
+			float worker_total =
+				si.get_state().get_demographics(demographics::to_employment_key(state, state.culture_definitions.primary_factory_worker)) +
+				si.get_state().get_demographics(demographics::to_employment_key(state, state.culture_definitions.secondary_factory_worker));
+			float total_factory_capacity = 0;
 			province::for_each_province_in_state_instance(state, si.get_state(), [&](dcon::province_id p) {
 				for(auto f : state.world.province_get_factory_location(p)) {
-					score += economy::factory_total_employment(state, f.get_factory())
-						/ f.get_factory().get_building_type().get_base_workforce();
-					workers += economy::factory_total_employment(state, f.get_factory());
+					total_factory_capacity +=
+						float(f.get_factory().get_level() * f.get_factory().get_building_type().get_base_workforce());
+					total_level += float(f.get_factory().get_level());
 				}
 			});
-			float per_state = 4.0f * score;
+			float per_state = 4.0f * total_level * std::max(std::min(1.0f, worker_total / total_factory_capacity), 0.05f);
 			if(per_state > 0.f) {
 				auto box = text::open_layout_box(contents);
 				text::layout_box name_entry = box;
@@ -584,13 +565,20 @@ public:
 
 				name_entry.x_size /= 10;
 				text::add_to_layout_box(state, contents, name_entry, text::get_short_state_name(state, si.get_state()).substr(0, 20), text::text_color::yellow);
+				
+				level_entry.x_position += 150;
+				text::add_to_layout_box(state, contents, level_entry, text::int_wholenum{ int32_t(total_level) });
 
-				workers_entry.x_position += 150;
-				text::add_to_layout_box(state, contents, workers_entry, text::int_wholenum{ int32_t(workers) });
+				workers_entry.x_position += 180;
+				text::add_to_layout_box(state, contents, workers_entry, text::int_wholenum{ int32_t(worker_total) });
 
-				score_box.x_position += 250;
+				max_workers_entry.x_position += 250;
+				text::add_to_layout_box(state, contents, max_workers_entry, text::int_wholenum{ int32_t(total_factory_capacity) });
+
+				score_box.x_position += 350;
 				text::add_to_layout_box(state, contents, score_box, text::fp_two_places{ per_state });
 
+				//text::localised_format_box(state, contents, box, std::string_view("alice_indscore_1"), sub);
 				text::add_to_layout_box(state, contents, box, std::string(" "));
 				text::close_layout_box(contents, box);
 			}
@@ -655,8 +643,8 @@ public:
 
 class nation_ppp_gdp_text : public standard_nation_text {
 public:
-	std::string get_text(sys::state& state, dcon::nation_id nation_id) noexcept override {
-		return text::format_float(economy::gdp::value_nation_adjusted(state, nation_id));
+	std::string get_text(sys::state& state, dcon::nation_id nation_id) noexcept override {		
+		return text::format_float(economy::gdp_adjusted(state, nation_id));
 	}
 };
 
@@ -664,7 +652,7 @@ class nation_ppp_gdp_per_capita_text : public standard_nation_text {
 public:
 	std::string get_text(sys::state& state, dcon::nation_id nation_id) noexcept override {
 		float population = state.world.nation_get_demographics(nation_id, demographics::total);
-		return text::format_float(economy::gdp::value_nation_adjusted(state, nation_id) / population * 1000000.f);
+		return text::format_float(economy::gdp_adjusted(state, nation_id) / population * 1000000.f);
 	}
 };
 
@@ -1175,10 +1163,8 @@ public:
 	void on_update(sys::state& state) noexcept override {
 		auto nation_id = retrieve<dcon::nation_id>(state, parent);
 		auto tech_id = nations::current_research(state, nation_id);
-		if(tech_id && state.world.technology_get_cost(tech_id) > 0) {
-			progress = state.world.nation_get_research_points(nation_id) / culture::effective_technology_rp_cost(state, state.current_date.to_ymd(state.start_date).year, state.local_player_nation, tech_id);
-		} else if (tech_id && state.world.technology_get_leadership_cost(tech_id) > 0) {
-			progress = state.world.nation_get_leadership_points(nation_id) / culture::effective_technology_lp_cost(state, state.current_date.to_ymd(state.start_date).year, state.local_player_nation, tech_id);
+		if(bool(tech_id)) {
+			progress = state.world.nation_get_research_points(nation_id) / culture::effective_technology_cost(state, state.current_date.to_ymd(state.start_date).year, state.local_player_nation, tech_id);
 		} else {
 			progress = 0.f;
 		}
@@ -1190,20 +1176,13 @@ public:
 		auto nation_id = retrieve<dcon::nation_id>(state, parent);
 		auto tech_id = nations::current_research(state, nation_id);
 
-		if(tech_id && state.world.technology_get_cost(tech_id) > 0) {
+		if(tech_id) {
 			text::add_line(state, contents, "technologyview_research_tooltip",
 				text::variable_type::tech, state.world.technology_get_name(tech_id),
 				text::variable_type::date, nations::get_research_end_date(state, tech_id, nation_id));
 			text::add_line(state, contents, "technologyview_research_invested_tooltip",
 				text::variable_type::invested, int64_t(state.world.nation_get_research_points(nation_id)),
-				text::variable_type::cost, int64_t(culture::effective_technology_rp_cost(state, state.ui_date.to_ymd(state.start_date).year, nation_id, tech_id)));
-		} else if(tech_id && state.world.technology_get_leadership_cost(tech_id) > 0) {
-			text::add_line(state, contents, "technologyview_research_tooltip",
-				text::variable_type::tech, state.world.technology_get_name(tech_id),
-				text::variable_type::date, nations::get_research_end_date(state, tech_id, nation_id));
-			text::add_line(state, contents, "technologyview_research_invested_tooltip",
-				text::variable_type::invested, int64_t(state.world.nation_get_leadership_points(nation_id)),
-				text::variable_type::cost, int64_t(culture::effective_technology_lp_cost(state, state.ui_date.to_ymd(state.start_date).year, nation_id, tech_id)));
+				text::variable_type::cost, int64_t(culture::effective_technology_cost(state, state.ui_date.to_ymd(state.start_date).year, nation_id, tech_id)));
 		} else {
 			text::add_line(state, contents, "technologyview_no_research_tooltip");
 		}
@@ -1339,7 +1318,7 @@ public:
 	void on_update(sys::state& state) noexcept override {
 		auto province = retrieve<dcon::province_id>(state, parent);
 		auto nation = retrieve<dcon::nation_id>(state, parent);
-
+		
 		if(province) {
 			auto fat_id = dcon::fatten(state.world, province);
 			if(fat_id.get_province_ownership().get_nation().get_is_mobilized()) {
@@ -1355,7 +1334,7 @@ public:
 				frame = 0;
 			}
 		}
-
+		
 	}
 };
 
@@ -1547,7 +1526,7 @@ class province_goods_produced_text : public simple_text_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
 		auto province_id = retrieve<dcon::province_id>(state, parent);
-		set_text(state, text::format_float(economy::rgo_output(state, state.world.province_get_rgo(province_id), province_id), 3));
+		set_text(state, text::format_float(province::rgo_production_quantity(state, province_id, state.world.province_get_rgo(province_id)), 3));
 	}
 
 	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
@@ -1556,7 +1535,7 @@ public:
 		auto n = state.world.province_get_nation_from_province_ownership(p);
 
 		state.world.for_each_commodity([&](dcon::commodity_id c) {
-			auto production = economy::rgo_output(state, c, p);
+			auto production = province::rgo_production_quantity(state, p, c);
 
 			if(production < 0.0001f) {
 				return;
@@ -1580,7 +1559,7 @@ class province_income_text : public simple_text_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
 		auto province_id = retrieve<dcon::province_id>(state, parent);
-		set_text(state, text::format_money(economy::rgo_income(state, province_id)));
+		set_text(state, text::format_money(province::rgo_income(state, province_id)));
 	}
 
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
@@ -1593,7 +1572,7 @@ public:
 		auto n = state.world.province_get_nation_from_province_ownership(p);
 
 		state.world.for_each_commodity([&](dcon::commodity_id c) {
-			auto profit = economy::rgo_income(state, c, p);
+			auto profit = state.world.province_get_rgo_profit_per_good(p, c);
 
 			if(profit < 0.0001f) {
 				return;
@@ -1617,7 +1596,7 @@ class province_rgo_workers_text : public simple_text_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
 		auto province_id = retrieve<dcon::province_id>(state, parent);
-		set_text(state, text::prettify(int32_t(economy::rgo_employment(state, province_id))));
+		set_text(state, text::prettify(int32_t(province::land_employment(state, province_id))));
 	}
 
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
@@ -1648,8 +1627,10 @@ public:
 		text::close_layout_box(contents, row_1);
 
 		state.world.for_each_commodity([&](dcon::commodity_id c) {
-			auto current_employment = int64_t(economy::rgo_employment(state, c, p));
-			auto max_employment = int64_t(economy::rgo_max_employment(state, c, p));
+			auto rgo_employment = state.world.province_get_rgo_employment_per_good(p, c);
+			auto current_employment = int64_t(rgo_employment);
+			auto max_employment = int64_t(economy::rgo_max_employment(state, n, p, c));
+			auto expected_profit = economy::rgo_expected_worker_norm_profit(state, p, m, n, c);
 
 			if(max_employment < 1.f) {
 				return;
@@ -1661,12 +1642,15 @@ public:
 			employment_box.x_position += 120.f;
 			auto max_employment_box = base_box;
 			max_employment_box.x_position += 180.f;
+			auto expected_profit_box = base_box;
+			expected_profit_box.x_position += 250.f;
 
 			text::add_to_layout_box(state, contents, name_box, text::get_name_as_string(state, dcon::fatten(state.world, c)));
 
-
+			
 			text::add_to_layout_box(state, contents, employment_box, current_employment);
 			text::add_to_layout_box(state, contents, max_employment_box, max_employment);
+			text::add_to_layout_box(state, contents, expected_profit_box, text::format_money(expected_profit));
 
 			text::add_to_layout_box(state, contents, base_box, std::string(" "));
 			text::close_layout_box(contents, base_box);
@@ -1674,7 +1658,7 @@ public:
 
 		auto rgo_employment = state.world.province_get_subsistence_employment(p);
 		auto current_employment = int64_t(rgo_employment);
-		auto max_employment = int64_t(economy::subsistence_max_pseudoemployment(state, p));
+		auto max_employment = int64_t(economy::subsistence_max_pseudoemployment(state, n, p));
 		auto expected_profit = 0.f;
 
 		auto base_box = text::open_layout_box(contents);
@@ -1709,7 +1693,7 @@ class province_rgo_size_text : public simple_text_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
 		auto province_id = retrieve<dcon::province_id>(state, parent);
-		set_text(state, text::format_float(economy::rgo_max_employment(state, province_id), 2));
+		set_text(state, text::format_float(economy::rgo_total_effective_size(state, state.world.province_get_nation_from_province_ownership(province_id), province_id), 2));
 	}
 };
 
@@ -1740,16 +1724,14 @@ class factory_produced_text : public simple_text_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
 		auto factory_id = retrieve<dcon::factory_id>(state, parent);
-		set_text(state, text::format_float(state.world.factory_get_output(factory_id), 2));
+		set_text(state, text::format_float(state.world.factory_get_actual_production(factory_id), 2));
 	}
 };
 class factory_income_text : public simple_text_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
 		auto factory_id = retrieve<dcon::factory_id>(state, parent);
-		set_text(state, text::format_float(
-			economy::explain_last_factory_profit(state, factory_id).profit
-		, 2));
+		set_text(state, text::format_float(state.world.factory_get_full_profit(factory_id), 2));
 	}
 };
 class factory_workers_text : public simple_text_element_base {
@@ -1766,7 +1748,7 @@ public:
 	}
 	void on_update(sys::state& state) noexcept override {
 		auto factory_id = retrieve<dcon::factory_id>(state, parent);
-		set_text(state, text::format_float(economy::get_factory_level(state, factory_id)));
+		set_text(state, std::to_string(uint32_t(state.world.factory_get_level(factory_id))));
 	}
 };
 class factory_profit_text : public multiline_text_element_base {
@@ -1774,7 +1756,7 @@ public:
 	void on_update(sys::state& state) noexcept override {
 		auto content = retrieve<dcon::factory_id>(state, parent);
 
-		auto profit = economy::explain_last_factory_profit(state, content).profit;
+		auto profit = state.world.factory_get_full_profit(content);
 		bool is_positive = profit >= 0.f;
 		auto text = (is_positive ? "+" : "") + text::format_float(profit, 2);
 		// Create colour
@@ -1791,7 +1773,7 @@ class factory_income_image : public image_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
 		auto content = retrieve<dcon::factory_id>(state, parent);
-		float profit = economy::explain_last_factory_profit(state, content).profit;
+		float profit = state.world.factory_get_full_profit(content);
 
 		if(profit > 0.f) {
 			frame = 0;
@@ -1807,76 +1789,6 @@ public:
 	void on_update(sys::state& state) noexcept override {
 		auto content = retrieve<dcon::factory_id>(state, parent);
 		frame = economy::factory_priority(state, content);
-	}
-};
-
-
-inline void commodity_tooltip(sys::state& state, text::columnar_layout& contents, dcon::commodity_id c) {
-	auto box = text::open_layout_box(contents, 0);
-	text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, state.world.commodity_get_name(c)), text::text_color::yellow);
-	text::close_layout_box(contents, box);
-
-	// Commodity in pop needs
-	text::add_line_break_to_layout(state, contents);
-	box = text::open_layout_box(contents, 0);
-	text::localised_format_box(state, contents, box, std::string_view{ "commodity_consumption_header" });
-	text::close_layout_box(contents, box);
-
-	state.world.for_each_pop_type([&](dcon::pop_type_id pop_type) {
-		auto life_base = state.world.pop_type_get_life_needs(pop_type, c);
-		auto everyday_base = state.world.pop_type_get_everyday_needs(pop_type, c);
-		auto luxury_base = state.world.pop_type_get_luxury_needs(pop_type, c);
-
-		if(life_base > 0 || everyday_base > 0 || luxury_base > 0) {
-			box = text::open_layout_box(contents, 15);
-			text::localised_format_box(state, contents, box, std::string_view{ "commodity_consumed_by" });
-			text::add_to_layout_box(state, contents, box, std::string_view{ " " });
-			text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, state.world.pop_type_get_name(pop_type)), text::text_color::yellow);
-			text::add_to_layout_box(state, contents, box, std::string_view{ ": " });
-			text::add_to_layout_box(state, contents, box, text::fp_one_place{ life_base }, text::text_color::yellow);
-			text::add_to_layout_box(state, contents, box, std::string_view{ " / " });
-			text::add_to_layout_box(state, contents, box, text::fp_one_place{ everyday_base }, text::text_color::yellow);
-			text::add_to_layout_box(state, contents, box, std::string_view{ " / " });
-			text::add_to_layout_box(state, contents, box, text::fp_one_place{ luxury_base }, text::text_color::yellow);
-			text::close_layout_box(contents, box);
-
-		}
-	});
-
-	// Commodity in production chains
-	text::add_line_break_to_layout(state, contents);
-	box = text::open_layout_box(contents, 0);
-	text::localised_format_box(state, contents, box, std::string_view{ "commodity_production_header" });
-	text::close_layout_box(contents, box);
-
-	for (auto fid : state.world.in_factory_type) {
-		auto output = fid.get_output();
-		if(output != c)
-			continue;
-
-		auto outputamount = 0.f;
-		if (output == c)
-			outputamount = fid.get_output_amount();
-
-		auto inputamount = 0.f;
-		auto& inputs = fid.get_inputs();
-
-		for(uint32_t i = 0; i < economy::commodity_set::set_size; ++i) {
-			if(inputs.commodity_type[i] == c) {
-				inputamount = inputs.commodity_amounts[i];
-				break;
-			}
-		}
-
-		if(inputamount > 0 || outputamount > 0) {
-			box = text::open_layout_box(contents, 15);
-			text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, fid.get_name()), text::text_color::yellow);
-			text::add_to_layout_box(state, contents, box, std::string_view{ ": " });
-			text::add_to_layout_box(state, contents, box, text::fp_one_place{ inputamount }, text::text_color::red);
-			text::add_to_layout_box(state, contents, box, std::string_view{ " / " });
-			text::add_to_layout_box(state, contents, box, text::fp_one_place{ outputamount }, text::text_color::green);
-			text::close_layout_box(contents, box);
-		}
 	}
 };
 
@@ -1897,20 +1809,16 @@ public:
 		auto n = retrieve<dcon::nation_id>(state, parent);
 		auto p = retrieve<dcon::province_id>(state, parent);
 
-		commodity_tooltip(state, contents, com);
-		
+		auto box = text::open_layout_box(contents, 0);
+		text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, state.world.commodity_get_name(com)), text::text_color::yellow);
+		text::close_layout_box(contents, box);
 
 		// Nation modifiers
 		if(bool(n)) {
-			text::add_line_break_to_layout(state, contents);
-			auto box = text::open_layout_box(contents, 0);
-			text::localised_format_box(state, contents, box, std::string_view{ "national_modifiers" });
-			text::close_layout_box(contents, box);
-
 			auto commodity_mod_description = [&](float value, std::string_view locale_base_name, std::string_view locale_farm_base_name) {
 				if(value == 0.f)
 					return;
-				auto box = text::open_layout_box(contents, 15);
+				auto box = text::open_layout_box(contents, 0);
 				text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, state.world.commodity_get_name(com)), text::text_color::white);
 				text::add_space_to_layout_box(state, contents, box);
 				text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, state.world.commodity_get_is_mine(com) ? locale_base_name : locale_farm_base_name), text::text_color::white);
@@ -1924,45 +1832,45 @@ public:
 			commodity_mod_description(state.world.nation_get_rgo_goods_output(n, com), "tech_mine_output", "tech_farm_output");
 			commodity_mod_description(state.world.nation_get_rgo_size(n, com), "tech_mine_size", "tech_farm_size");
 		}
-		if(economy::commodity_get_factory_types_as_output(state, com).size() > 0) {
+		if(state.world.commodity_get_key_factory(com)) {
 			if(bool(n)) {
-				active_modifiers_description(state, contents, n, 15, sys::national_mod_offsets::factory_output, true);
+				active_modifiers_description(state, contents, n, 0, sys::national_mod_offsets::factory_output, true);
 			}
 			if(bool(p)) {
-				active_modifiers_description(state, contents, p, 15, sys::provincial_mod_offsets::local_factory_output, true);
+				active_modifiers_description(state, contents, p, 0, sys::provincial_mod_offsets::local_factory_output, true);
 			}
 			if(bool(n)) {
-				active_modifiers_description(state, contents, n, 15, sys::national_mod_offsets::factory_throughput, true);
+				active_modifiers_description(state, contents, n, 0, sys::national_mod_offsets::factory_throughput, true);
 			}
 			if(bool(p)) {
-				active_modifiers_description(state, contents, p, 15, sys::provincial_mod_offsets::local_factory_throughput, true);
+				active_modifiers_description(state, contents, p, 0, sys::provincial_mod_offsets::local_factory_throughput, true);
 			}
 		} else {
 			if(state.world.commodity_get_is_mine(com)) {
 				if(bool(n)) {
-					active_modifiers_description(state, contents, n, 15, sys::national_mod_offsets::mine_rgo_eff, true);
+					active_modifiers_description(state, contents, n, 0, sys::national_mod_offsets::mine_rgo_eff, true);
 				}
 				if(bool(p)) {
-					active_modifiers_description(state, contents, p, 15, sys::provincial_mod_offsets::mine_rgo_eff, true);
+					active_modifiers_description(state, contents, p, 0, sys::provincial_mod_offsets::mine_rgo_eff, true);
 				}
 				if(bool(n)) {
-					active_modifiers_description(state, contents, n, 15, sys::national_mod_offsets::mine_rgo_size, true);
+					active_modifiers_description(state, contents, n, 0, sys::national_mod_offsets::mine_rgo_size, true);
 				}
 				if(bool(p)) {
-					active_modifiers_description(state, contents, p, 15, sys::provincial_mod_offsets::mine_rgo_size, true);
+					active_modifiers_description(state, contents, p, 0, sys::provincial_mod_offsets::mine_rgo_size, true);
 				}
 			} else {
 				if(bool(n)) {
-					active_modifiers_description(state, contents, n, 15, sys::national_mod_offsets::farm_rgo_eff, true);
+					active_modifiers_description(state, contents, n, 0, sys::national_mod_offsets::farm_rgo_eff, true);
 				}
 				if(bool(p)) {
-					active_modifiers_description(state, contents, p, 15, sys::provincial_mod_offsets::farm_rgo_eff, true);
+					active_modifiers_description(state, contents, p, 0, sys::provincial_mod_offsets::farm_rgo_eff, true);
 				}
 				if(bool(n)) {
-					active_modifiers_description(state, contents, n, 15, sys::national_mod_offsets::farm_rgo_size, true);
+					active_modifiers_description(state, contents, n, 0, sys::national_mod_offsets::farm_rgo_size, true);
 				}
 				if(bool(p)) {
-					active_modifiers_description(state, contents, p, 15, sys::provincial_mod_offsets::farm_rgo_size, true);
+					active_modifiers_description(state, contents, p, 0, sys::provincial_mod_offsets::farm_rgo_size, true);
 				}
 			}
 		}
@@ -1974,7 +1882,7 @@ public:
 					for(const auto mod : list) {
 						if(mod.type != com || mod.amount == 0.f)
 							return;
-						auto box = text::open_layout_box(contents, 15);
+						auto box = text::open_layout_box(contents, 0);
 						if(!have_header) {
 							text::add_to_layout_box(state, contents, box, state.world.technology_get_name(tid), text::text_color::yellow);
 							text::add_line_break_to_layout_box(state, contents, box);
@@ -2003,7 +1911,7 @@ public:
 					for(const auto mod : list) {
 						if(mod.type != com || mod.amount == 0.f)
 							return;
-						auto box = text::open_layout_box(contents, 15);
+						auto box = text::open_layout_box(contents, 0);
 						if(!have_header) {
 							text::add_to_layout_box(state, contents, box, state.world.invention_get_name(iid), text::text_color::yellow);
 							text::add_line_break_to_layout_box(state, contents, box);
@@ -2019,7 +1927,7 @@ public:
 						text::add_to_layout_box(state, contents, box, (mod.amount > 0.f ? "+" : "") + text::format_percentage(mod.amount, 1), color);
 						text::close_layout_box(contents, box);
 					}
-};
+				};
 				commodity_invention_mod_description(state.world.invention_get_factory_goods_output(iid), "tech_output", "tech_output");
 				commodity_invention_mod_description(state.world.invention_get_rgo_goods_output(iid), "tech_mine_output", "tech_farm_output");
 				commodity_invention_mod_description(state.world.invention_get_rgo_size(iid), "tech_mine_size", "tech_farm_size");
@@ -2063,6 +1971,10 @@ public:
 				//Is the NF not optimal? Recolor it
 				if(fat_nf.get_promotion_type() == state.culture_definitions.clergy) {
 					if((fat_si.get_demographics(demographics::to_key(state, fat_nf.get_promotion_type())) / fat_si.get_demographics(demographics::total)) > state.defines.max_clergy_for_literacy) {
+						color = text::text_color::red;
+					}
+				} else if(fat_nf.get_promotion_type() == state.culture_definitions.bureaucrat) {
+					if(province::state_admin_efficiency(state, fat_si.id) >= 1.f) {
 						color = text::text_color::red;
 					}
 				}
@@ -2157,8 +2069,6 @@ public:
 
 class national_focus_window : public window_element_base {
 public:
-	dcon::state_instance_id provided;
-
 	void on_create(sys::state& state) noexcept override {
 		window_element_base::on_create(state);
 		auto start = make_element_by_type<window_element_base>(state, "focuscategory_start");
@@ -2193,15 +2103,6 @@ public:
 		if(payload.holds_type<close_focus_window_notification>()) {
 			set_visible(state, false);
 			return message_result::consumed;
-		}
-		if(provided) {
-			if(payload.holds_type<dcon::state_instance_id>()) {
-				payload = provided;
-				return message_result::consumed;
-			} else if(payload.holds_type<dcon::nation_id>()) {
-				payload = state.world.state_instance_get_nation_from_state_ownership(provided);
-				return message_result::consumed;
-			}
 		}
 		return window_element_base::get(state, payload);
 	}
@@ -2248,7 +2149,7 @@ public:
 class full_wg_icon : public image_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
-		auto content = retrieve<sys::full_wg>(state, parent).cb;
+		auto content = retrieve<military::full_wg>(state, parent).cb;
 		frame = state.world.cb_type_get_sprite_index(content) - 1;
 	}
 
@@ -2257,7 +2158,7 @@ public:
 	}
 
 	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
-		auto wg = retrieve<sys::full_wg>(state, parent);
+		auto wg = retrieve<military::full_wg>(state, parent);
 		text::add_line(state, contents, state.world.cb_type_get_name(wg.cb));
 
 		text::add_line_break_to_layout(state, contents);
@@ -2274,7 +2175,7 @@ public:
 	}
 };
 
-class overlapping_full_wg_icon : public listbox_row_element_base<sys::full_wg> {
+class overlapping_full_wg_icon : public listbox_row_element_base<military::full_wg> {
 public:
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
 		if(name == "wargoal_icon") {
@@ -2457,242 +2358,5 @@ class go_to_base_game_button : public button_element_base {
 		game_scene::switch_scene(state, game_scene::scene_id::in_game_basic);
 	}
 };
-
-inline void province_owner_rgo_commodity_tooltip(sys::state& state, text::columnar_layout& contents, dcon::province_id prov_id, dcon::commodity_id c) {
-	auto rgo_good = dcon::fatten(state.world, c);
-	auto nat_id = state.world.province_get_nation_from_province_ownership(prov_id);
-	auto sid = state.world.province_get_state_membership(prov_id);
-	auto market = state.world.state_instance_get_market_from_local_market(sid);
-	auto mobilization_impact = (state.world.nation_get_is_mobilized(nat_id) ? military::mobilization_impact(state, nat_id) : 1.f);
-
-	text::add_line(state, contents, "provinceview_goodsincome", text::variable_type::goods, rgo_good.get_name(), text::variable_type::value,
-					text::fp_currency{ economy::rgo_income(state, c, prov_id) },
-		text::variable_type::x, text::fp_two_places{ economy::rgo_output(state, c, prov_id) });
-
-	text::add_line(state, contents, "PROVINCEVIEW_EMPLOYMENT", text::variable_type::value, text::fp_two_places{ economy::rgo_employment(state, rgo_good, prov_id) });
-	auto target_employment = state.world.province_get_rgo_target_employment(prov_id, rgo_good);
-	auto satisfaction = state.world.province_get_labor_demand_satisfaction(prov_id, economy::labor::no_education);
-	text::add_line(state, contents, labour_type_to_employment_type_text_key(economy::labor::no_education), 15);
-	text::add_line(state, contents, "target_employment", text::variable_type::value, text::fp_one_place{ target_employment }, 15);
-	text::add_line(state, contents, "employment_satisfaction", text::variable_type::value, text::fp_percentage{ satisfaction }, 15);
-	auto wage = state.world.province_get_labor_price(prov_id, economy::labor::no_education);
-	text::add_line(state, contents, "wage", text::variable_type::value, text::fp_one_place{ wage }, 15);
-
-	text::add_line(state, contents, "provinceview_max_employment", text::variable_type::value, text::fp_two_places{ economy::rgo_max_employment(state, rgo_good, prov_id) });
-	{
-		auto box = text::open_layout_box(contents, 0);
-		text::substitution_map sub_map;
-		auto const production = economy::rgo_output(state, rgo_good, prov_id);
-		text::add_to_substitution_map(sub_map, text::variable_type::curr, text::fp_two_places{ production });
-		text::localised_format_box(state, contents, box, std::string_view("production_output_goods_tooltip2"), sub_map);
-		text::localised_format_box(state, contents, box, std::string_view("production_output_explanation"));
-		text::close_layout_box(contents, box);
-	}
-
-	text::add_line_break_to_layout(state, contents);
-
-	text::add_line(state, contents, std::string_view("production_base_output_goods_tooltip"), text::variable_type::base, text::fp_two_places{ economy::rgo_potential_output(state, rgo_good, prov_id) });
-
-	{
-		auto box = text::open_layout_box(contents, 0);
-		bool const is_mine = state.world.commodity_get_is_mine(rgo_good);
-		auto const efficiency = 1.0f +
-			state.world.province_get_modifier_values(prov_id,
-					is_mine ? sys::provincial_mod_offsets::mine_rgo_eff : sys::provincial_mod_offsets::farm_rgo_eff) +
-			state.world.nation_get_modifier_values(nat_id,
-					is_mine ? sys::national_mod_offsets::mine_rgo_eff : sys::national_mod_offsets::farm_rgo_eff);
-		text::localised_format_box(state, contents, box, std::string_view("production_output_efficiency_tooltip"));
-		text::add_to_layout_box(state, contents, box, text::fp_percentage{ efficiency }, efficiency >= 0.0f ? text::text_color::green : text::text_color::red);
-		text::close_layout_box(contents, box);
-	}
-
-	text::add_line_break_to_layout(state, contents);
-
-	{
-		auto box = text::open_layout_box(contents, 0);
-		auto const throughput = 1.0f + state.world.province_get_modifier_values(prov_id, sys::provincial_mod_offsets::local_rgo_throughput) +
-			state.world.nation_get_modifier_values(nat_id, sys::national_mod_offsets::rgo_throughput);
-		text::localised_format_box(state, contents, box, std::string_view("production_throughput_efficiency_tooltip"));
-		text::add_to_layout_box(state, contents, box, text::fp_percentage{ throughput }, throughput >= 0.0f ? text::text_color::green : text::text_color::red);
-
-		text::close_layout_box(contents, box);
-	}
-
-	auto inputs = economy::rgo_calculate_actual_efficiency_inputs(state, nat_id, market, prov_id, c, mobilization_impact);
-	for(uint32_t i = 0; i < economy::commodity_set::set_size; ++i) {
-		if(inputs.commodity_type[i]) {
-			if(i == 0) {
-				text::add_line(state, contents, "province_rgo_efficiency_inputs");
-			}
-			auto input_c = dcon::fatten(state.world, inputs.commodity_type[i]);
-			text::add_line(state, contents, "province_rgo_efficiency_input", text::variable_type::good, input_c.get_name(), text::variable_type::value, text::fp_two_places{ inputs.commodity_amounts[i] });
-		} else {
-			break;
-		}
-	}
-};
-
-void factory_stats_tooltip(sys::state& state, text::columnar_layout& contents, dcon::factory_id fid);
-
-inline void factory_construction_tooltip(sys::state& state, text::columnar_layout& contents, dcon::factory_construction_id fcid) {
-	auto fat_fcid = dcon::fatten(state.world, fcid);
-	auto ftid = state.world.factory_construction_get_type(fcid);
-
-	float total = 0.0f;
-	float purchased = 0.0f;
-	auto& goods = state.world.factory_type_get_construction_costs(ftid);
-
-	float factory_mod = economy::factory_build_cost_multiplier(state, fat_fcid.get_nation(), fat_fcid.get_province(), fat_fcid.get_is_pop_project());
-	float refit_discount = (fat_fcid.get_refit_target()) ? state.defines.alice_factory_refit_cost_modifier : 1.0f;
-	auto market = state.world.state_instance_get_market_from_local_market(fat_fcid.get_province().get_state_membership());
-
-	text::add_line(state, contents, state.world.factory_type_get_name(fat_fcid.get_type()));
-
-	if(fat_fcid.get_is_pop_project()) {
-		text::add_line(state, contents, "pop_project");
-	}
-	else {
-		text::add_line(state, contents, "state_project");
-	}
-
-	text::add_line(state, contents, "alice_construction_cost");
-
-	// List factory type construction costs
-	for(uint32_t i = 0; i < economy::commodity_set::set_size; ++i) {
-		if(goods.commodity_type[i] && goods.commodity_amounts[i] > 0.0f) {
-
-			auto commodity_price = state.world.market_get_price(market, goods.commodity_type[i]);
-			auto amount = goods.commodity_amounts[i] * factory_mod * refit_discount;
-			total += amount * commodity_price;
-			purchased += fat_fcid.get_purchased_goods().commodity_amounts[i] * commodity_price;
-
-			text::substitution_map m;
-			text::add_to_substitution_map(m, text::variable_type::name, state.world.commodity_get_name(goods.commodity_type[i]));
-			text::add_to_substitution_map(m, text::variable_type::val, text::fp_currency{ commodity_price });
-			text::add_to_substitution_map(m, text::variable_type::need, text::fp_four_places{ amount });
-			text::add_to_substitution_map(m, text::variable_type::cost, text::fp_currency{ commodity_price * amount });
-			auto box = text::open_layout_box(contents, 0);
-			text::localised_format_box(state, contents, box, "alice_factory_input_item", m);
-			text::close_layout_box(contents, box);
-		}
-	}
-
-	text::add_line_break_to_layout(state, contents);
-	auto progress = total > 0.0f ? purchased / total : 0.0f;
-	text::add_line(state, contents, "alice_factory_construction_explain_3", text::variable_type::x, text::fp_currency{ purchased });
-	text::add_line(state, contents, "alice_factory_construction_explain_4", text::variable_type::x, text::fp_currency{ total });
-	text::add_line(state, contents, "alice_factory_construction_explain_5", text::variable_type::x, text::fp_percentage{ progress });
-};
-
-inline void province_building_effect_tooltip(sys::state& state, text::columnar_layout& contents, dcon::province_id p, economy::province_building_type bt, float level = 1.f) {
-	auto def = state.economy_definitions.building_definitions[uint8_t(bt)];
-	modifier_description(state, contents, state.economy_definitions.building_definitions[uint8_t(bt)].province_modifier, 0, level);
-	// Since trade accounts for naval bases level separately, show special case for trade attractiveness for them
-	if(bt == economy::province_building_type::naval_base) {
-		auto box = text::open_layout_box(contents, 0);
-		text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "alice_trade_attractiveness"), text::text_color::white);
-		text::add_to_layout_box(state, contents, box, std::string_view{ ":" }, text::text_color::white);
-		text::add_space_to_layout_box(state, contents, box);
-		text::add_to_layout_box(state, contents, box, text::fp_percentage{ nations::naval_base_level_to_market_attractiveness * level }, text::text_color::green);
-		text::close_layout_box(contents, box);
-	}
-	else if(bt == economy::province_building_type::railroad) {
-		auto box = text::open_layout_box(contents, 0);
-		text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "infrastructure"), text::text_color::white);
-		text::add_to_layout_box(state, contents, box, std::string_view{ ":" }, text::text_color::white);
-		text::add_space_to_layout_box(state, contents, box);
-		text::add_to_layout_box(state, contents, box, text::fp_percentage{ def.infrastructure }, text::text_color::green);
-		text::close_layout_box(contents, box);
-	}
-}
-
-inline void province_building_tooltip(sys::state& state, text::columnar_layout& contents, dcon::province_id p, economy::province_building_type bt) {
-	auto level = state.world.province_get_building_level(p, uint8_t(bt));
-
-	text::add_line(state, contents, state.lookup_key(economy::province_building_type_get_name(bt)));
-	text::add_line(state, contents, "alice_building_level", text::variable_type::val, level);
-	text::add_line_break_to_layout(state, contents);
-
-	if(level > 0) {
-		text::add_line(state, contents, "alice_building_modifier");
-		province_building_effect_tooltip(state, contents, p, bt, level);
-	}
-};
-
-inline void province_building_construction_tooltip(sys::state& state, text::columnar_layout& contents, dcon::province_id p, economy::province_building_type bt) {
-	text::add_line(state, contents, state.lookup_key(economy::province_building_type_get_name(bt)));
-	text::add_line_break_to_layout(state, contents);
-
-	text::add_line(state, contents, "alice_new_building_modifier");
-	province_building_effect_tooltip(state, contents, p, bt);
-
-	text::add_line_break_to_layout(state, contents);
-	text::add_line(state, contents, "alice_building_conditions");
-	int32_t current_lvl = state.world.province_get_building_level(p, uint8_t(bt));
-	int32_t max_local_lvl = state.world.nation_get_max_building_level(state.local_player_nation, uint8_t(bt));
-	if (bt == economy::province_building_type::fort) {
-		text::add_line_with_condition(state, contents, "fort_build_tt_1", state.world.province_get_nation_from_province_control(p) == state.local_player_nation);
-		text::add_line_with_condition(state, contents, "fort_build_tt_2", !military::province_is_under_siege(state, p));
-
-		int32_t min_build = int32_t(state.world.province_get_modifier_values(p, sys::provincial_mod_offsets::min_build_fort));
-		text::add_line_with_condition(state, contents, "fort_build_tt_3", (max_local_lvl - current_lvl - min_build > 0), text::variable_type::x, int64_t(current_lvl), text::variable_type::n, int64_t(min_build), text::variable_type::y, int64_t(max_local_lvl));
-
-	} else if (bt == economy::province_building_type::naval_base) {
-		text::add_line_with_condition(state, contents, "fort_build_tt_1", state.world.province_get_nation_from_province_control(p) == state.local_player_nation);
-		text::add_line_with_condition(state, contents, "fort_build_tt_2", !military::province_is_under_siege(state, p));
-		text::add_line_with_condition(state, contents, "nb_build_tt_1", state.world.province_get_is_coast(p));
-
-		int32_t min_build = int32_t(state.world.province_get_modifier_values(p, sys::provincial_mod_offsets::min_build_naval_base));
-
-		auto si = state.world.province_get_state_membership(p);
-		text::add_line_with_condition(state, contents, "nb_build_tt_2", current_lvl > 0 || !si.get_naval_base_is_taken());
-
-		text::add_line_with_condition(state, contents, "fort_build_tt_3", (max_local_lvl - current_lvl - min_build > 0), text::variable_type::x, int64_t(current_lvl), text::variable_type::n, int64_t(min_build), text::variable_type::y, int64_t(max_local_lvl));
-
-	} else {
-		text::add_line_with_condition(state, contents, "fort_build_tt_1", state.world.province_get_nation_from_province_control(p) == state.local_player_nation);
-		text::add_line_with_condition(state, contents, "fort_build_tt_2", !military::province_is_under_siege(state, p));
-
-		auto rules = state.world.nation_get_combined_issue_rules(state.local_player_nation);
-		text::add_line_with_condition(state, contents, "rr_build_tt_1", (rules & issue_rule::build_railway) != 0);
-
-		int32_t min_build = 0;
-		if (bt == economy::province_building_type::railroad) {
-			min_build = int32_t(state.world.province_get_modifier_values(p, sys::provincial_mod_offsets::min_build_railroad));
-		} else if (bt == economy::province_building_type::bank) {
-			min_build = int32_t(state.world.province_get_modifier_values(p, sys::provincial_mod_offsets::min_build_bank));
-		} else if (bt == economy::province_building_type::university) {
-			min_build = int32_t(state.world.province_get_modifier_values(p, sys::provincial_mod_offsets::min_build_university));
-		}
-		text::add_line_with_condition(state, contents, "fort_build_tt_3", (max_local_lvl - current_lvl - min_build > 0), text::variable_type::x, int64_t(current_lvl), text::variable_type::n, int64_t(min_build), text::variable_type::y, int64_t(max_local_lvl));
-	}
-
-	text::add_line_break_to_layout(state, contents);
-	text::add_line(state, contents, "alice_province_building_build");
-
-	text::add_line_break_to_layout(state, contents);
-	text::add_line(state, contents, "alice_construction_cost");
-
-	// Construction cost goods breakdown
-	float factor = economy::build_cost_multiplier(state, p, false);
-	auto constr_cost = state.economy_definitions.building_definitions[uint8_t(bt)].cost;
-
-	for(uint32_t i = 0; i < economy::commodity_set::set_size; ++i) {
-		auto box = text::open_layout_box(contents, 0);
-		auto cid = constr_cost.commodity_type[i];
-
-		if(!cid) {
-			break;
-		}
-		std::string padding = cid.index() < 10 ? "0" : "";
-		std::string description = "@$" + padding + std::to_string(cid.index());
-		text::add_unparsed_text_to_layout_box(state, contents, box, description);
-		text::add_to_layout_box(state, contents, box, state.world.commodity_get_name(constr_cost.commodity_type[i]));
-		text::add_to_layout_box(state, contents, box, std::string_view{ ": " });
-		text::add_to_layout_box(state, contents, box, text::fp_one_place{ constr_cost.commodity_amounts[i] * factor });
-		text::close_layout_box(contents, box);
-	}
-};
-
 
 } // namespace ui

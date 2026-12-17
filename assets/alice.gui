@@ -1,133 +1,4 @@
 guiTypes = {
-	guiButtonType = {
-		name = "observer_button"
-		extends = "lobby"
-		position = { x = 28 y = -200 }
-		quadTextureSprite ="GFX_button_standard_144"	
-		buttonText = "alice_observer_btn_text"
-		buttonFont = "vic_18_black"
-		Orientation = "LOWER_LEFT"
-	}
-	guiButtonType = {
-		name = "gamerules_button"
-		extends = "lobby"
-		position = { x = 400 y = -60 }
-		quadTextureSprite ="GFX_button_standard_144"	
-		buttonText = "alice_gamerules_btn_text"
-		buttonFont = "vic_18_black"
-		Orientation = "LOWER_LEFT"
-	}
-
-	instantTextBoxType = { 
-			name = "state_location_name"
-			extends = "state_info"
-			position = { x = 175 y = 4 }
-			font = "vic_22"
-			maxWidth = 140
-			maxHeight = 16	
-			format = left
-			fixedsize = yes
-		}
-
-
-
-
-		windowType = {
-		name = "disband_window"
-		backGround="Background"
-		position = { x=-250 y=-140 }	
-		size = { x=500 y=280 }
-		orientation="CENTER"
-		moveable = 1
-		dontRender = ""
-		horizontalBorder= ""
-		verticalBorder= ""
-		fullScreen = no
-		
-		guiButtonType = {
-			name = "Background"	
-			quadTextureSprite ="SandboxFloaterBackground"
-			tooltip = ""	
-			tooltipText =""
-			delayedTooltipText = ""
-		}
-		
-		iconType =
-		{
-			name ="default_popup_banner"
-			spriteType = "GFX_default_popup_banner"
-			position = { x= -7 y = 42 }
-			Orientation = "UPPER_LEFT"
-		}
-		
-		instantTextBoxType = {
-				name = "Title"
-				position = { x = 0 y = 50 }
-				textureFile = ""
-				font = "vic_22_bl"
-				borderSize = {x = 4 y = 8}
-				maxWidth = 500
-				maxHeight = 32
-
-				format = centre
-			}
-		
-		instantTextBoxType = {
-				name = "Description"
-				position = { x = 70 y = 90 }
-				textureFile = ""
-				font = "vic_18"
-				borderSize = {x = 4 y = 8}	
-				maxWidth = 360
-				maxHeight = 200	
-				fixedsize = yes
-	
-				format = centre
-			}
-		
-		
-		
-		guiButtonType = {
-			name = "AgreeButton"
-			position = { x=328 y =220}
-			quadTextureSprite ="GFX_button_standard_144"
-			tooltip = ""
-			tooltipText =""
-			delayedTooltipText = ""
-			buttonText = "OK"
-			buttonFont = "vic_18_black"
-			shortcut = "ENTER"
-		}
-
-
-		guiButtonType = {
-			name = "DeclineButton"
-			position = { x=25 y =220}
-			quadTextureSprite ="GFX_button_standard_144"
-			tooltip = ""
-			tooltipText =""
-			delayedTooltipText = ""
-			buttonText = "CANCEL"
-			buttonFont = "vic_18_black"
-			shortcut = "ESCAPE"
-		}
-		
-	}
-	iconType = {
-			name = "original_defender"
-			position = { x = 410 y = 0 }
-			extends = "diplomacy_war_info"
-			spriteType = "GFX_flag_tiny"
-	}
-	iconType = {
-			name = "original_attacker"
-			position = { x = 157 y = 0 }
-			extends = "diplomacy_war_info"
-			spriteType = "GFX_flag_tiny"
-			
-	}
-
-			
 	iconType = {
         name = "gfx_storage_unit_types"
         spriteType = "GFX_unit_strip"
@@ -276,6 +147,22 @@ guiTypes = {
 			guiButtonType = {
 				name = "fonts_checkbox"
 				position = { 167 99 }
+				quadTextureSprite = "GFX_checkbox_default"
+			}
+			# Fog of War (Y/N)
+			instantTextBoxType = {
+				name = "fow_label"
+				position = { 78 124 }
+				text = "fow_label"
+				font = "Arial16"
+				borderSize = { 0 0}
+				maxsize = { 236 18 }
+				orientation = "UPPER_LEFT"
+				format = left
+			}
+			checkboxType = {
+				name = "fow_checkbox"
+				position = { 51 123 }
 				quadTextureSprite = "GFX_checkbox_default"
 			}
 			# Dynamic railroads (Y/N)
@@ -567,53 +454,22 @@ guiTypes = {
 				quadTextureSprite = "option_next"
 			}
 
-			# graphic details
+			# 3D Models (Y/N)
 			instantTextBoxType = {
-				position = { 58 348 }
-				name = "graphics_details_label"
+				name = "render_models_label"
+				position = { 78 346 }
+				text = "render_models_label"
 				font = "Arial16"
 				borderSize = { 0 0}
 				maxsize = { 236 18 }
-				text = "graphics_details_label"
 				orientation = "UPPER_LEFT"
 				format = left
 			}
-			instantTextBoxType = {
-				position = { 216 348 }
-				name = "graphics_details_value"
-				font = "Arial14"
-				borderSize = { 0 0 }
-				maxsize = { 72 18 }
-				orientation = "UPPER_LEFT"
-				format = center
+			checkboxType = {
+				name = "render_models_checkbox"
+				position = { 51 346 }
+				quadTextureSprite = "GFX_checkbox_default"
 			}
-			guiButtonType = {
-				name = "graphics_details_left"
-				position = { 186 344 }
-				quadTextureSprite = "option_prev"
-			}
-			guiButtonType = {
-				name = "graphics_details_right"
-				position = { 289 344 }
-				quadTextureSprite = "option_next"
-			}
-
-			# 3D Models (Y/N)
-			#instantTextBoxType = {
-			#	name = "render_models_label"
-			#	position = { 78 346 }
-			#	text = "render_models_label"
-			#	font = "Arial16"
-			#	borderSize = { 0 0}
-			#	maxsize = { 236 18 }
-			#	orientation = "UPPER_LEFT"
-			#	format = left
-			#}
-			#checkboxType = {
-			#	name = "render_models_checkbox"
-			#	position = { 51 346 }
-			#	quadTextureSprite = "GFX_checkbox_default"
-			#}
 
 			# Black map font (Y/N)
 			instantTextBoxType = {
@@ -651,22 +507,6 @@ guiTypes = {
 				position = { -32 0 }
 				Orientation = "UPPER_RIGHT"
 				shortcut = "ESCAPE"
-			}
-			# unit disband confirmation setting
-			instantTextBoxType = {
-				name = "disband_confirmation_label"
-				position = { 78 96 }
-				text = "disband_confirmation_label"
-				font = "Arial16"
-				borderSize = { 0 0}
-				maxsize = { 236 18 }
-				orientation = "UPPER_LEFT"
-				format = left
-			}
-			guiButtonType = {
-				name = "disband_confirmation_checkbox"
-				position = { 51 95 }
-				quadTextureSprite = "GFX_checkbox_default"
 			}
 			# Tooltip hovering style
 			instantTextBoxType = {
@@ -1410,21 +1250,6 @@ guiTypes = {
 			position = { 245  42 }
 			Orientation = "UPPER_LEFT"
 		}
-
-		instantTextBoxType = {
-			name = "unitattrition"
-			position = { x = 260  y = 43 }
-			textureFile = ""
-			font = "Arial12_black"
-			borderSize = {x = 0 y = 0}
-			text = "17"	
-			maxWidth = 40
-			maxHeight = 17	
-			format = right
-		}
-
-
-
 		iconType = {
 			name = "org_bar"
 			spriteType = "GFX_morale_progress"
@@ -1642,12 +1467,6 @@ guiTypes = {
 				spriteType = "GFX_alice_small_unit_frames"
 				position = { 0 0 }
 			}
-			iconType = {
-				name ="small_attrition_icon"
-				spriteType = "GFX_unit_attr"
-				position = { 65 14 }
-				Orientation = "UPPER_LEFT"
-			}
 			instantTextBoxType={
 				position = { 34 4 }
 				name = "strength"
@@ -1691,12 +1510,6 @@ guiTypes = {
 			size = { 1 1 }
 			moveable = 0
 			Orientation = "UPPER_LEFT"
-
-			iconType = {
-				name = "map_general"
-				spriteType = "GFX_alice_map_general"
-				position = { 4 0 }
-			}
 
 			iconType = {
 				name ="frame_bg"
@@ -2580,30 +2393,6 @@ guiTypes = {
 				format = left
 				spacing = 1.0
 			}
-			instantTextBoxType = {
-				name = "reinforcement_info_txt"
-				position = { 16 65 }
-				textureFile = ""
-				font = "vic_22_black"
-				borderSize = { 0 0}
-				maxsize = { 50 32 }
-				fixedsize = yes
-			}
-			iconType = {
-				name ="reserve_icon"
-				spriteType = "GFX_topbar_manpower"
-				position = {  10 90 }
-				Orientation = "UPPER_LEFT"
-			}
-			instantTextBoxType = {
-				name = "reserve_reg_info"
-				position = { 42 95 }
-				textureFile = ""
-				font = "vic_22_black"
-				borderSize = { 0 0}
-				maxsize = { 50 32 }
-				fixedsize = yes
-			}
 
 			iconType = {
 				name ="morale"
@@ -2726,30 +2515,6 @@ guiTypes = {
 				format = left
 				spacing = 1.0
 			}
-			instantTextBoxType = {
-				name = "reinforcement_info_txt"
-				position = { 16 65 }
-				textureFile = ""
-				font = "vic_22_black"
-				borderSize = { 0 0}
-				maxsize = { 50 32 }
-				fixedsize = yes
-			}
-			iconType = {
-				name ="reserve_icon"
-				spriteType = "GFX_topbar_manpower"
-				position = {  10 90 }
-				Orientation = "UPPER_LEFT"
-			}
-			instantTextBoxType = {
-				name = "reserve_reg_info"
-				position = { 42 95 }
-				textureFile = ""
-				font = "vic_22_black"
-				borderSize = { 0 0}
-				maxsize = { 50 32 }
-				fixedsize = yes
-			}
 			iconType = {
 				name ="morale"
 				spriteType = "GFX_combat_org_progress"
@@ -2829,276 +2594,11 @@ guiTypes = {
 			}
 		}
 	}
-	
-	windowType = {
-		name = "ship_unit"
-		backGround=""
-		position = { x=0 y=0 }	
-		size = { x=166 y=63 }
-		moveable = 0
-		dontRender = ""
-		horizontalBorder= ""
-		verticalBorder= ""
-		fullScreen = no
-		
-
-		guiButtonType = {
-			name = "bg"
-			position = { x=0 y=1 }
-			quadTextureSprite ="GFX_naval_combat_slot_bg"	
-			buttonText = ""
-			buttonFont = "vic_18_black"
-			clicksound = click
-			Orientation = "UPPER_LEFT"
-		}
-
-		iconType = {
-			name ="highlight"
-			spriteType = "GFX_naval_combat_slot_highlight"
-			position = { x=0 y=1 }
-			Orientation = "UPPER_LEFT"
-		}
-
-		windowType = {
-			name = "left_slot"
-			position = { x=0 y=18 }	
-			size = { x=33 y=28 }
-			moveable = 0
-
-			# Toggled in code dependly on current stance
-			guiButtonType = {
-				name ="attacker_icon_normal"
-				spriteType = "GFX_naval_combat_unit_normal_L"
-				position = { x=4 y=-3 }
-				Orientation = "UPPER_LEFT"
-			}
-			guiButtonType = {
-				name ="attacker_icon_attacking"
-				spriteType = "GFX_naval_combat_unit_attack_L"
-				position = { x=4 y=-3 }
-				Orientation = "UPPER_LEFT"
-			}
-			guiButtonType = {
-				name ="attacker_icon_sunk"
-				spriteType = "GFX_naval_combat_unit_sunk_L"
-				position = { x=4 y=-3 }
-				Orientation = "UPPER_LEFT"
-			}
-			guiButtonType = {
-				name ="attacker_icon_retreat"
-				spriteType = "GFX_naval_combat_unit_retreat_L"
-				position = { x=4 y=-3 }
-				Orientation = "UPPER_LEFT"
-			}
-			guiButtonType = {
-				name ="attacker_icon_disengaged"
-				spriteType = "GFX_naval_combat_unit_disengaged_L"
-				position = { x=4 y=-3 }
-				Orientation = "UPPER_LEFT"
-			}
-			guiButtonType = {
-				name ="seeking_target"
-				spriteType = "GFX_naval_combat_seek_target"
-				position = { x=0 y=-3 }
-				Orientation = "UPPER_LEFT"
-			}
-
-			# Str/Org
-			iconType = {
-				name ="str"
-				spriteType = "GFX_naval_combat_bar_str"
-				position = { x=8 y=20 }
-				Orientation = "UPPER_LEFT"
-				rotation = 1.5708
-			}
-			iconType = {
-				name ="org"
-				spriteType = "GFX_naval_combat_bar_org"
-				position = { x=4 y=20 }
-				Orientation = "UPPER_LEFT"
-				rotation = 1.5708
-			}
-			
-			iconType = {
-				name ="mini_frame_str"
-				spriteType = "GFX_naval_combat_bar_mini_frame"
-				position = { x=0 y=2 }
-				Orientation = "UPPER_LEFT"
-			}
-			
-			iconType = {
-				name ="mini_frame_org"
-				spriteType = "GFX_naval_combat_bar_mini_frame"
-				position = { x=4 y=2 }
-				Orientation = "UPPER_LEFT"
-			}
-		}
-		
-		windowType = {
-			name = "right_slot"
-			position = { x=130 y=18 }	
-			size = { x=33 y=28 }
-			moveable = 0
-
-			# Toggled in code dependly on current stance
-			guiButtonType = {
-				name ="attacker_icon_normal"
-				spriteType = "GFX_naval_combat_unit_normal_R"
-				position = { x=-4 y=-3 }
-				Orientation = "UPPER_LEFT"
-			}
-			guiButtonType = {
-				name ="attacker_icon_attacking"
-				spriteType = "GFX_naval_combat_unit_attack_R"
-				position = { x=-4 y=-3 }
-				Orientation = "UPPER_LEFT"
-			}
-			guiButtonType = {
-				name ="attacker_icon_sunk"
-				spriteType = "GFX_naval_combat_unit_sunk_R"
-				position = { x=-4 y=-3 }
-				Orientation = "UPPER_LEFT"
-			}
-			guiButtonType = {
-				name ="attacker_icon_retreat"
-				spriteType = "GFX_naval_combat_unit_retreat_R"
-				position = { x=-4 y=-3 }
-				Orientation = "UPPER_LEFT"
-			}
-			guiButtonType = {
-				name ="attacker_icon_disengaged"
-				spriteType = "GFX_naval_combat_unit_disengaged_R"
-				position = { x=-4 y=-3 }
-				Orientation = "UPPER_LEFT"
-			}
-			guiButtonType = {
-				name ="seeking_target"
-				spriteType = "GFX_naval_combat_seek_target"
-				position = { x=-4 y=-3 }
-				Orientation = "UPPER_LEFT"
-			}
-
-			# Str/Org
-			iconType = {
-				name ="str"
-				spriteType = "GFX_naval_combat_bar_str"
-				position = { x=35 y=20 }
-				Orientation = "UPPER_LEFT"
-				rotation = 1.5708
-			}
-			iconType = {
-				name ="org"
-				spriteType = "GFX_naval_combat_bar_org"
-				position = { x=31 y=20 }
-				Orientation = "UPPER_LEFT"
-				rotation = 1.5708
-			}
-			
-			iconType = {
-				name ="mini_frame_str"
-				spriteType = "GFX_naval_combat_bar_mini_frame"
-				position = { x=26 y=2 }
-				Orientation = "UPPER_LEFT"
-			}
-			
-			iconType = {
-				name ="mini_frame_org"
-				spriteType = "GFX_naval_combat_bar_mini_frame"
-				position = { x=30 y=2 }
-				Orientation = "UPPER_LEFT"
-			}
-		}
-
-		# Attacker name
-		instantTextBoxType = {
-			name = "attacker_name"
-			position = { x=3 y=2 }
-			format = left
-			textureFile = ""
-			font = "Arial12_black"
-			borderSize = {x = 0 y = 0}
-			text = ""
-			maxWidth = 80
-			maxHeight = 16
-			Orientation = "UPPER_LEFT"
-			fixedsize = yes
-		}
-		# Defender name
-		instantTextBoxType = {
-			name = "defender_name"
-			position = { x=75 y=2 }
-			format = right
-			textureFile = ""
-			font = "Arial12_black"
-			borderSize = {x = 0 y = 0}
-			text = ""
-			maxWidth = 84
-			maxHeight = 16
-			Orientation = "UPPER_LEFT"
-			fixedsize = yes
-		}
-		# Attacker flag
-		instantTextBoxType = {
-			name = "attacker_flag"
-			position = { x=2 y=46 }
-			format = left
-			textureFile = ""
-			font = "Arial12_black"
-			borderSize = {x = 0 y = 0}
-			text = ""
-			maxWidth = 166
-			maxHeight = 16
-			Orientation = "UPPER_LEFT"
-			fixedsize = yes
-		}
-		# Defender flag
-		instantTextBoxType = {
-			name = "defender_flag"
-			position = { x=-1 y=46 }
-			format = right
-			textureFile = ""
-			font = "Arial12_black"
-			borderSize = {x = 0 y = 0}
-			text = ""
-			maxWidth = 166
-			maxHeight = 16
-			Orientation = "UPPER_LEFT"
-			fixedsize = yes
-		}
-		# Status
-		instantTextBoxType = {
-			name = "status"
-			position = { x=1 y=48 }
-			format = center
-			textureFile = ""
-			font = "Arial12_black"
-			borderSize = {x = 0 y = 0}
-			text = ""
-			maxWidth = 164
-			maxHeight = 16
-			Orientation = "UPPER_LEFT"
-			fixedsize = yes
-		}
-
-		# Range icon offset together with ship
-		iconType = {
-			name ="range_R"
-			spriteType = "GFX_naval_combat_range_R"
-			position = { x=136 y=20 }
-			Orientation = "UPPER_LEFT"
-		}
-		iconType = {
-			name ="range_L"
-			spriteType = "GFX_naval_combat_range_L"
-			position = { x=14 y=20 }
-			Orientation = "UPPER_LEFT"
-		}
-	}
 
 	windowType = {
 		name = "alice_naval_combat"
 		backGround=""
-		position = { 0 -536 }
+		position = { 0 -176 }
 		size = { 512 512 }
 		moveable = 0
 		fullScreen = no
@@ -3107,11 +2607,12 @@ guiTypes = {
 		# Background image
 		iconType = {
 			name ="combat_bg"
-			spriteType = "GFX_naval_combat_bg"
+			spriteType = "GFX_alice_naval_combat_bg"
 			position = {  0 -75 }
 			Orientation = "UPPER_LEFT"
 		}
-		
+
+
 		instantTextBoxType = {
 			name = "label_battlename"
 			position = { 3 -47 }
@@ -3247,14 +2748,7 @@ guiTypes = {
 				spriteType = "GFX_naval_combat_unit_normal_L"
 				position = { 118 138 }
 				Orientation = "UPPER_LEFT"
-				frame = 5
-			}
-			iconType = {
-				name ="stacking_penalty_icon"
-				spriteType = "GFX_alice_unit_status"
-				position = { 30 85 }
-				Orientation = "UPPER_LEFT"
-				frame = 5
+				frame = 3
 			}
 
 			instantTextBoxType = {
@@ -3288,18 +2782,6 @@ guiTypes = {
 				maxsize = { 27 32 }
 				fixedsize = no
 				format = right
-			}
-			listboxType = 
-			{
-				name ="slots_list"
-				position = { x=0 y=205 }
-				backGround=""
-				size = { x=166 y=315 }
-				Orientation = "UPPER_LEFT"
-				horizontal = no
-				spacing = 0
-				scrollbartype = "standardlistbox_slider"
-				borderSize = {x = 0 y = 0}
 			}
 
 		}
@@ -3417,13 +2899,6 @@ guiTypes = {
 				Orientation = "UPPER_LEFT"
 				frame = 3
 			}
-			iconType = {
-				name ="stacking_penalty_icon"
-				spriteType = "GFX_alice_unit_status"
-				position = { 40 85 }
-				Orientation = "UPPER_LEFT"
-				frame = 5
-			}
 
 			instantTextBoxType = {
 				name = "big_ship_value"
@@ -3455,19 +2930,6 @@ guiTypes = {
 				maxsize = { 27 32 }
 				fixedsize = no
 				format = right
-			}
-			
-			listboxType = 
-			{
-				name ="slots_list"
-				position = { x=2 y=205 }
-				backGround=""
-				size = { x=166 y=315 }
-				Orientation = "UPPER_LEFT"
-				horizontal = no
-				spacing = 0
-				scrollbartype = "standardlistbox_slider"
-				borderSize = {x = 0 y = 0}
 			}
 
 		}
@@ -5060,68 +4522,18 @@ guiTypes = {
 	guiButtonType = {
 		name = "alice_move_capital"
 		extends = "province_view_header"
-		position = { x = 368 y = 43 }
+		position = { x= 180 y = 3 }
 		quadTextureSprite = "GFX_move_capital"	
 	}
 	guiButtonType = {
-		name = "alice_toggle_administration"
-		extends = "province_view_header"
-		position = { x = 346 y = 43 }
-		quadTextureSprite = "GFX_local_admin"	
-	}
-	
-	iconType = {
-		name ="province_victory_points_icon"
-		extends = "province_view_header"
-		spriteType = "GFX_prestige_icon_2"
-		position = { x = 310 y = 46 }
-		Orientation = "UPPER_LEFT"
-	}
-	
-	instantTextBoxType = {
-		name = "province_victory_points"
-		extends = "province_view_header"
-		position = { x = 325 y = 45}
-		borderSize = { 0 0 }
-		maxsize = { 20 20 }
-		textureFile = ""
-		font = "vic_18"
-	}
-	
-	guiButtonType = {
-		name = "alice_take_province"
-		extends = "province_view_header"
-		position = { x= 148 y = 3 }
-		quadTextureSprite = "GFX_take_province"	
-	}
-
-	instantTextBoxType = {
-		name = "ready_state"
-		extends = "ingame_multiplayer_entry"
-		position = { x=160 y =2}
-		borderSize = { 0 0}
-		maxsize = { 50 32 }
-		textureFile = ""
-		font = "vic_18_black"
-	}
-
-	guiButtonType = {
-		name = "button_ban"
-		extends = "ingame_multiplayer_entry"
-		quadTextureSprite = "GFX_button_ban"
-		tooltip = ""
-		tooltipText =""	
-		delayedTooltipText = ""
-		position = { x=228 y =2}
-	}
-
-	guiButtonType = {
-		name = "resync_button"
-		extends = "ingame_lobby_window"
-		quadTextureSprite = "GFX_alice_event_auto"
-		position = { x=535 y =314}
-	}
-
+			name = "button_ban"
+			extends = "ingame_multiplayer_entry"
+			quadTextureSprite = "GFX_button_ban"
+			tooltip = ""
+			tooltipText =""	
+			delayedTooltipText = ""
+			position = { x=228 y =2}
+		}
     guiButtonType = {
 		name = "alice_budget_warning"
 		extends = "topbar"
@@ -5131,7 +4543,7 @@ guiTypes = {
     windowType = {
         name = "local_economy_view"
         extends = "province_view"
-        position = { 435 -505 }
+        position = { 400 -505 }
         size = { 700 528 }
         Orientation = "LOWER_LEFT"
         
@@ -5231,70 +4643,17 @@ guiTypes = {
                 size = { 660 487 }
             }
         }
+        
+        guiButtonType = {
+            name = "toggle-economy-province"
+            position = { x=0 y=50}
+            quadTextureSprite ="button-economy-province"
+            buttonText = ""
+            buttonFont = "vic_18_black"
+        }	
     }
-
-	guiButtonType = {
-        name = "toggle-economy-province"
-        position = { x=405 y=50}
-        quadTextureSprite ="button-economy-province"
-        buttonText = ""
-        buttonFont = "vic_18_black"
-		extends = "province_view"
-    }
-
-	guiButtonType = {
-        name = "toggle-tiles-province"
-        position = { x=405 y=100}
-        quadTextureSprite ="button-economy-province"
-        buttonText = ""
-        buttonFont = "vic_18_black"
-		extends = "province_view"
-    }
-
-	windowType = {
-        name = "province_tiles_window"
-        position = { 445 0 }
-        size = { 288 288 }
-    }
-
-	iconType = {
-			position = { x=0 y=0 }	
-			size = { x=36 y=36 }
-			name = "province_tiles_tile"
-			spriteType = "provincetiles"
-	}
-
-	iconType = {
-			position = { x=16 y=16 }	
-			size = { x=20 y=20 }
-			name = "province_tiles_tile_subicon_commodity"
-			spriteType = "GFX_resources_small"
-	}
-
-	iconType = {
-			position = { x=14 y=14 }	
-			size = { x=22 y=22 }
-			name = "province_tiles_tile_subicon_unit"
-			spriteType = "GFX_unit_strip"
-	}
-
-	windowType = {
-		name = "context_menu_window"
-		position = { 650 0 }	
-		size = { x=180 y=30 }
-		horizontalBorder = "0"
-		orientation="UPPER_LEFT"
-	}
-	
-	guiButtonType = {
-		name = "context_menu_item"
-		position = { x = 0 y = 0 }
-		size = { x=180 y=30 }
-		quadTextureSprite ="GFX_diplo_wargoal_button"
-		buttonFont = "vic_18_black"
-		buttonText = "Test"
-		clicksound = click
-	}
+    
+    
     
     windowType = {
         name = "table_production_methods"
@@ -5639,14 +4998,14 @@ guiTypes = {
     
     instantTextBoxType = {
         name = "thin_cell_name"
-        size = { 100 16 }
+        size = { 100 20 }
         font = "vic_18_black"
         format = left
     }
     
     instantTextBoxType = {
         name = "thin_cell_number"
-        size = { 60 16 }
+        size = { 60 20 }
         font = "vic_18_black"
         format = right
     }
@@ -5994,366 +5353,5 @@ guiTypes = {
 			format = right
 		}
     }
-
-	checkboxType = {
-		name = "call_allies_checkbox"
-		position = { x= 115 y = 471 }
-		quadTextureSprite = "GFX_checkbox_default"
-	}
-		
-	instantTextBoxType = {
-		name = "call_allies_text"
-		position = { x = 118 y = 474 }
-		textureFile = ""
-		font = "vic_18"
-		borderSize = {x = 0 y = 0}
-		text = "DIPLO_CALL_ALLIES"	
-		maxWidth = 200
-		maxHeight = 20
-		format = centre
-	}
-
-	checkboxType = {
-		name = "run_conference_checkbox"
-		position = { x= 347 y = 471 }
-		quadTextureSprite = "GFX_checkbox_default"
-		extends = "DeclareWarDialog"
-	}
-		
-	instantTextBoxType = {
-		name = "run_conferences_text"
-		position = { x = 340 y = 474 }
-		textureFile = ""
-		font = "vic_18"
-		borderSize = {x = 0 y = 0}
-		text = "DIPLO_RUN_CONFERENCE"	
-		maxWidth = 200
-		maxHeight = 20
-		format = centre
-		extends = "DeclareWarDialog"
-	}
-
-	guiButtonType = {
-		name = "crisis_add_wg"
-		position = { x = 10 y = 110 }
-		quadTextureSprite = "GFX_button_thin_160"
-		buttonFont = "vic_18_black"
-		Orientation = "UPPER_LEFT"
-		buttonText = "DIPLOMACY_ADD_WARGOAL"
-		clicksound = click
-		extends = "attacker_win"
-	}
-
-	guiButtonType = {
-		name = "crisis_add_wg"
-		position = { x = 10 y = 110 }
-		quadTextureSprite = "GFX_button_thin_160"
-		buttonFont = "vic_18_black"
-		Orientation = "UPPER_LEFT"
-		buttonText = "DIPLOMACY_ADD_WARGOAL"
-		clicksound = click
-		extends = "defender_win"
-	}
-
-	windowType = {
-		name = "unit_upgrade_window"
-		position = { x=320 y=-80 }	
-		size = { x=240 y=490 }
-		horizontalBorder = "0"
-		orientation="UPPER_LEFT"
-
-		iconType =
-		{
-			name ="unit_upgrade_window_bg"
-			spriteType = "bg-factory-type"
-			position = { x= 0 y = 0 }
-			Orientation = "UPPER_LEFT"
-		}
-			
-		listboxType = 	{
-			name ="unit_type_list"
-			position = { x = 6 y = 10 }
-			backGround=""
-			size = { x=240 y =490 }
-			Orientation = "UPPER_LEFT"
-			spacing = 1
-			scrollbartype = "standardlistbox_slider"
-			borderSize = {x = 0 y = 0}
-		}
-	}
-
-	windowType = {
-		name = "unit_type_item"
-		position = { x=0 y=0 }	
-		size = { x=220 y=40 }
-		horizontalBorder = "0"
-		orientation="UPPER_LEFT"
-		
-		iconType =	{
-			name ="unit_type_icon"
-			spriteType = "GFX_unit_strip"
-			position = { x= 0 y = 0 }
-		}
-	
-		guiButtonType = {
-			name = "unit_type_select"
-			position = { x = 40 y = 0 }
-			size = { x=180 y=40 }
-			quadTextureSprite ="GFX_diplo_wargoal_button"
-			buttonFont = "vic_18_black"
-			buttonText = "Test"
-			clicksound = click
-		}
-	}
-
-	guiButtonType = {
-		name = "unit_upgrade_button"
-		position = { x = 193 y = 6 }
-		quadTextureSprite ="GFX_unit_upgrade_button"
-		extends="unitpanel"
-	}
-
-    guiButtonType = {
-        name = "alice_button_factory_type_priority"
-        position = { 0 0 }
-        size = { 25 15 }
-        quadTextureSprite ="button-25-15"
-        Orientation = "UPPER_LEFT"
-        buttonText = ""
-        buttonFont = "vic_22_black"
-    }
-    guiButtonType = {
-        name = "alice_button_economy_viewer_page"
-        position = { 0 0 }
-        size = { 25 25 }
-        quadTextureSprite ="button-25-25"
-        Orientation = "UPPER_LEFT"
-        buttonText = ""
-        buttonFont = "vic_22_black"
-    }
-    guiButtonType = {
-        name = "alice_button_economy_item_selector"
-        position = { 0 0 }
-        size = { 0 0 }
-        quadTextureSprite ="economy-item-selector"
-        Orientation = "UPPER_LEFT"
-        buttonText = ""
-        buttonFont = "vic_22_black"
-    }
-    guiButtonType = {
-        name = "alice_page_selector_bg"
-        position = { 0 0 }
-        size = { 0 0 }
-        quadTextureSprite ="bg-page-selector"
-        Orientation = "UPPER_LEFT"
-        buttonText = ""
-        buttonFont = "vic_22_black"
-    }
-    guiButtonType = {
-        name = "alice_factory_type_bg"
-        position = { 0 0 }
-        size = { 0 0 }
-        quadTextureSprite ="bg-factory-type"
-        Orientation = "UPPER_LEFT"
-        buttonText = ""
-        buttonFont = "vic_22_black"
-    }
-    guiButtonType = {
-        name = "commodity_bg"
-        position = { 0 0 }
-        size = { 0 0 }
-        quadTextureSprite ="bg-commodity"
-        Orientation = "UPPER_LEFT"
-        buttonText = ""
-        buttonFont = "vic_22_black"
-    }
     
-    guiButtonType = {
-        name = "alice_factory_type_name_bg"
-        position = { 0 0 }
-        size = { 0 0 }
-        quadTextureSprite ="bg-factory-type-name"
-        Orientation = "UPPER_LEFT"
-        buttonText = ""
-        buttonFont = "vic_22_black"
-    }
-    
-    guiButtonType = {
-        name = "alice_factory_type_priority_bg"
-        position = { 0 0 }
-        size = { 0 0 }
-        quadTextureSprite ="bg-factory-type-priority-info"
-        Orientation = "UPPER_LEFT"
-        buttonText = ""
-        buttonFont = "vic_22_black"
-    }
-    
-    guiButtonType = {
-        name = "alice_economy_view_close_button"
-        position = { 0 0 }
-        size = { 20 20 }
-        quadTextureSprite ="economy-close-button"
-        Orientation = "UPPER_LEFT"
-        buttonText = ""
-        buttonFont = "vic_22_black"
-    }
-    guiButtonType = {
-        name = "alice_economy_view_top_bar"
-        position = { 0 0 }
-        size = { 150 100 }
-        quadTextureSprite ="economy-top-bar-button"
-        Orientation = "UPPER_LEFT"
-        buttonText = ""
-        buttonFont = "vic_22_black"
-    }
-    
-    guiButtonType = {
-        name = "alice_economy_view_map_label"
-        position = { 0 0 }
-        size = { 60 20 }
-        quadTextureSprite ="map-label"
-        Orientation = "UPPER_LEFT"
-        buttonText = ""
-        buttonFont = "vic_22_black"
-    }
-	listboxType = {
-		name = "diplomacy_actions_list"
-		position = { x=677 y =395 }
-        size = { 320 216 }
-	}
-	windowType = {
-		name = "diplomacy_actions_list_entry"
-		position = { x=0 y=0 }	
-		size = { x=320 y=24 }
-		horizontalBorder = "0"
-		orientation="UPPER_LEFT"
-
-		guiButtonType = {
-				position = { x=0 y=0 }	
-				size = { x=160 y=24 }
-				name = "action_option_1"
-				quadTextureSprite = "GFX_button_thin_160"
-				buttonFont = "vic_18_black"
-				Orientation = "UPPER_LEFT"
-				clicksound = click
-		}
-
-		guiButtonType = {
-				position = { x=160 y=0 }	
-				size = { x=160 y=24 }
-				name = "action_option_2"
-				quadTextureSprite = "GFX_button_thin_160"
-				buttonFont = "vic_18_black"
-				Orientation = "UPPER_LEFT"
-				clicksound = click
-		}
-	}
-
-	windowType = {
-		name = "factory_refit_window"
-		position = { x=320 y=-80 }	
-		size = { x=240 y=490 }
-		horizontalBorder = "0"
-		orientation="UPPER_LEFT"
-
-		iconType =
-		{
-			name ="factory_refit_window_bg"
-			spriteType = "bg-factory-type"
-			position = { x= 0 y = 0 }
-			Orientation = "UPPER_LEFT"
-		}
-			
-		listboxType = 	{
-			name ="factory_refit_type_list"
-			position = { x = 6 y = 10 }
-			backGround=""
-			size = { x=230 y =490 }
-			Orientation = "UPPER_LEFT"
-			spacing = 1
-			scrollbartype = "standardlistbox_slider"
-			borderSize = {x = 0 y = 0}
-		}
-	}
-
-	windowType = {
-		name = "factory_refit_type_item"
-		position = { x=0 y=0 }	
-		size = { x=220 y=40 }
-		horizontalBorder = "0"
-		orientation="UPPER_LEFT"
-		
-		iconType =	{
-			name ="factory_type_icon"
-			spriteType = "GFX_resources"
-			position = { x= 0 y = 3 }
-		}
-	
-		guiButtonType = {
-			name = "factory_type_select"
-			position = { x = 35 y = 0 }
-			size = { x=180 y=40 }
-			quadTextureSprite ="GFX_diplo_wargoal_button"
-			buttonFont = "vic_18_black"
-			buttonText = "Test"
-			clicksound = click
-		}
-	}
-
-	guiButtonType = {
-		name = "factory_refit_button"
-		position = { x = 60 y = 15 }
-		quadTextureSprite ="GFX_unit_upgrade_button"
-		extends="factory_info"
-	}
-
-	iconType = {
-			name = "nation_icon_religion"
-			spriteType = "GFX_icon_religion"
-			position = { x = 300 y = 195 }
-			Orientation = "UPPER_LEFT"
-			extends = "diplomacy_country_facts"
-	}
-
-	iconType = {
-        name = "industry_size_icon"
-        spriteType = "GFX_budget_ind_sup_icon"
-        position = { x= 32 y = 233 }
-		Orientation = "UPPER_LEFT"
-		extends="diplomacy_country_facts"
-    }
-
-	iconType = {
-        name = "trade_size_icon"
-        spriteType = "GFX_budget_nat_stock_icon"
-        position = { x= 55 y = 233 }
-		Orientation = "UPPER_LEFT"
-		extends="diplomacy_country_facts"
-    }
-	guiButtonType = {
-        name = "move_siege_order"
-        position = { 0 340 }
-        quadTextureSprite ="army_orders_strip"
-        buttonText = ""
-        buttonFont = "vic_22_black"
-		extends="sup_buttons_window"
-    }
-
-	guiButtonType = {
-        name = "strategic_redeployment_order"
-        position = { 40 340 }
-        quadTextureSprite ="army_orders_strip"
-        buttonText = ""
-        buttonFont = "vic_22_black"
-		extends="sup_buttons_window"
-    }
-
-	guiButtonType = {
-        name = "pursue_order"
-        position = { 80 340 }
-        quadTextureSprite ="army_orders_strip"
-        buttonText = ""
-        buttonFont = "vic_22_black"
-		extends="sup_buttons_window"
-    }
 }

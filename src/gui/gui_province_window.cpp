@@ -1,15 +1,14 @@
 #include "gui_province_window.hpp"
-#include "gui_common_elements.hpp"
-#include "alice_ui.hpp"
 
 namespace ui {
 
 void province_owner_rgo_draw_tooltip(sys::state& state, text::columnar_layout& contents, dcon::province_id prov_id) noexcept {
 	auto rgo_good = state.world.province_get_rgo(prov_id);
+	auto nat_id = state.world.province_get_nation_from_province_ownership(prov_id);
 
 	state.world.for_each_commodity([&](dcon::commodity_id c) {
-		auto production = economy::rgo_output(state, c, prov_id);
-		auto profit = state.world.province_get_rgo_profit(prov_id);
+		auto production = province::rgo_production_quantity(state, prov_id, c);
+		auto profit = state.world.province_get_rgo_profit_per_good(prov_id, c);
 
 		if(production < 0.0001f) {
 			return;
@@ -32,7 +31,52 @@ void province_owner_rgo_draw_tooltip(sys::state& state, text::columnar_layout& c
 	});
 
 	if(rgo_good) {
-		province_owner_rgo_commodity_tooltip(state, contents, prov_id, rgo_good);
+
+		text::add_line(state, contents, "provinceview_goodsincome", text::variable_type::goods, rgo_good.get_name(), text::variable_type::value,
+					text::fp_three_places{ province::rgo_income(state, prov_id) });
+
+		{
+			auto box = text::open_layout_box(contents, 0);
+			text::substitution_map sub_map;
+			auto const production = province::rgo_production_quantity(state, prov_id, rgo_good);
+
+			text::add_to_substitution_map(sub_map, text::variable_type::curr, text::fp_two_places{ production });
+			text::localised_format_box(state, contents, box, std::string_view("production_output_goods_tooltip2"), sub_map);
+			text::localised_format_box(state, contents, box, std::string_view("production_output_explanation"));
+			text::close_layout_box(contents, box);
+		}
+
+		text::add_line_break_to_layout(state, contents);
+
+		{
+			auto const production = province::rgo_production_quantity(state, prov_id, rgo_good);
+			auto const base_size = economy::rgo_effective_size(state, nat_id, prov_id, rgo_good) * state.world.commodity_get_rgo_amount(rgo_good);
+			text::add_line(state, contents, std::string_view("production_base_output_goods_tooltip"), text::variable_type::base, text::fp_two_places{ base_size });
+		}
+
+		{
+			auto box = text::open_layout_box(contents, 0);
+			bool const is_mine = state.world.commodity_get_is_mine(rgo_good);
+			auto const efficiency = 1.0f +
+				state.world.province_get_modifier_values(prov_id,
+						is_mine ? sys::provincial_mod_offsets::mine_rgo_eff : sys::provincial_mod_offsets::farm_rgo_eff) +
+				state.world.nation_get_modifier_values(nat_id,
+						is_mine ? sys::national_mod_offsets::mine_rgo_eff : sys::national_mod_offsets::farm_rgo_eff);
+			text::localised_format_box(state, contents, box, std::string_view("production_output_efficiency_tooltip"));
+			text::add_to_layout_box(state, contents, box, text::fp_percentage{ efficiency }, efficiency >= 0.0f ? text::text_color::green : text::text_color::red);
+			text::close_layout_box(contents, box);
+		}
+
+		text::add_line_break_to_layout(state, contents);
+
+		{
+			auto box = text::open_layout_box(contents, 0);
+			auto const throughput = state.world.province_get_rgo_employment(prov_id);
+			text::localised_format_box(state, contents, box, std::string_view("production_throughput_efficiency_tooltip"));
+			text::add_to_layout_box(state, contents, box, text::fp_percentage{ throughput }, throughput >= 0.0f ? text::text_color::green : text::text_color::red);
+
+			text::close_layout_box(contents, box);
+		}
 	}
 }
 
@@ -41,7 +85,7 @@ void province_national_focus_button::button_action(sys::state& state) noexcept {
 	province_window->nf_win->set_visible(state, !province_window->nf_win->is_visible());
 }
 
-float trade_route_profit(sys::state& state, dcon::trade_route_id route, dcon::commodity_id c) {
+float trade_route_profit(sys::state& state, dcon::market_id from, dcon::trade_route_id route, dcon::commodity_id c) {
 	auto current_volume = state.world.trade_route_get_volume(route, c);
 	auto A = state.world.trade_route_get_connected_markets(route, 0);
 	auto B = state.world.trade_route_get_connected_markets(route, 1);
@@ -61,43 +105,26 @@ float trade_route_profit(sys::state& state, dcon::trade_route_id route, dcon::co
 
 	auto at_war = military::are_at_war(state, n_A, n_B);
 
-	auto capital_A = state.world.state_instance_get_capital(s_A);
-	auto capital_B = state.world.state_instance_get_capital(s_B);
+	auto sphere_A = state.world.nation_get_in_sphere_of(n_A);
+	auto sphere_B = state.world.nation_get_in_sphere_of(n_B);
 
-	auto port_A = province::state_get_coastal_capital(state, s_A);
-	auto port_B = province::state_get_coastal_capital(state, s_B);
+	auto import_tariff_A = economy::effective_tariff_rate(state, n_A);
+	auto export_tariff_A = economy::effective_tariff_rate(state, n_A);
+	auto import_tariff_B = economy::effective_tariff_rate(state, n_B);
+	auto export_tariff_B = economy::effective_tariff_rate(state, n_B);
 
-	auto controller_capital_A = state.world.province_get_nation_from_province_control(capital_A);
-	auto controller_capital_B = state.world.province_get_nation_from_province_control(capital_B);
-
-	auto controller_port_A = state.world.province_get_nation_from_province_control(port_A);
-	auto controller_port_B = state.world.province_get_nation_from_province_control(port_B);
-
-	auto sphere_A = state.world.nation_get_in_sphere_of(controller_capital_A);
-	auto sphere_B = state.world.nation_get_in_sphere_of(controller_capital_B);
-
-	auto overlord_A = state.world.overlord_get_ruler(
-		state.world.nation_get_overlord_as_subject(controller_capital_A)
-	);
-	auto overlord_B = state.world.overlord_get_ruler(
-		state.world.nation_get_overlord_as_subject(controller_capital_B)
-	);
-
-	auto A_is_open_to_B = sphere_A == controller_capital_B || overlord_A == controller_capital_B;
-	auto B_is_open_to_A = sphere_B == controller_capital_A || overlord_B == controller_capital_A;
-
-	auto import_tariff_A = economy::effective_tariff_import_rate(state, controller_capital_A, A);
-	auto export_tariff_A = economy::effective_tariff_export_rate(state, controller_capital_A, A);
-	auto import_tariff_B = economy::effective_tariff_import_rate(state, controller_capital_B, B);
-	auto export_tariff_B = economy::effective_tariff_export_rate(state, controller_capital_B, B);
+	auto is_A_civ = state.world.nation_get_is_civilized(n_A);
+	auto is_B_civ = state.world.nation_get_is_civilized(n_B);
 
 	auto is_sea_route = state.world.trade_route_get_is_sea_route(route);
 	auto is_land_route = state.world.trade_route_get_is_land_route(route);
 
 	if(is_sea_route) {
+		auto port_A = province::state_get_coastal_capital(state, s_A);
 		if(state.world.province_get_is_blockaded(port_A)) {
 			is_sea_route = false;
 		}
+		auto port_B = province::state_get_coastal_capital(state, s_B);
 		if(state.world.province_get_is_blockaded(port_B)) {
 			is_sea_route = false;
 		}
@@ -107,25 +134,29 @@ float trade_route_profit(sys::state& state, dcon::trade_route_id route, dcon::co
 		return 0.f;
 	}
 
-	auto merchant_cut = economy::merchant_cut_foreign;
+	auto merchant_cut = 1.05f;
 
-	if(controller_capital_A == controller_capital_B) {
+	if(n_A == n_B) {
 		import_tariff_A = 0.f;
 		export_tariff_A = 0.f;
 		import_tariff_B = 0.f;
 		export_tariff_B = 0.f;
-		merchant_cut = economy::merchant_cut_domestic;
+		merchant_cut = 1.001f;
 	}
-	if(A_is_open_to_B) {
+	if(n_A == sphere_B) {
 		import_tariff_A = 0.f;
 		export_tariff_A = 0.f;
+		import_tariff_B = 0.f;
+		export_tariff_B = 0.f;
 	}
-	if(B_is_open_to_A) {
+	if(n_B == sphere_A) {
+		import_tariff_A = 0.f;
+		export_tariff_A = 0.f;
 		import_tariff_B = 0.f;
 		export_tariff_B = 0.f;
 	}
 
-	auto distance = economy::invalid_trade_route_distance;
+	auto distance = 999999.f;
 
 	if(is_land_route) {
 		distance = std::min(distance, state.world.trade_route_get_land_distance(route));
@@ -134,17 +165,12 @@ float trade_route_profit(sys::state& state, dcon::trade_route_id route, dcon::co
 		distance = std::min(distance, state.world.trade_route_get_sea_distance(route));
 	}
 
-	auto trade_good_loss_mult = std::max(0.f, 1.f - economy::trade_loss_per_distance_unit * distance);
+	auto trade_good_loss_mult = std::max(0.f, 1.f - 0.0001f * distance);
 
-	auto transport_cost = distance / economy::trade_distance_covered_by_pair_of_workers_per_unit_of_good
-	* (
-		state.world.province_get_labor_price(capital_A, economy::labor::no_education)
-		+ state.world.province_get_labor_price(capital_B, economy::labor::no_education)
-	);
+	auto transport_cost = distance * 0.05f;
 	// effect of scale
 	// volume reduces transport costs
-	auto effect_of_scale = std::max(0.1f, 1.f - absolute_volume * economy::effect_of_transportation_scale);
-
+	auto effect_of_scale = std::max(0.1f, 1.f - absolute_volume * 0.0005f);
 
 	auto price_A_export = economy::price(state, A, c) * (1.f + export_tariff_A);
 	auto price_B_export = economy::price(state, B, c) * (1.f + export_tariff_B);
@@ -156,53 +182,6 @@ float trade_route_profit(sys::state& state, dcon::trade_route_id route, dcon::co
 	auto current_profit_B_to_A = price_A_import - price_B_export * merchant_cut - transport_cost * effect_of_scale;
 
 	return std::max(0.f, std::max(current_profit_A_to_B / price_A_export, current_profit_B_to_A / price_B_export));
-}
-
-std::unique_ptr<element_base> province_view_window::make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept {
-	if(name == "close_button") {
-		return make_element_by_type<province_close_button>(state, id);
-	} else if(name == "background") {
-		return make_element_by_type<draggable_target>(state, id);
-	} else if(name == "province_view_header") {
-		auto ptr = make_element_by_type<province_window_header>(state, id);
-		header_window = ptr.get();
-		return ptr;
-	} else if(name == "province_other") {
-		auto ptr = make_element_by_type<province_view_foreign_details>(state, id);
-		ptr->set_visible(state, false);
-		foreign_details_window = ptr.get();
-		return ptr;
-	} else if(name == "province_colony") {
-		auto ptr = make_element_by_type<province_window_colony>(state, id);
-		ptr->set_visible(state, false);
-		colony_window = ptr.get();
-		return ptr;
-	} else if(name == "province_statistics") {
-		auto ptr = make_element_by_type<province_view_statistics>(state, id);
-		local_details_window = ptr.get();
-		ptr->set_visible(state, false);
-		return ptr;
-	} else if(name == "province_buildings") {
-		auto ptr = make_element_by_type<province_view_buildings>(state, id);
-		local_buildings_window = ptr.get();
-		ptr->set_visible(state, false);
-		return ptr;
-	} else if(name == "national_focus_window") {
-		auto ptr = make_element_by_type<national_focus_window>(state, id);
-		ptr->set_visible(state, false);
-		nf_win = ptr.get();
-		return ptr;
-	} else if(name == "local_economy_view") {
-		auto ptr = alice_ui::make_province_economy_overview_body(state);
-		economy_window = ptr.get();
-		return ptr;
-	} if(name == "toggle-economy-province") {
-		return make_element_by_type<economy_data_toggle>(state, id);
-	} else if(name == "toggle-tiles-province") {
-		return make_element_by_type<province_tiles_toggle>(state, id);
-	} else {
-		return nullptr;
-	}
 }
 
 }

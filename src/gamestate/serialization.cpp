@@ -139,7 +139,6 @@ uint8_t const* read_scenario_section(uint8_t const* ptr_in, uint8_t const* secti
 	{ // map
 		ptr_in = memcpy_deserialize(ptr_in, state.map_state.map_data.size_x);
 		ptr_in = memcpy_deserialize(ptr_in, state.map_state.map_data.size_y);
-		ptr_in = memcpy_deserialize(ptr_in, state.map_state.map_data.world_circumference);
 		ptr_in = deserialize(ptr_in, state.map_state.map_data.river_vertices);
 		ptr_in = deserialize(ptr_in, state.map_state.map_data.river_starts);
 		ptr_in = deserialize(ptr_in, state.map_state.map_data.river_counts);
@@ -151,7 +150,6 @@ uint8_t const* read_scenario_section(uint8_t const* ptr_in, uint8_t const* secti
 		ptr_in = deserialize(ptr_in, state.map_state.map_data.terrain_id_map);
 		ptr_in = deserialize(ptr_in, state.map_state.map_data.province_id_map);
 		ptr_in = deserialize(ptr_in, state.map_state.map_data.province_area);
-		ptr_in = deserialize(ptr_in, state.map_state.map_data.province_area_km2);
 		ptr_in = deserialize(ptr_in, state.map_state.map_data.diagonal_borders);
 	}
 	{
@@ -207,6 +205,8 @@ uint8_t const* read_scenario_section(uint8_t const* ptr_in, uint8_t const* secti
 		ptr_in = memcpy_deserialize(ptr_in, state.military_definitions.crisis_colony);
 		ptr_in = memcpy_deserialize(ptr_in, state.military_definitions.crisis_liberate);
 		ptr_in = memcpy_deserialize(ptr_in, state.military_definitions.irregular);
+		ptr_in = memcpy_deserialize(ptr_in, state.military_definitions.infantry);
+		ptr_in = memcpy_deserialize(ptr_in, state.military_definitions.artillery);
 	}
 	{ // national definitions
 		ptr_in = deserialize(ptr_in, state.national_definitions.flag_variable_names);
@@ -300,7 +300,6 @@ uint8_t const* read_scenario_section(uint8_t const* ptr_in, uint8_t const* secti
 	ptr_in = deserialize(ptr_in, state.value_modifiers);
 	ptr_in = deserialize(ptr_in, state.key_data);
 	ptr_in = deserialize(ptr_in, state.untrans_key_to_text_sequence);
-	ptr_in = memcpy_deserialize(ptr_in, state.hardcoded_gamerules);
 
 	{ // ui definitions
 		ptr_in = deserialize(ptr_in, state.ui_defs.gfx);
@@ -323,7 +322,6 @@ uint8_t* write_scenario_section(uint8_t* ptr_in, sys::state& state) {
 	{ // map
 		ptr_in = memcpy_serialize(ptr_in, state.map_state.map_data.size_x);
 		ptr_in = memcpy_serialize(ptr_in, state.map_state.map_data.size_y);
-		ptr_in = memcpy_serialize(ptr_in, state.map_state.map_data.world_circumference);
 		ptr_in = serialize(ptr_in, state.map_state.map_data.river_vertices);
 		ptr_in = serialize(ptr_in, state.map_state.map_data.river_starts);
 		ptr_in = serialize(ptr_in, state.map_state.map_data.river_counts);
@@ -335,7 +333,6 @@ uint8_t* write_scenario_section(uint8_t* ptr_in, sys::state& state) {
 		ptr_in = serialize(ptr_in, state.map_state.map_data.terrain_id_map);
 		ptr_in = serialize(ptr_in, state.map_state.map_data.province_id_map);
 		ptr_in = serialize(ptr_in, state.map_state.map_data.province_area);
-		ptr_in = serialize(ptr_in, state.map_state.map_data.province_area_km2);
 		ptr_in = serialize(ptr_in, state.map_state.map_data.diagonal_borders);
 	}
 	{
@@ -391,6 +388,8 @@ uint8_t* write_scenario_section(uint8_t* ptr_in, sys::state& state) {
 		ptr_in = memcpy_serialize(ptr_in, state.military_definitions.crisis_colony);
 		ptr_in = memcpy_serialize(ptr_in, state.military_definitions.crisis_liberate);
 		ptr_in = memcpy_serialize(ptr_in, state.military_definitions.irregular);
+		ptr_in = memcpy_serialize(ptr_in, state.military_definitions.infantry);
+		ptr_in = memcpy_serialize(ptr_in, state.military_definitions.artillery);
 	}
 	{ // national definitions
 		ptr_in = serialize(ptr_in, state.national_definitions.flag_variable_names);
@@ -484,7 +483,6 @@ uint8_t* write_scenario_section(uint8_t* ptr_in, sys::state& state) {
 	ptr_in = serialize(ptr_in, state.value_modifiers);
 	ptr_in = serialize(ptr_in, state.key_data);
 	ptr_in = serialize(ptr_in, state.untrans_key_to_text_sequence);
-	ptr_in = memcpy_serialize(ptr_in, state.hardcoded_gamerules);
 
 	{ // ui definitions
 		ptr_in = serialize(ptr_in, state.ui_defs.gfx);
@@ -507,7 +505,6 @@ scenario_size sizeof_scenario_section(sys::state& state) {
 	{ // map
 		sz += sizeof(state.map_state.map_data.size_x);
 		sz += sizeof(state.map_state.map_data.size_y);
-		sz += sizeof(state.map_state.map_data.world_circumference);
 		sz += serialize_size(state.map_state.map_data.river_vertices);
 		sz += serialize_size(state.map_state.map_data.river_starts);
 		sz += serialize_size(state.map_state.map_data.river_counts);
@@ -519,7 +516,6 @@ scenario_size sizeof_scenario_section(sys::state& state) {
 		sz += serialize_size(state.map_state.map_data.terrain_id_map);
 		sz += serialize_size(state.map_state.map_data.province_id_map);
 		sz += serialize_size(state.map_state.map_data.province_area);
-		sz += serialize_size(state.map_state.map_data.province_area_km2);
 		sz += serialize_size(state.map_state.map_data.diagonal_borders);
 	}
 	{ sz += sizeof(parsing::defines); }
@@ -569,6 +565,8 @@ scenario_size sizeof_scenario_section(sys::state& state) {
 		sz += sizeof(state.military_definitions.crisis_colony);
 		sz += sizeof(state.military_definitions.crisis_liberate);
 		sz += sizeof(state.military_definitions.irregular);
+		sz += sizeof(state.military_definitions.infantry);
+		sz += sizeof(state.military_definitions.artillery);
 	}
 	{ // national definitions
 		sz += serialize_size(state.national_definitions.flag_variable_names);
@@ -662,7 +660,6 @@ scenario_size sizeof_scenario_section(sys::state& state) {
 	sz += serialize_size(state.value_modifiers);
 	sz += serialize_size(state.key_data);
 	sz += serialize_size(state.untrans_key_to_text_sequence);
-	sz += sizeof(state.hardcoded_gamerules);
 
 	{ // ui definitions
 		sz += serialize_size(state.ui_defs.gfx);
@@ -687,19 +684,18 @@ uint8_t const* read_save_section(uint8_t const* ptr_in, uint8_t const* section_e
 	ptr_in = memcpy_deserialize(ptr_in, state.local_player_nation);
 	ptr_in = memcpy_deserialize(ptr_in, state.current_date);
 	ptr_in = memcpy_deserialize(ptr_in, state.game_seed);
-	ptr_in = memcpy_deserialize(ptr_in, state.current_crisis_state);
+	ptr_in = memcpy_deserialize(ptr_in, state.crisis_state);
 	ptr_in = deserialize(ptr_in, state.crisis_participants);
+	ptr_in = memcpy_deserialize(ptr_in, state.current_crisis);
 	ptr_in = memcpy_deserialize(ptr_in, state.crisis_temperature);
-	ptr_in = memcpy_deserialize(ptr_in, state.crisis_attacker);
-	ptr_in = memcpy_deserialize(ptr_in, state.crisis_defender);
 	ptr_in = memcpy_deserialize(ptr_in, state.primary_crisis_attacker);
 	ptr_in = memcpy_deserialize(ptr_in, state.primary_crisis_defender);
-	ptr_in = memcpy_deserialize(ptr_in, state.crisis_state_instance);
+	ptr_in = memcpy_deserialize(ptr_in, state.current_crisis_mode);
 	ptr_in = memcpy_deserialize(ptr_in, state.crisis_last_checked_gp);
 	ptr_in = memcpy_deserialize(ptr_in, state.crisis_war);
 	ptr_in = memcpy_deserialize(ptr_in, state.last_crisis_end_date);
-	ptr_in = deserialize(ptr_in, state.crisis_defender_wargoals);
-	ptr_in = deserialize(ptr_in, state.crisis_attacker_wargoals);
+	ptr_in = memcpy_deserialize(ptr_in, state.crisis_liberation_tag);
+	ptr_in = memcpy_deserialize(ptr_in, state.crisis_colony);
 	ptr_in = memcpy_deserialize(ptr_in, state.inflation);
 	ptr_in = deserialize(ptr_in, state.great_nations);
 	ptr_in = deserialize(ptr_in, state.pending_n_event);
@@ -707,7 +703,7 @@ uint8_t const* read_save_section(uint8_t const* ptr_in, uint8_t const* section_e
 	ptr_in = deserialize(ptr_in, state.pending_p_event);
 	ptr_in = deserialize(ptr_in, state.pending_f_p_event);
 	ptr_in = memcpy_deserialize(ptr_in, state.pending_messages);
-	ptr_in = deserialize(ptr_in, state.player_data_cache);
+	ptr_in = memcpy_deserialize(ptr_in, state.player_data_cache);
 	ptr_in = deserialize(ptr_in, state.future_n_event);
 	ptr_in = deserialize(ptr_in, state.future_p_event);
 
@@ -742,27 +738,26 @@ uint8_t* write_save_section(uint8_t* ptr_in, sys::state& state) {
 	ptr_in = memcpy_serialize(ptr_in, state.local_player_nation);
 	ptr_in = memcpy_serialize(ptr_in, state.current_date);
 	ptr_in = memcpy_serialize(ptr_in, state.game_seed);
-	ptr_in = memcpy_serialize(ptr_in, state.current_crisis_state);
+	ptr_in = memcpy_serialize(ptr_in, state.crisis_state);
 	ptr_in = serialize(ptr_in, state.crisis_participants);
+	ptr_in = memcpy_serialize(ptr_in, state.current_crisis);
 	ptr_in = memcpy_serialize(ptr_in, state.crisis_temperature);
-	ptr_in = memcpy_serialize(ptr_in, state.crisis_attacker);
-	ptr_in = memcpy_serialize(ptr_in, state.crisis_defender);
 	ptr_in = memcpy_serialize(ptr_in, state.primary_crisis_attacker);
 	ptr_in = memcpy_serialize(ptr_in, state.primary_crisis_defender);
-	ptr_in = memcpy_serialize(ptr_in, state.crisis_state_instance);
+	ptr_in = memcpy_serialize(ptr_in, state.current_crisis_mode);
 	ptr_in = memcpy_serialize(ptr_in, state.crisis_last_checked_gp);
 	ptr_in = memcpy_serialize(ptr_in, state.crisis_war);
 	ptr_in = memcpy_serialize(ptr_in, state.last_crisis_end_date);
-	ptr_in = serialize(ptr_in, state.crisis_defender_wargoals);
-	ptr_in = serialize(ptr_in, state.crisis_attacker_wargoals);
- 	ptr_in = memcpy_serialize(ptr_in, state.inflation);
+	ptr_in = memcpy_serialize(ptr_in, state.crisis_liberation_tag);
+	ptr_in = memcpy_serialize(ptr_in, state.crisis_colony);
+	ptr_in = memcpy_serialize(ptr_in, state.inflation);
 	ptr_in = serialize(ptr_in, state.great_nations);
 	ptr_in = serialize(ptr_in, state.pending_n_event);
 	ptr_in = serialize(ptr_in, state.pending_f_n_event);
 	ptr_in = serialize(ptr_in, state.pending_p_event);
 	ptr_in = serialize(ptr_in, state.pending_f_p_event);
 	ptr_in = memcpy_serialize(ptr_in, state.pending_messages);
-	ptr_in = serialize(ptr_in, state.player_data_cache);
+	ptr_in = memcpy_serialize(ptr_in, state.player_data_cache);
 	ptr_in = serialize(ptr_in, state.future_n_event);
 	ptr_in = serialize(ptr_in, state.future_p_event);
 
@@ -775,7 +770,7 @@ uint8_t* write_save_section(uint8_t* ptr_in, sys::state& state) {
 	}
 
 	// data container contribution
-	dcon::load_record loaded = state.world.make_serialize_record_store_save();
+	dcon::load_record loaded = state.world.make_serialize_record_store_full_save();
 	std::byte* start = reinterpret_cast<std::byte*>(ptr_in);
 	state.world.serialize(start, loaded);
 
@@ -791,19 +786,18 @@ size_t sizeof_save_section(sys::state& state) {
 	sz += sizeof(state.local_player_nation);
 	sz += sizeof(state.current_date);
 	sz += sizeof(state.game_seed);
-	sz += sizeof(state.current_crisis_state);
+	sz += sizeof(state.crisis_state);
 	sz += serialize_size(state.crisis_participants);
+	sz += sizeof(state.current_crisis);
 	sz += sizeof(state.crisis_temperature);
-	sz += sizeof(state.crisis_attacker);
-	sz += sizeof(state.crisis_defender);
 	sz += sizeof(state.primary_crisis_attacker);
 	sz += sizeof(state.primary_crisis_defender);
-	sz += sizeof(state.crisis_state_instance);
+	sz += sizeof(state.current_crisis_mode);
 	sz += sizeof(state.crisis_last_checked_gp);
 	sz += sizeof(state.crisis_war);
 	sz += sizeof(state.last_crisis_end_date);
-	sz += serialize_size(state.crisis_defender_wargoals);
-	sz += serialize_size(state.crisis_attacker_wargoals);
+	sz += sizeof(state.crisis_liberation_tag);
+	sz += sizeof(state.crisis_colony);
 	sz += sizeof(state.inflation);
 	sz += serialize_size(state.great_nations);
 	sz += serialize_size(state.pending_n_event);
@@ -811,7 +805,7 @@ size_t sizeof_save_section(sys::state& state) {
 	sz += serialize_size(state.pending_p_event);
 	sz += serialize_size(state.pending_f_p_event);
 	sz += sizeof(state.pending_messages);
-	sz += serialize_size(state.player_data_cache);
+	sz += sizeof(state.player_data_cache);
 	sz += serialize_size(state.future_n_event);
 	sz += serialize_size(state.future_p_event);
 
@@ -824,58 +818,11 @@ size_t sizeof_save_section(sys::state& state) {
 	}
 
 	// data container contribution
-	dcon::load_record loaded = state.world.make_serialize_record_store_save();
+	dcon::load_record loaded = state.world.make_serialize_record_store_full_save();
 	sz += state.world.serialize_size(loaded);
 
 	return sz;
 }
-
-
-size_t sizeof_mp_data(sys::state& state) {
-	size_t sz = 0;
-
-	// data container contribution
-	dcon::load_record loaded = state.world.make_serialize_record_store_mp_data();
-	sz += state.world.serialize_size(loaded);
-
-	return sz;
-}
-
-
-uint8_t* write_mp_data(uint8_t* ptr_in, sys::state& state) {
-
-	// data container contribution
-	dcon::load_record loaded = state.world.make_serialize_record_store_mp_data();
-	std::byte* start = reinterpret_cast<std::byte*>(ptr_in);
-	state.world.serialize(start, loaded);
-
-	return reinterpret_cast<uint8_t*>(start);
-}
-
-uint8_t const* read_mp_data(uint8_t const* ptr_in, uint8_t const* section_end, sys::state& state) {
-	dcon::load_record loaded;
-	std::byte const* start = reinterpret_cast<std::byte const*>(ptr_in);
-	state.world.deserialize(start, reinterpret_cast<std::byte const*>(section_end), loaded);
-	
-	return section_end;
-}
-
-
-
-
-
-
-
-void combine_load_records(dcon::load_record& affected_record, const dcon::load_record& other_record) {
-
-	uint8_t* write_ptr = reinterpret_cast<uint8_t*>(&affected_record);
-	const uint8_t* read_ptr = reinterpret_cast<const uint8_t*>(&other_record);
-	for(uint32_t i = 0; i < sizeof(dcon::load_record); i++) {
-		write_ptr[i] = write_ptr[i] | read_ptr[i];
-	}
-
-}
-
 
 void write_scenario_file(sys::state& state, native_string_view name, uint32_t count) {
 	scenario_header header;
@@ -998,11 +945,6 @@ bool try_read_scenario_and_save_file(sys::state& state, native_string_view name)
 
 		state.on_scenario_load();
 
-		// only load gamerule settings if host or singleplayer. A client would have to load the host' settings anyway
-		if(state.network_mode == sys::network_mode_type::host || state.network_mode == sys::network_mode_type::single_player) {
-			state.load_gamerule_settings();
-		}
-
 		return true;
 	} else {
 		return false;
@@ -1046,13 +988,6 @@ bool try_read_scenario_as_save_file(sys::state& state, native_string_view name) 
 
 		state.game_seed = uint32_t(std::random_device()());
 
-
-		// only load gamerule settings if host or singleplayer. A client would have to load the host' settings anyway
-		if(state.network_mode == sys::network_mode_type::host || state.network_mode == sys::network_mode_type::single_player) {
-			state.load_gamerule_settings();
-		}
-
-
 		return true;
 	} else {
 		return false;
@@ -1067,7 +1002,7 @@ std::string make_time_string(uint64_t value) {
 	return result;
 }
 
-void write_save_file(sys::state& state, save_type type, std::string const& name, const std::string& file_name) {
+void write_save_file(sys::state& state, save_type type, std::string const& name) {
 	save_header header;
 	header.count = state.scenario_counter;
 	//header.timestamp = state.scenario_time_stamp;
@@ -1113,74 +1048,36 @@ void write_save_file(sys::state& state, save_type type, std::string const& name,
 		auto base_str = "bookmark_" + make_time_string(uint64_t(std::time(nullptr))) + "-" + std::to_string(ymd_date.year) + "-" + std::to_string(ymd_date.month) + "-" + std::to_string(ymd_date.day) + ".bin";
 		simple_fs::write_file(sdir, simple_fs::utf8_to_native(base_str), reinterpret_cast<char*>(temp_buffer), uint32_t(total_size_used));
 	} else {
-		if(!file_name.empty()) {
-			auto base_str = file_name + ".bin";
-			simple_fs::write_file(sdir, simple_fs::utf8_to_native(base_str), reinterpret_cast<char*>(temp_buffer), uint32_t(total_size_used));
-		}
-		else {
-			auto ymd_date = state.current_date.to_ymd(state.start_date);
-			auto base_str = make_time_string(uint64_t(std::time(nullptr))) + "-" + nations::int_to_tag(state.world.national_identity_get_identifying_int(header.tag)) + "-" + std::to_string(ymd_date.year) + "-" + std::to_string(ymd_date.month) + "-" + std::to_string(ymd_date.day) + ".bin";
-			simple_fs::write_file(sdir, simple_fs::utf8_to_native(base_str), reinterpret_cast<char*>(temp_buffer), uint32_t(total_size_used));
-		}
+		auto ymd_date = state.current_date.to_ymd(state.start_date);
+		auto base_str = make_time_string(uint64_t(std::time(nullptr))) + "-" + nations::int_to_tag(state.world.national_identity_get_identifying_int(header.tag)) + "-" + std::to_string(ymd_date.year) + "-" + std::to_string(ymd_date.month) + "-" + std::to_string(ymd_date.day) + ".bin";
+		simple_fs::write_file(sdir, simple_fs::utf8_to_native(base_str), reinterpret_cast<char*>(temp_buffer), uint32_t(total_size_used));
 	}
 	delete[] temp_buffer;
 
 	state.save_list_updated.store(true, std::memory_order::release); // update for ui
 
-	/*
-	// log count of pressed wargoals
-	// can be used as a simple measure of how well AI expands during tests of AI changes
-	{
-		auto data_dumps_directory = simple_fs::get_or_create_data_dumps_directory();
-		auto data = (std::to_string(state.pressed_wargoals) + "\n");
-		simple_fs::append_file(
-			data_dumps_directory,
-			NATIVE("diplomacy_stats.txt"),
-			data.c_str(),
-			uint32_t(data.size())
-		);
-	}
-	*/
-
 
 	if(state.cheat_data.ecodump) {
 		auto data_dumps_directory = simple_fs::get_or_create_data_dumps_directory();
 
-		simple_fs::append_file(
+		simple_fs::write_file(
 			data_dumps_directory,
 			NATIVE("economy_dump.txt"),
 			state.cheat_data.national_economy_dump_buffer.c_str(),
 			uint32_t(state.cheat_data.national_economy_dump_buffer.size())
 		);
-		state.cheat_data.national_economy_dump_buffer.clear();
-		simple_fs::append_file(
-			data_dumps_directory,
-			NATIVE("savings_dump.txt"),
-			state.cheat_data.savings_buffer.c_str(),
-			uint32_t(state.cheat_data.savings_buffer.size())
-		);
-		state.cheat_data.savings_buffer.clear();
-		simple_fs::append_file(
+		simple_fs::write_file(
 			data_dumps_directory,
 			NATIVE("prices_dump.txt"),
 			state.cheat_data.prices_dump_buffer.c_str(),
 			uint32_t(state.cheat_data.prices_dump_buffer.size())
 		);
-		state.cheat_data.prices_dump_buffer.clear();
-		simple_fs::append_file(
+		simple_fs::write_file(
 			data_dumps_directory,
 			NATIVE("demand_dump.txt"),
 			state.cheat_data.demand_dump_buffer.c_str(),
 			uint32_t(state.cheat_data.demand_dump_buffer.size())
 		);
-		state.cheat_data.demand_dump_buffer.clear();
-		simple_fs::append_file(
-			data_dumps_directory,
-			NATIVE("supply_dump.txt"),
-			state.cheat_data.supply_dump_buffer.c_str(),
-			uint32_t(state.cheat_data.supply_dump_buffer.size())
-		);
-		state.cheat_data.supply_dump_buffer.clear();
 	}
 }
 bool try_read_save_file(sys::state& state, native_string_view name) {

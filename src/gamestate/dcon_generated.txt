@@ -1,5 +1,3 @@
-global{no-conversions}
-
 include{<array>}
 include{"constants.hpp"}
 include{"modifiers.hpp"}
@@ -8,8 +6,6 @@ include{"container_types.hpp"}
 include{"military.hpp"}
 include{<glm/glm.hpp>}
 include{"hb.h"}
-
-global{no-conversions}
 
 make_index{text_key}{uint32_t}
 make_index{texture_id}{uint16_t}
@@ -29,17 +25,6 @@ make_index{demographics_key}{uint16_t}
 make_index{provincial_modifier_value}{uint8_t}
 make_index{national_modifier_value}{uint8_t}
 
-object {
-	name{ government_flag }
-	storage_type{ contiguous }
-	size{ 100 }
-	tag{ scenario }
-	property{
-		name{ filename }
-		type{ text_key }
-		tag{ scenario }
-	}
-}
 
 object{
 	name{ national_identity }
@@ -91,7 +76,7 @@ object{
 	}
 	property{
 		name{ government_flag_type }
-		type{ array{government_type_id}{government_flag_id} }
+		type{ array{government_type_id}{uint8_t} }
 		tag{ scenario }
 	}
 	property{
@@ -219,11 +204,6 @@ object{
 		type{ bitfield }
 		tag{ scenario }
 	}
-	property{
-		name{ nation_modifier }
-		type{ modifier_id }
-		tag{ scenario }
-	}
 }
 
 object {
@@ -326,7 +306,6 @@ object {
 	size{ 126 }
 	tag{ scenario }
 	tag{ save }
-	
 
 	property{
 		name{ name }
@@ -345,27 +324,12 @@ object {
 		tag{ scenario }
 	}
 	property{
-		name{ median_price }
-		type{ float }
-		tag{ save }
-	}
-	property{
-		name{ actually_exists_in_nature }
-		type{ bitfield }
-		tag{ save }
-	}
-	property{
 		name{ commodity_group }
 		type{ uint8_t }
 		tag{ scenario }
 	}
 	property{
 		name{ is_available_from_start }
-		type{ bitfield }
-		tag{ scenario }
-	}
-	property{
-		name{ is_local }
 		type{ bitfield }
 		tag{ scenario }
 	}
@@ -395,11 +359,6 @@ object {
 		tag{ scenario }
 	}
 	property{
-		name{ rgo_efficiency_inputs }
-		type{ economy::commodity_set }
-		tag{ scenario }
-	}
-	property{
 		name{ artisan_inputs }
 		type{ economy::commodity_set }
 		tag{ scenario }
@@ -415,10 +374,12 @@ object {
 		tag{ scenario }
 	}
 	property{
+		name{ key_factory }
+		type{ factory_type_id }
+	}	
+	property{
 		name{ producer_payout_fraction }
 		type{ float }
-		
-		
 	}
 	property{
 		name{ price_record }
@@ -428,22 +389,14 @@ object {
 	property{
 		name{ is_life_need }
 		type{ bitfield }
-		
 	}
 	property{
 		name{ is_everyday_need }
 		type{ bitfield }
-		
 	}
 	property{
 		name{ is_luxury_need }
 		type{ bitfield }
-		
-	}
-	property{
-		name{ uses_potentials }
-		type{ bitfield }
-		tag{ scenario }
 	}
 }
 
@@ -571,16 +524,6 @@ object {
 		type{ float }
 		tag{ scenario }
 	}
-	property{
-		name{ can_be_built_in_colonies }
-		type{ bitfield }
-		tag{ scenario }
-	}
-	property{
-		name{ factory_tier }
-		type{ uint8_t }
-		tag{ scenario }
-	}
 }
 
 
@@ -600,7 +543,7 @@ object {
 object {
 	name{ ideology }
 	storage_type{ contiguous }
-	size{ 125 }
+	size{ 64 }
 	tag{ scenario }
 	tag{ save }
 
@@ -684,7 +627,6 @@ object {
 	storage_type{ contiguous }
 	size{ 120 }
 	tag{ scenario }
-	
 
 	property{
 		name{ name }
@@ -714,7 +656,6 @@ object {
 	property{
 		name{ issue_type }
 		type{ uint8_t }
-		
 	}
 }
 
@@ -723,7 +664,6 @@ object {
 	storage_type{ contiguous }
 	size{ 720 }
 	tag{ scenario }
-	
 
 	property{
 		name{ name }
@@ -786,7 +726,6 @@ object {
 	property{
 		name{ parent_issue }
 		type{ issue_id }
-		
 	}
 
 	property{
@@ -801,7 +740,6 @@ object {
 	storage_type{ contiguous }
 	size{ 120 }
 	tag{ scenario }
-	
 
 	property{
 		name{ name }
@@ -826,7 +764,6 @@ object {
 	property{
 		name{ reform_type }
 		type{ uint8_t }
-		
 	}
 }
 
@@ -835,7 +772,6 @@ object {
 	storage_type{ contiguous }
 	size{ 720 }
 	tag{ scenario }
-	
 
 	property{
 		name{ name }
@@ -892,7 +828,6 @@ object {
 	property{
 		name{ parent_reform }
 		type{ reform_id }
-		
 	}
 }
 
@@ -1102,7 +1037,6 @@ object {
 	storage_type{ contiguous }
 	size{ 20 }
 	tag{ scenario }
-	tag{ keep_after_state_reload }
 
 	property{
 		name{ name }
@@ -1179,8 +1113,6 @@ object {
 	property{
 		name{ migration_target_fn }
 		type{ uint64_t }
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ country_migration_target }
@@ -1190,8 +1122,6 @@ object {
 	property{
 		name{ country_migration_target_fn }
 		type{ uint64_t }
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ issues }
@@ -1201,8 +1131,6 @@ object {
 	property{
 		name{ issues_fns }
 		type{array{issue_option_id}{uint64_t}}
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ ideology }
@@ -1212,8 +1140,6 @@ object {
 	property{
 		name{ ideology_fns }
 		type{array{ideology_id}{uint64_t}}
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ promotion }
@@ -1223,8 +1149,6 @@ object {
 	property{
 		name{ promotion_fns }
 		type{array{pop_type_id}{uint64_t}}
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ life_needs }
@@ -1409,7 +1333,7 @@ object {
 	}
 	property{
 		name{ flag }
-		type{ government_flag_id }
+		type{ uint8_t }
 		tag{ scenario }
 	}
 }
@@ -1420,13 +1344,6 @@ object {
 	size{ 17000 }
 	tag{ scenario }
 	tag{ save }
-	
-
-	property{
-		name{ provid }
-		type{ uint32_t }
-		tag{ scenario }
-	}
 
 	property{
 		name{ name }
@@ -1500,7 +1417,6 @@ object {
 	property{
 		name{ mid_point_b }
 		type{ glm::vec3 }
-		
 	}
 
 	property{
@@ -1518,7 +1434,6 @@ object {
 	property{
 		name{ modifier_values }
 		type{ array{provincial_modifier_value}{float} }
-		
 	}
 
 	property {
@@ -1534,22 +1449,14 @@ object {
 	property {
 		name{ connected_region_id }
 		type{ uint16_t }
-		
-	}
-	property {
-		name{ connected_coast_id }
-		type{ uint16_t }
-		
 	}
 	property {
 		name{ state_membership }
 		type{ state_instance_id }
-		
 	}
 	property {
 		name{ is_coast }
 		type{ bitfield }
-		
 	}
 	property {
 		name{ demographics }
@@ -1563,27 +1470,22 @@ object {
 	property {
 		name{ dominant_culture }
 		type{ culture_id }
-		
 	}
 	property {
 		name{ dominant_accepted_culture }
 		type{ culture_id }
-		
 	}
 	property {
 		name{ dominant_religion }
 		type{ religion_id }
-		
 	}
 	property {
 		name{ dominant_ideology }
 		type{ ideology_id }
-		
 	}
 	property {
 		name{ dominant_issue_option }
 		type{ issue_option_id }
-		
 	}
 	property {
 		name{ last_control_change }
@@ -1598,95 +1500,43 @@ object {
 	property{
 		name{ is_owner_core }
 		type{ bitfield }
-		
 	}
 	property {
-		name{ rgo_base_size }
+		name{ rgo_full_profit }
+		type{ float }
+	}
+	property{
+		name{ rgo_employment }
 		type{ float }
 		tag{ save }
-	}	
+	}
+	property{
+		name{ rgo_size }
+		type{ float }
+		tag{ scenario }
+	}
+	property{
+		name{ subsistence_score }
+		type{ float }
+	}
 	property{
 		name{ rgo_was_set_during_scenario_creation }
 		type{ bitfield }
 	}
 	property{
-		name{ rgo_size }
+		name{ rgo_max_size_per_good }
 		type{ array{commodity_id}{float} }
 		tag{ save }
 	}
 	property{
-		name{ rgo_max_size }
-		type{ array{commodity_id}{float} }
-		tag{ save }
-	}
-	
-	property{
-		name{ rgo_potential }
+		name{ rgo_target_employment_per_good }
 		type{ array{commodity_id}{float} }
 		tag{ save }
 	}
 	property{
-		name{ rgo_efficiency }
+		name{ rgo_employment_per_good }
 		type{ array{commodity_id}{float} }
 		tag{ save }
-	}
-	property{
-		name{ rgo_target_employment }
-		type{ array{commodity_id}{float} }
-		tag{ save }
-	}
-	property{
-		name{ rgo_output }
-		type{ array{commodity_id}{float} }
-		tag{ save }
-	}
-	property{
-		name{ rgo_output_per_worker }
-		type{ array{commodity_id}{float} }
-		tag{ save }
-	}
-
-	property{
-		name{ factory_limit_was_set_during_scenario_creation }
-		type{ bitfield }
-		tag{ scenario }
-	}
-	property{
-		name{ factory_max_size }
-		type{ array{commodity_id}{float} }
-		tag{ save }
-	}
-
-	property{
-		name{ rgo_profit }
-		type{ float }
-		tag{ save }
-	}
-	property { 
-		name{ artisan_score }
-		type{ array{commodity_id}{float} }
-		tag{ save }
-	}
-	property {
-		name{ artisan_actual_production }
-		type{ array{commodity_id}{float} }
-		tag{ save }
-	}
-	property {
-		name{ artisan_profit }
-		type{ float }
-		
-	}	
-	property {
-		name{ artisan_bank }
-		type{ float }
-		tag{ save }
-	}
-
-	property{
-		name{ subsistence_score }
-		type{ float }
-		
 	}
 	property{
 		name{ landowners_share }
@@ -1702,33 +1552,23 @@ object {
 		name{ subsistence_employment }
 		type{ float }
 		tag{ save }
+	}
+	property{
+		name{ rgo_profit_per_good }
+		type{ array{commodity_id}{float} }
+		tag{ save }
 	}	
-
 	property{
-		name{ tax_base_poor }
-		type{ float }
-		tag{ save }
+		name{ rgo_actual_production_per_good }
+		type{ array{commodity_id}{float} }
 	}
-	property{
-		name{ tax_base_middle }
-		type{ float }
-		tag{ save }
-	}
-	property{
-		name{ tax_base_rich }
-		type{ float }
-		tag{ save }
-	}
-
 	property{
 		name{ daily_net_migration }
 		type{ float }
-		
 	}
 	property{
 		name{ daily_net_immigration }
 		type{ float }
-		
 	}
 	property{
 		name{ siege_progress }
@@ -1738,119 +1578,14 @@ object {
 	property{
 		name{ is_blockaded }
 		type{ bitfield }
-		
 	}
 	property{
 		name{ former_controller }
 		type{ dcon::nation_id }
-		
 	}
 	property{
 		name{ former_rebel_controller }
 		type{ dcon::rebel_faction_id }
-		
-	}
-
-	property {
-		name{ advanced_province_building_national_size }
-		type{ array{int32_t}{float} }
-		tag{ save }
-	}
-
-	property {
-		name{ advanced_province_building_private_size }
-		type{ array{int32_t}{float} }
-		tag{ save }
-	}
-
-	property {
-		name{ service_price }
-		type{ array{int32_t}{float} }
-		tag{ save }
-	}
-	property {
-		name{ service_supply_private }
-		type{ array{int32_t}{float} }
-		tag{ save }
-	}
-	property {
-		name{ service_supply_public }
-		type{ array{int32_t}{float} }
-		tag{ save }
-	}
-	property {
-		name{ service_demand_allowed_public_supply }
-		type{ array{int32_t}{float} }
-		tag{ save }
-	}
-	property {
-		name{ service_demand_forbidden_public_supply }
-		type{ array{int32_t}{float} }
-		tag{ save }
-	}
-	property {
-		name{ service_satisfaction }
-		type{ array{int32_t}{float} }
-		tag{ save }
-	}
-	property {
-		name{ service_satisfaction_for_free }
-		type{ array{int32_t}{float} }
-		tag{ save }
-	}
-	property {
-		name{ service_sold }
-		type{ array{int32_t}{float} }
-		tag{ save }
-	}
-
-	property {
-		name{ labor_price }
-		type{ array{int32_t}{float} }
-		tag{ save }
-	}
-	property {
-		name{ labor_supply }
-		type{ array{int32_t}{float} }
-		tag{ save }
-	}
-	property {
-		name{ labor_demand }
-		type{ array{int32_t}{float} }
-		tag{ save }
-	}
-	property {
-		name{ labor_demand_satisfaction }
-		type{ array{int32_t}{float} }
-		tag{ save }
-	}
-	property {
-		name{ labor_supply_sold }
-		type{ array{int32_t}{float} }
-		tag{ save }
-	}
-
-
-	property {
-		name{ administration_employment_target }
-		type{ float }
-		tag{ save }
-	}
-	property {
-		name{ pop_labor_distribution }
-		type{ array{int32_t}{float} }
-		tag{ save }
-	}
-
-	property {
-		name{ control_scale }
-		type{ float }
-		tag{ save }
-	}
-	property {
-		name{ control_ratio }
-		type{ float }
-		tag{ save }
 	}
 }
 
@@ -1858,9 +1593,8 @@ relationship{
 	name{ province_adjacency }
 	storage_type{ compactable }
 	size{ 28000 }
+	tag{ scenario }
 	tag{ save }
-	tag { scenario }
-	
 
 	link{
 		object{province}
@@ -1878,18 +1612,6 @@ relationship{
 	property{
 		name{ distance }
 		type{ float }
-		
-	}
-	property{
-		name{ distance_km }
-		type{ float }
-		
-	}
-
-	property{
-		name{ canal_or_blockade_province }
-		type{ dcon::province_id }
-		tag{ save }
 	}
 
 	property{
@@ -1903,7 +1625,6 @@ relationship{
 	name{ nation_adjacency }
 	storage_type{ compactable }
 	size{ 4000 }
-	
 
 	link{
 		object{nation}
@@ -1924,7 +1645,6 @@ object {
 	storage_type{ erasable }
 	size{ 32000 }
 	tag{ save }
-	
 
 	property{
 		name{ name }
@@ -1942,11 +1662,7 @@ object {
 		tag{ save }
 	}
 	property{	
-		name{ pending_combat_damage }
-		type{ float }
-	}
-	property{	
-		name{ pending_attrition_damage }
+		name{ pending_damage }
 		type{ float }
 	}
 	property{	
@@ -1957,8 +1673,6 @@ object {
 	property{
 		name{ pending_split }
 		type{ bitfield }
-		
-		
 	}
 	property{
 		name{ experience }
@@ -1972,48 +1686,41 @@ object {
 	storage_type{ erasable }
 	size { 50 }
 	tag { local_save }
-	tag { mp_checksum_excluded }
 
 	property {
 		name { owner }
 		type { nation_id }
 		tag { local_save }
-		tag { mp_checksum_excluded }
 	}
 
 	property {
 		name { hq }
 		type { province_id }
 		tag { local_save }
-		tag { mp_checksum_excluded }
 	}
 
 	property {
 		name { provinces_defend }
 		type { vector_pool{30000}{province_id} }
 		tag { local_save }
-		tag { mp_checksum_excluded }
 	}
 
 	property {
 		name { provinces_enforce_control }
 		type { vector_pool{30000}{province_id} }
 		tag { local_save }
-		tag { mp_checksum_excluded }
 	}
 
 	property {
 		name { provinces_ferry_origin }
 		type { vector_pool{30000}{province_id} }
 		tag { local_save }
-		tag { mp_checksum_excluded }
 	}
 }
 
 relationship{
 	name{ automated_army_group_membership_regiment }
 	tag{ local_save }
-	tag { mp_checksum_excluded }
 
 	link{
 		object{ regiment_automation_data }
@@ -2031,7 +1738,6 @@ relationship{
 relationship{
 	name{ automated_army_group_membership_navy }
 	tag{ local_save }
-	tag { mp_checksum_excluded }
 
 	link{
 		object{ navy }
@@ -2051,45 +1757,38 @@ object {
 	storage_type{ erasable }
 	size { 4000 }
 	tag { local_save }
-	tag { mp_checksum_excluded }
 
 	property {
 		name { status }
 		type { sys::army_group_regiment_status }
 		tag { local_save }
-		tag { mp_checksum_excluded }
 	}
 	property {
 		name { task }
 		type { sys::army_group_regiment_task }
 		tag { local_save }
-		tag { mp_checksum_excluded }
 	}
 	property {
 		name { await_command_execution_flag }
 		type { bitfield }
 		tag { local_save }
-		tag { mp_checksum_excluded }
 	}
 	property {
 		name { target }
 		type { province_id }
 		tag { local_save }
-		tag { mp_checksum_excluded }
 	}
 
 	property {
 		name { ferry_target }
 		type { province_id }
 		tag { local_save }
-		tag { mp_checksum_excluded }
 	}
 
 	property {
 		name { ferry_origin }
 		type { province_id }
 		tag { local_save }
-		tag { mp_checksum_excluded }
 	}
 }
 
@@ -2097,7 +1796,6 @@ object {
 relationship{
 	name{ automation }
 	tag{ local_save }
-	tag { mp_checksum_excluded }
 
 	link{
 		object{ regiment_automation_data }
@@ -2114,10 +1812,8 @@ relationship{
 object {
 	name{ ship }
 	storage_type{ erasable }
-	size{ 32000 }
+	size{ 16000 }
 	tag{ save }
-	
-	
 
 	property{
 		name{ name }
@@ -2142,8 +1838,6 @@ object {
 	property{
 		name{ pending_split }
 		type{ bitfield }
-		
-		
 	}
 	property{
 		name{ experience }
@@ -2184,11 +1878,6 @@ object {
 		type{ bitfield }
 		tag{ save }
 	}
-	property{
-		name{ special_order }
-		type{ uint8_t }
-		tag{ save }
-	}
 	property {
 		name{ dig_in }
 		type{ uint8_t }
@@ -2205,11 +1894,6 @@ object {
 		tag{ save }
 	}
 	property{
-		name{ unused_travel_days }
-		type{ float }
-		tag{ save }
-	}
-	property{
 		name{ ai_activity }
 		type{ uint8_t }
 		tag{ save }
@@ -2223,23 +1907,6 @@ object {
 		name{ is_ai_controlled }
 		type{ bitfield }
 		tag{ save }
-	}
-}
-
-relationship{
-	name{ army_pursuit }
-	tag{ save }
-
-	link{
-		object{army}
-		name{source}
-		type{unique}
-	}
-	link{
-		object{army}
-		name{target}
-		type{many}
-		index_storage{array}
 	}
 }
 
@@ -2263,16 +1930,6 @@ object {
 	property{
 		name{ arrival_time }
 		type{ sys::date }
-		tag{ save }
-	}
-	property{
-		name{ unused_travel_days }
-		type{ float }
-		tag{ save }
-	}
-	property{
-		name{ months_outside_naval_range }
-		type{ uint8_t }
 		tag{ save }
 	}
 	property{
@@ -2539,11 +2196,6 @@ object {
 		type{ float }
 		tag{ save }
 	}
-	property {
-		name{ avg_distance_from_center_line }
-		type{ float }
-		tag{ save }
-	}
 
 	property{
 		name{ slots }
@@ -2640,8 +2292,6 @@ object {
 	storage_type{ erasable }
 	size{ 1000 }
 	tag{ save }
-	
-	
 
 	property{
 		name{ start_date }
@@ -2760,15 +2410,11 @@ object {
 	property{
 		name{ defender_casualties }
 		type{ float }
-		
-		
 	}
 	
 	property{
 		name{ attacker_casualties }
 		type{ float }
-		
-		
 	}
 }
 
@@ -2977,11 +2623,6 @@ object {
 		tag{ save }
 	}
 	property{
-		name{ original_attacker }
-		type{ nation_id }
-		tag{ save }
-	}
-	property{
 		name{ over_tag }
 		type{ national_identity_id }
 		tag{ save }
@@ -3167,7 +2808,7 @@ relationship{
 object {
 	name{ state_definition }
 	storage_type{ contiguous }
-	size{ 6000 }
+	size{ 3000 }
 	tag{ scenario }
 	tag{ save }
 
@@ -3189,64 +2830,10 @@ object {
 }
 
 object {
-	name{ administration }
+	name{ state_instance }
 	storage_type{ erasable }
 	size{ 3000 }
 	tag{ save }
-
-	property{
-		name{ capital }
-		type{ province_id }
-		tag{ save }
-	}
-	property{
-		name{ desired_size }
-		type{ float }
-		tag{ save }
-	}
-	property{
-		name{ weight }
-		type{ float }
-		tag{ save }
-	}
-}
-
-relationship{
-	name{ local_administration }
-	tag{ save }
-	link{
-		object{state_instance}
-		name{state_instance}
-		type{unique}
-	}
-	link{
-		object{administration}
-		name{administration}
-		type{many}
-	}
-}
-relationship{
-	name{ nation_administration }
-	tag{ save }
-	link{
-		object{administration}
-		name{administration}
-		type{unique}
-	}
-	link{
-		object{nation}
-		name{nation}
-		type{many}
-	}
-}
-
-object {
-	name{ state_instance }
-	storage_type{ erasable }
-	size{ 6000 }
-	tag{ save }
-	
-	
 
 	property{
 		name{ definition }
@@ -3276,43 +2863,31 @@ object {
 	property {
 		name{ demographics }
 		type{ array{demographics_key}{float} }
-		
 	}
 	property {
 		name{ demographics_alt }
 		type{ array{demographics_key}{float} }
-		
 	}
 	swappable{demographics}{demographics_alt}
 	property {
 		name{ dominant_culture }
 		type{ culture_id }
-		
-		
 	}
 	property {
 		name{ dominant_religion }
 		type{ religion_id }
-		
-		
 	}
 	property {
 		name{ dominant_ideology }
 		type{ ideology_id }
-		
-		
 	}
 	property {
 		name{ dominant_issue_option }
 		type{ issue_option_id }
-		
-		
 	}
 	property {
 		name{ naval_base_is_taken }
 		type{ bitfield }
-		
-		
 	}
 }
 relationship{
@@ -3481,8 +3056,6 @@ object {
 	storage_type{ contiguous }
 	size{ 400 }
 	tag{ scenario }
-	
-	
 
 	property{
 		name{ name }
@@ -3527,15 +3100,9 @@ object {
 	property{
 		name{ ai_weight }
 		type{ float }
-		
 	}
 	property{
 		name{cost}
-		type{int32_t}
-		tag{ scenario }
-	}
-	property{
-		name{leadership_cost}
 		type{int32_t}
 		tag{ scenario }
 	}
@@ -3700,13 +3267,10 @@ object {
 	storage_type{ erasable }
 	size{ 2000 }
 	tag{ save }
-	tag{ mp_data }
 
 	property{
 		name{ color }
 		type{ uint32_t }
-		
-		
 	}
 	property{
 		name{ masquerade_identity }
@@ -3742,14 +3306,10 @@ object {
 	property{
 		name{ marked_for_gc }
 		type{ bitfield }
-		
-		
 	}
 	property{
 		name{ is_great_power }
 		type{ bitfield }
-		
-		
 	}
 	property{
 		name{ national_value }
@@ -3829,8 +3389,6 @@ object {
 	property{
 		name{ combined_issue_rules }
 		type{ uint32_t }
-		
-		
 	}
 	property{
 		name{ upper_house }
@@ -3855,89 +3413,54 @@ object {
 	property{
 		name{ modifier_values }
 		type{ array{national_modifier_value}{float} }
-		
 	}
 	property{
 		name{ rgo_goods_output }
 		type{ array{commodity_id}{float} }
-		
 	}
 	property{
 		name{ factory_goods_output }
 		type{ array{commodity_id}{float} }
-		
 	}
 	property{
 		name{ rgo_size }
 		type{ array{commodity_id}{float} }
-		
 	}
 	property{
 		name{ factory_goods_throughput }
 		type{ array{commodity_id}{float} }
-		
 	}
 	property{
 		name{ rebel_org_modifier }
 		type{ array{rebel_type_id}{float} }
-		
 	}
 	property{
 		name{ unit_stats }
 		type{array{unit_type_id}{sys::unit_variable_stats}}
-		
 	}
 	property{
 		name{ active_unit }
 		type{array{unit_type_id}{bitfield}}
-		
 	}
 	property{
 		name{ active_crime }
 		type{array{crime_id}{bitfield}}
-		
 	}
 	property{
 		name{ active_building }
 		type{array{factory_type_id}{bitfield}}
-		
-	}
-	property{
-		name{ unlocked_commodities }
-		type{array{commodity_id}{bitfield}}
-		
-	}
-	property{
-		name{ factory_type_experience }
-		type{array{factory_type_id}{float}}
-		tag{ save }
-	}
-	property{
-		name{ factory_type_experience_priority_national }
-		type{array{factory_type_id}{float}}
-		tag{ save }
-	}
-	property{
-		name{ factory_type_experience_priority_private }
-		type{array{factory_type_id}{float}}
-		tag{ save }
 	}
 	property{
 		name{ has_gas_attack }
 		type{ bitfield }
-		
-		
 	}
 	property{
 		name{ has_gas_defense }
 		type{ bitfield }
-		
-		
 	}
 	property {
 		name{ max_building_level }
 		type{ array{uint8_t}{uint8_t} }
-		
 	}
 	property {
 		name{ current_modifiers }
@@ -3947,44 +3470,30 @@ object {
 	property {
 		name{ in_sphere_of }
 		type{ nation_id }
-		
-		
 	}
 	property {
 		name{ rank }
 		type{ uint16_t }
-		
-		
 	}
 	property {
 		name{ industrial_rank }
 		type{ uint16_t }
-		tag { mp_checksum_excluded }
-		
-		
 	}
 	property {
 		name{ military_rank }
 		type{ uint16_t }
-		tag { mp_checksum_excluded }
-		
-		
 	}
 	property {
 		name{ prestige_rank }
 		type{ uint16_t }
-		tag { mp_checksum_excluded }
-		
 	}
 	property {
 		name{ demographics }
 		type{ array{demographics_key}{float} }
-		
 	}
 	property {
 		name{ demographics_alt }
 		type{ array{demographics_key}{float} }
-		
 	}
 	swappable{demographics}{demographics_alt}
 	property {
@@ -3995,7 +3504,6 @@ object {
 	property {
 		name{ is_at_war }
 		type{ bitfield }
-		
 	}
 	property {
 		name{ is_mobilized }
@@ -4053,11 +3561,6 @@ object {
 		tag{ save }
 	}
 	property {
-		name{ administration_employment_target_in_capital }
-		type{ float }
-		tag{ save }
-	}
-	property {
 		name{ social_spending }
 		type{ int8_t }
 		tag{ save }
@@ -4085,16 +3588,6 @@ object {
 	property {
 		name{ construction_spending }
 		type{ int8_t }
-		tag{ save }
-	}
-	property {
-		name{ land_reinforcement_buffer }
-		type{ float }
-		tag{ save }
-	}
-	property {
-		name{ naval_reinforcement_buffer }
-		type{ float }
 		tag{ save }
 	}
 	property {
@@ -4128,11 +3621,6 @@ object {
 		tag{ save }
 	}
 	property {
-		name{ last_base_budget }
-		type{ float }
-		tag{ save }
-	}
-	property {
 		name{ private_investment }
 		type{ float }
 		tag{ save }
@@ -4140,7 +3628,14 @@ object {
 	property {
 		name{ private_investment_effective_fraction }
 		type{ float }
-		
+	}
+	property {
+		name{ private_investment_education }
+		type{ float }
+	}
+	property {
+		name{ private_investment_administration }
+		type{ float }
 	}
 	property {
 		name{ total_rich_income }
@@ -4173,94 +3668,73 @@ object {
 		tag{ save }
 	}
 	property {
-		name{ tariffs_import }
-		type{ int8_t }
-		tag{ save }
-	}
-	property {
-		name{ tariffs_export }
+		name{ tariffs }
 		type{ int8_t }
 		tag{ save }
 	}
 	property {
 		name{ last_treasury }
 		type{ float }
-		
 	}
 	property {
 		name{ industrial_score }
 		type{ uint16_t }
-		
 	}
 	property {
 		name{ military_score }
 		type{ uint16_t }
-		
 	}
 	property {
 		name{ central_blockaded }
 		type{ uint16_t }
-		
 	}
 	property {
 		name{ central_rebel_controlled }
 		type{ uint16_t }
-		
 	}
 	property {
 		name{ owned_province_count }
 		type{ uint16_t }
-		
 	}
 	property {
 		name{ owned_state_count }
 		type{ uint16_t }
-		
 	}
 	property {
 		name{ central_province_count }
 		type{ uint16_t }
-		
 	}
 	property {
 		name{ rebel_controlled_count }
 		type{ uint16_t }
-		
 	}
 	property {
 		name{ occupied_count }
 		type{ uint16_t }
-		
 	}
 	property {
 		name{ central_ports }
 		type{ uint16_t }
-		
 	}
 	property {
 		name{ total_ports }
 		type{ uint16_t }
-		
 	}
 	property {
 		name{ central_crime_count }
 		type{ uint16_t }
-		
 	}
 	property {
 		name{ allies_count }
 		type{ uint16_t }
-		
 	}
 	property {
 		name{ vassals_count }
 		type{ uint16_t }
-		
 	}
 	property {
 		name{ substates_count }
 		type{ uint16_t }
-		
 	}
 	property {
 		name{ gdp }
@@ -4305,7 +3779,6 @@ object {
 	property{
 		name{ is_player_controlled }
 		type{ bitfield }
-		tag { mp_data }
 	}
 	property{
 		name{ is_debt_spending }
@@ -4320,36 +3793,26 @@ object {
 	property{
 		name{ is_colonial_nation }
 		type{ bitfield }
-		
 	}
 	property {
 		name{ dominant_culture }
 		type{ culture_id }
-		
 	}
 	property {
 		name{ dominant_religion }
 		type{ religion_id }
-		
 	}
 	property {
 		name{ dominant_ideology }
 		type{ ideology_id }
-		
 	}
 	property {
 		name{ dominant_issue_option }
 		type{ issue_option_id }
-		
 	}
 	property {
 		name{ constructing_cb_target }
 		type{ nation_id }
-		tag{ save }
-	}
-	property {
-		name{ constructing_cb_target_state }
-		type{ state_definition_id }
 		tag{ save }
 	}
 	property {
@@ -4375,17 +3838,14 @@ object {
 	property {
 		name{ non_colonial_population }
 		type{ float }
-		
 	}
 	property {
 		name{ non_colonial_bureaucrats }
 		type{ float }
-		
 	}
 	property {
 		name{ administrative_efficiency }
 		type{ float }
-		
 	}
 	property {
 		name{ research_points }
@@ -4400,26 +3860,18 @@ object {
 	property {
 		name{ active_regiments }
 		type{ uint16_t }
-		
 	}
 	property {
 		name{ recruitable_regiments }
 		type{ uint16_t }
-		
-	}
-	property {
-		name{ overlord_commanding_units }
-		type{ bitfield }
 	}
 	property {
 		name{ averge_land_unit_score }
 		type{ float }
-		
 	}
 	property {
 		name{ capital_ship_score }
 		type{ float }
-		
 	}
 	property {
 		name{ suppression_points }
@@ -4439,22 +3891,18 @@ object {
 	property {
 		name{ naval_supply_points }
 		type{ uint16_t }
-		
 	}
 	property {
 		name{ used_naval_supply_points }
 		type{ uint16_t }
-		
 	}
 	property{
 		name{ has_flash_point_state }
 		type{ bitfield }
-		
 	}
 	property{
 		name{ is_target_of_some_cb }
 		type{ bitfield }
-		
 	}
 	property{
 		name{ is_interesting }
@@ -4465,7 +3913,6 @@ object {
 	property{
 		name{ ai_is_threatened }
 		type{ bitfield }
-		
 	}
 	property{
 		name{ ai_rival }
@@ -4475,20 +3922,9 @@ object {
 	property{
 		name{ ai_home_port }
 		type{ province_id }
-		
 	}
 	property{
 		name{ mobilized_is_ai_controlled }
-		type{ bitfield }
-		tag{ save }
-	}
-	property {
-		name{ ai_strategy }
-		type{ int }
-		tag{ save }
-	}
-	property {
-		name{ utility_tag }
 		type{ bitfield }
 		tag{ save }
 	}
@@ -4497,7 +3933,7 @@ object {
 object{
 	name { market }
 	storage_type{ erasable }
-	size{ 6000 }
+	size{ 3000 }
 	tag{ save }
 	property {
 		name{ gdp }
@@ -4570,17 +4006,10 @@ object{
 		tag{ save }
 	}
 	property {
-		name{ supply_sold_ratio }
-		type{ array{commodity_id}{float} }
-		tag{ save }
-	}
-	property {
 		name{ direct_demand_satisfaction }
 		type{ array{commodity_id}{float} }
 		tag{ save }
 	}
-
-	
 
 	property{
 		name{ life_needs_costs }
@@ -4644,8 +4073,21 @@ object{
 		name{ luxury_needs_weights }
 		type{ array{commodity_id}{float} }
 		tag{ save }
-	}	
-
+	}
+	property {
+		name{ artisan_score }
+		type{ array{commodity_id}{float} }
+		tag{ save }
+	}
+	property {
+		name{ artisan_actual_production }
+		type{ array{commodity_id}{float} }
+		tag{ save }
+	}
+	property {
+		name{ artisan_profit }
+		type{ float }
+	}
 	property {
 		name{ import }
 		type{ array{commodity_id}{float} }
@@ -4654,11 +4096,6 @@ object{
 	property {
 		name{ export }
 		type{ array{commodity_id}{float} }
-		tag{ save }
-	}
-	property {
-		name{ tariff_collected }
-		type{ float }
 		tag{ save }
 	}
 
@@ -4672,7 +4109,7 @@ object{
 relationship {
 	name{ local_market }
 	storage_type{ compactable }
-	size{ 6000 }
+	size{ 3000 }
 	tag{ save }
 
 	link{
@@ -4692,6 +4129,7 @@ relationship{
 	name{ trade_route }
 	storage_type{ compactable }
 	size{ 80000 }
+	tag{ scenario }
 	tag{ save }
 
 	link{
@@ -4733,25 +4171,6 @@ relationship{
 
 	property{
 		name{ is_land_route }
-		type{ bitfield }
-		tag{ save }
-	}
-
-	property{
-		name{ is_trade_forbidden }
-		type{ bitfield }
-		tag{ save }
-	}
-
-
-	property{
-		name{ is_tariff_applied_0 }
-		type{ bitfield }
-		tag{ save }
-	}
-
-	property{
-		name{ is_tariff_applied_1 }
 		type{ bitfield }
 		tag{ save }
 	}
@@ -4854,16 +4273,6 @@ relationship{
 		type{ bitfield }
 		tag{ save }
 	}
-	property {
-		name{ no_tariffs_until }
-		type{ sys::date }
-		tag{ save }
-	}
-	property{
-		name{ embargo }
-		type{ bitfield }
-		tag{ save }
-	}
 }
 
 relationship{
@@ -4911,15 +4320,19 @@ relationship{
 object {
 	name { factory }
 	storage_type{ erasable }
-	size{ 20000 }
+	size{ 10000 }
 	tag{ save }
-	
 
 	property{
 		name{ building_type }
 		type{ factory_type_id }
 		tag{ save }
-	}	
+	}
+	property{
+		name{ level }
+		type{ uint8_t }
+		tag{ save }
+	}
 	property{
 		name{ priority_low }
 		type{ bitfield }
@@ -4930,26 +4343,14 @@ object {
 		type{ bitfield }
 		tag{ save }
 	}
-	property{
-		name{ subsidized }
-		type{ bitfield }
-		tag{ save }
-	}
-	property{
-		name{ unprofitable }
-		type{ bitfield }
-		tag{ save }
-	}
-
-	property{
-		name{ size }
+	property {
+		name{ production_scale }
 		type{ float }
 		tag{ save }
 	}
 	property {
-		name{ unqualified_employment }
+		name{ actual_production }
 		type{ float }
-		tag{ save }
 	}
 	property {
 		name{ primary_employment }
@@ -4964,28 +4365,21 @@ object {
 	property {
 		name{ triggered_modifiers }
 		type{ float }
-		
-	}	
-	property {
-		name{ output }
-		type{ float }
-		tag{ save }
 	}
 	property {
-		name{ output_per_worker }
+		name{ full_profit }
 		type{ float }
+	}
+	property{
+		name{ subsidized }
+		type{ bitfield }
 		tag{ save }
 	}
-	property {
-		name{ input_cost }
-		type{ float }
+	property{
+		name{ unprofitable }
+		type{ bitfield }
 		tag{ save }
 	}
-	property {
-		name{ input_cost_per_worker }
-		type{ float }
-		tag{ save }
-	}	
 }
 
 relationship{
@@ -5059,7 +4453,7 @@ relationship{
 relationship{
 	name{ province_land_construction }
 	storage_type{ erasable }
-	size{ 32000 }
+	size{ 16000 }
 	tag{ save }
 
 	link{
@@ -5088,11 +4482,6 @@ relationship{
 	property{
 		name{ template_province }
 		type{ province_id }
-		tag{ save }
-	}
-	property{
-		name{ start_date }
-		type{ sys::date }
 		tag{ save }
 	}
 }
@@ -5129,11 +4518,6 @@ relationship{
 	property{
 		name{ template_province }
 		type{ province_id }
-		tag{ save }
-	}
-	property{
-		name{ start_date }
-		type{ sys::date }
 		tag{ save }
 	}
 }
@@ -5175,15 +4559,14 @@ relationship{
 }
 
 relationship{
-	name{ factory_construction }
+	name{ state_building_construction }
 	storage_type{ erasable }
 	size{ 16000 }
 	tag{ save }
 
-
 	link{
-		object{province}
-		name{province}
+		object{state_instance}
+		name{state}
 		type{many}
 		index_storage{array}
 	}
@@ -5193,7 +4576,6 @@ relationship{
 		type{many}
 		index_storage{array}
 	}
-
 
 	property{
 		name{ purchased_goods }
@@ -5213,11 +4595,6 @@ relationship{
 	property{
 		name{ is_upgrade }
 		type{ bitfield }
-		tag{ save }
-	}
-	property{
-		name{ refit_target }
-		type{ factory_type_id }
 		tag{ save }
 	}
 }
@@ -5305,7 +4682,6 @@ object {
 	storage_type{ compactable }
 	size{ 8000 }
 	tag{ save }
-	
 
 	property{
 		name{ associated_issue_option }
@@ -5320,12 +4696,10 @@ object {
 	property{
 		name{ pop_support }
 		type{ float }
-		
 	}
 	property{
 		name{ radicalism }
 		type{ float }
-		
 	}
 	property{
 		name{ transient_radicalism }
@@ -5390,7 +4764,6 @@ object {
 	storage_type{ compactable }
 	size{ 300000 }
 	tag{ save }
-	
 
 	property{
 		name{ poptype }
@@ -5455,12 +4828,10 @@ object {
 	property {
 		name{ upolitical_reform_desire }
 		type{ uint8_t }
-		
 	}
 	property {
 		name{ usocial_reform_desire }
 		type{ uint8_t }
-		
 	}
 	property {
 		name{ udemographics }
@@ -5470,17 +4841,14 @@ object {
 	property {
 		name{ dominant_ideology }
 		type{ ideology_id }
-		
 	}
 	property {
 		name{ dominant_issue_option }
 		type{ issue_option_id }
-		
 	}
 	property {
 		name{ is_primary_or_accepted_culture }
 		type{ bitfield }
-		
 	}
 }
 
@@ -5506,7 +4874,6 @@ object {
 	storage_type{ contiguous }
 	size{ 4000 }
 	tag{ scenario }
-	tag{ keep_after_state_reload }
 
 	property{
 		name{ name }
@@ -5541,8 +4908,6 @@ object {
 	property{
 		name{ auto_choice }
 		type{ uint8_t }
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ allow_multiple_instances }
@@ -5556,7 +4921,6 @@ object {
 	storage_type{ contiguous }
 	size{ 2000 }
 	tag{ scenario }
-	tag{ keep_after_state_reload }
 
 	property{
 		name{ name }
@@ -5581,8 +4945,6 @@ object {
 	property{
 		name{ auto_choice }
 		type{ uint8_t }
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 }
 
@@ -5592,7 +4954,6 @@ object {
 	size{ 8000 }
 	tag{ scenario }
 	tag{ save }
-	tag{ keep_after_state_reload }
 
 	property{
 		name{ name }
@@ -5652,8 +5013,6 @@ object {
 	property{
 		name{ auto_choice }
 		type{ uint8_t }
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 }
 
@@ -5663,7 +5022,6 @@ object {
 	size{ 8000 }
 	tag{ scenario }
 	tag{ save }
-	tag{ keep_after_state_reload }
 
 	property{
 		name{ name }
@@ -5708,8 +5066,6 @@ object {
 	property{
 		name{ auto_choice }
 		type{ uint8_t }
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 }
 
@@ -5795,49 +5151,6 @@ object {
 	}
 }
 
-
-
-object {
-	name{ gamerule }
-	storage_type{ contiguous }
-	size{ 126 }
-	tag{ scenario }
-	tag{ save }
-
-	property{
-		name{ name }
-		type{ text_key }
-		tag{ scenario }
-	}
-	property{
-		name{ tooltip_explain }
-		type{ text_key }
-		tag{ scenario }
-	}
-	property{
-		name{ default_setting }
-		type{ uint8_t }
-		tag{ scenario }
-	}
-	property{
-		name{ options }
-		type{ std::array<sys::gamerule_option,sys::max_gamerule_settings> }
-		tag{ scenario }
-	}
-	property{
-		name{ settings_count }
-		type{ uint8_t } 
-		tag{ scenario }
-	}
-	property{
-		name{ current_setting }
-		type{ uint8_t }
-		tag{ save }
-	}
-	
-}
-
-
 object {
 	name{ decision }
 	storage_type{ contiguous }
@@ -5882,7 +5195,7 @@ object {
 	property{
 		name{ hide_notification }
 		type{ bitfield }
-		tag { mp_checksum_excluded }
+		tag{ save }
 	}
 }
 
@@ -5890,104 +5203,70 @@ object {
 	name{ locale }
 	storage_type{ contiguous }
 	size{ 2000 }
-	tag{ keep_after_state_reload }
-	tag { mp_checksum_excluded }
 
 	property{
 		name{ native_rtl }
 		type{ bitfield }
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ prevent_letterspace }
 		type{ bitfield }
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ display_name }
 		type{vector_pool{5000}{uint8_t}}
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ locale_name }
 		type{vector_pool{5000}{uint8_t}}
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ fallback }
 		type{vector_pool{5000}{uint8_t}}
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ resolved_language }
 		type{ hb_language_t }
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ hb_script }
 		type{ uint32_t }
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ resolved_body_font }
 		type{ uint16_t }
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ resolved_header_font }
 		type{ uint16_t }
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ resolved_map_font }
 		type{ uint16_t }
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ body_font }
 		type{vector_pool{5000}{uint8_t}}
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ header_font }
 		type{vector_pool{5000}{uint8_t}}
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ map_font }
 		type{vector_pool{5000}{uint8_t}}
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ body_font_features }
 		type{vector_pool{1000}{uint32_t}}
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ header_font_features }
 		type{vector_pool{1000}{uint32_t}}
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 	property{
 		name{ map_font_features }
 		type{vector_pool{1000}{uint32_t}}
-		tag{ keep_after_state_reload }
-		tag { mp_checksum_excluded }
 	}
 }
 
@@ -5995,49 +5274,23 @@ object{
 	name{ mp_player }
 	storage_type{ erasable }
 	size{ 200 }
-	tag { keep_after_state_reload }
-	tag { mp_data }
 
 	property{
 		name{ nickname }
-		type{ std::array<uint8_t,24> }
-		tag { keep_after_state_reload }
-		tag { mp_data }
+		type{ std::array<uint8_t,48> }
 	}
 	property{
-		name{ password_salt }
-		type{ std::array<uint8_t,24> }
-		tag { keep_after_state_reload }
-		tag { mp_checksum_excluded }
-	}
-	property{
-		name{ password_hash }
-		type{ std::array<uint8_t,64> }
-		tag { keep_after_state_reload }
-		tag { mp_checksum_excluded }
-	}
-	property{
-		name{ fully_loaded }
+		name{ is_online }
 		type{ bitfield }
-		tag { keep_after_state_reload }
-		tag { mp_data }
-	}
-	property{
-		name{ is_oos }
-		type{ bitfield }
-		tag { keep_after_state_reload }
-		tag { mp_data }
 	}
 }
 
 relationship{
 	name{ player_nation }
-	tag { keep_after_state_reload }
-	tag { mp_data }
 	link{
 		object{nation}
 		name{nation}
-		type{many}
+		type{unique}
 	}
 	link{
 		object{mp_player}
@@ -6063,21 +5316,3 @@ load_save{
 	only_objects{save}{local_save}
 	only_properties{save}{local_save}
 }
-load_save{
-	name{store_reload_protected_state}
-	only_objects{keep_after_state_reload}
-	only_properties{keep_after_state_reload}
-}
-
-load_save{
-	name{store_mp_checksum_excluded}
-	exclude_objects{mp_checksum_excluded}
-	exclude_properties{mp_checksum_excluded}
-}
-load_save{
-	name{store_mp_data}
-	only_objects{mp_data}
-	only_properties{mp_data}
-}
-
-

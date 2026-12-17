@@ -36,20 +36,6 @@ std::string get_tech_category_name(tech_category t) {
 	return "none";
 }
 
-std::vector<culture::tech_category> get_active_tech_categories(sys::state& state) {
-	std::vector<culture::tech_category> res;
-
-
-	for(auto tech : state.world.in_technology) {
-		auto const& folder = state.culture_definitions.tech_folders[tech.get_folder_index()];
-		if(std::find(res.begin(), res.end(), folder.category) == res.end()) {
-			res.push_back(folder.category);
-		}
-	}
-
-	return res;
-}
-
 void set_default_issue_and_reform_options(sys::state& state) {
 	state.world.nation_resize_issues(state.world.issue_size());
 
@@ -66,45 +52,6 @@ void set_default_issue_and_reform_options(sys::state& state) {
 	});
 }
 
-void reload_unlocked_commodities(sys::state& state, dcon::nation_id target_nation) {
-	state.world.for_each_commodity([&](dcon::commodity_id c_id) {
-		state.world.nation_set_unlocked_commodities(target_nation, c_id, false);
-	});
-
-	state.world.for_each_technology([&](dcon::technology_id t_id) {
-		auto tech_id = fatten(state.world, t_id);
-
-		if(!state.world.nation_get_active_technologies(target_nation, tech_id)) {
-			return;
-		}
-
-		state.world.for_each_factory_type([&](dcon::factory_type_id id) {
-			if(tech_id.get_activate_building(id)) {
-				state.world.nation_set_active_building(target_nation, id, true);
-
-				auto output = state.world.factory_type_get_output(id);
-
-				state.world.nation_set_unlocked_commodities(target_nation, output, true);
-			}
-		});
-	});
-	state.world.for_each_invention([&](dcon::invention_id i_id) {
-		auto inv_id = fatten(state.world, i_id);
-
-		if(!state.world.nation_get_active_inventions(target_nation, inv_id)) {
-			return;
-		}
-
-		state.world.for_each_factory_type([&](dcon::factory_type_id id) {
-			if(inv_id.get_activate_building(id)) {
-				state.world.nation_set_active_building(target_nation, id, true);
-				auto output = state.world.factory_type_get_output(id);
-				state.world.nation_set_unlocked_commodities(target_nation, output, true);
-			}
-		});
-	});
-}
-
 void clear_existing_tech_effects(sys::state& state) {
 	for(auto t = economy::province_building_type::railroad; t != economy::province_building_type::last; t = economy::province_building_type(uint8_t(t) + 1)) {
 		state.world.execute_serial_over_nation([&](auto nation_indices) {
@@ -115,11 +62,6 @@ void clear_existing_tech_effects(sys::state& state) {
 	state.world.for_each_factory_type([&](dcon::factory_type_id id) {
 		state.world.execute_serial_over_nation([&](auto nation_indices) {
 			state.world.nation_set_active_building(nation_indices, id, ve::vbitfield_type{0});
-		});
-	});
-	state.world.for_each_commodity([&](dcon::commodity_id id) {
-		state.world.execute_serial_over_nation([&](auto nation_indices) {
-			state.world.nation_set_unlocked_commodities(nation_indices, id, ve::vbitfield_type{ 0 });
 		});
 	});
 	for(uint32_t i = 0; i < state.military_definitions.unit_base_definitions.size(); ++i) {
@@ -265,10 +207,6 @@ void repopulate_technology_effects(sys::state& state) {
 			});
 		}
 	});
-
-	for(auto n : state.world.in_nation) {
-		reload_unlocked_commodities(state, n);
-	}
 }
 
 void repopulate_invention_effects(sys::state& state) {
@@ -417,10 +355,6 @@ void repopulate_invention_effects(sys::state& state) {
 			});
 		}
 	});
-
-	for(auto n : state.world.in_nation) {
-		reload_unlocked_commodities(state, n);
-	}
 }
 
 void apply_technology(sys::state& state, dcon::nation_id target_nation, dcon::technology_id t_id) {
@@ -438,30 +372,22 @@ void apply_technology(sys::state& state, dcon::nation_id target_nation, dcon::te
 			auto fixed_offset = tech_nat_values.offsets[i];
 			auto modifier_amount = tech_nat_values.values[i];
 
-			auto& current_modifier_vals = state.world.nation_get_modifier_values(target_nation, fixed_offset);
-			state.world.nation_set_modifier_values(target_nation, fixed_offset, current_modifier_vals + modifier_amount);
+			state.world.nation_get_modifier_values(target_nation, fixed_offset) += modifier_amount;
 		}
 	}
 
-	
 	auto& plur = state.world.nation_get_plurality(target_nation);
-	state.world.nation_set_plurality(target_nation, std::clamp(plur + tech_id.get_plurality() * 100.0f, 0.0f, 100.0f));
+	plur = std::clamp(plur + tech_id.get_plurality() * 100.0f, 0.0f, 100.0f);
 
 	for(auto t = economy::province_building_type::railroad; t != economy::province_building_type::last; t = economy::province_building_type(uint8_t(t) + 1)) {
 		if(tech_id.get_increase_building(t)) {
-			auto& cur_max = state.world.nation_get_max_building_level(target_nation, uint8_t(t));
-			state.world.nation_set_max_building_level(target_nation, uint8_t(t), uint8_t(cur_max + 1));
+			state.world.nation_get_max_building_level(target_nation, uint8_t(t)) += 1;
 		}
 	}
-	auto& cur_colonial_pts = state.world.nation_get_permanent_colonial_points(target_nation);
-	state.world.nation_set_permanent_colonial_points(target_nation, uint16_t(cur_colonial_pts + tech_id.get_colonial_points()));
+	state.world.nation_get_permanent_colonial_points(target_nation) += tech_id.get_colonial_points();
 	state.world.for_each_factory_type([&](dcon::factory_type_id id) {
 		if(tech_id.get_activate_building(id)) {
 			state.world.nation_set_active_building(target_nation, id, true);
-
-			auto output = state.world.factory_type_get_output(id);
-
-			state.world.nation_set_unlocked_commodities(target_nation, output, true);
 		}
 	});
 	for(uint32_t i = 0; i < state.military_definitions.unit_base_definitions.size(); ++i) {
@@ -472,16 +398,13 @@ void apply_technology(sys::state& state, dcon::nation_id target_nation, dcon::te
 	}
 
 	for(auto cmod : tech_id.get_rgo_goods_output()) {
-		auto& cur_output = state.world.nation_get_rgo_goods_output(target_nation, cmod.type);
-		state.world.nation_set_rgo_goods_output(target_nation, cmod.type, cur_output + cmod.amount);
+		state.world.nation_get_rgo_goods_output(target_nation, cmod.type) += cmod.amount;
 	}
 	for(auto cmod : tech_id.get_factory_goods_output()) {
-		auto& cur_output = state.world.nation_get_factory_goods_output(target_nation, cmod.type);
-		state.world.nation_set_factory_goods_output(target_nation, cmod.type, cur_output + cmod.amount);
+		state.world.nation_get_factory_goods_output(target_nation, cmod.type) += cmod.amount;
 	}
 	for(auto cmod : tech_id.get_rgo_size()) {
-		auto& cur_output = state.world.nation_get_rgo_size(target_nation, cmod.type);
-		state.world.nation_set_rgo_size(target_nation, cmod.type, cur_output + cmod.amount);
+		state.world.nation_get_rgo_size(target_nation, cmod.type) += cmod.amount;
 	}
 	for(auto& umod : tech_id.get_modified_units()) {
 		if(umod.type == state.military_definitions.base_army_unit) {
@@ -519,31 +442,24 @@ void remove_technology(sys::state& state, dcon::nation_id target_nation, dcon::t
 			auto fixed_offset = tech_nat_values.offsets[i];
 			auto modifier_amount = tech_nat_values.values[i];
 
-			auto& cur_modifier_vals = state.world.nation_get_modifier_values(target_nation, fixed_offset);
-			state.world.nation_set_modifier_values(target_nation, fixed_offset, cur_modifier_vals - modifier_amount);
+			state.world.nation_get_modifier_values(target_nation, fixed_offset) -= modifier_amount;
 		}
 	}
 
 	auto& plur = state.world.nation_get_plurality(target_nation);
-	state.world.nation_set_plurality(target_nation, std::clamp(plur - tech_id.get_plurality() * 100.0f, 0.0f, 100.0f));
+	plur = std::clamp(plur - tech_id.get_plurality() * 100.0f, 0.0f, 100.0f);
 
 	for(auto t = economy::province_building_type::railroad; t != economy::province_building_type::last; t = economy::province_building_type(uint8_t(t) + 1)) {
 		if(tech_id.get_increase_building(t)) {
-			auto& cur_max_size = state.world.nation_get_max_building_level(target_nation, uint8_t(t));
-			state.world.nation_set_max_building_level(target_nation, uint8_t(t), uint8_t(cur_max_size - 1));
+			state.world.nation_get_max_building_level(target_nation, uint8_t(t)) -= 1;
 		}
 	}
-	auto& cur_colonial_pts = state.world.nation_get_permanent_colonial_points(target_nation);
-	state.world.nation_set_permanent_colonial_points(target_nation, uint16_t(cur_colonial_pts - tech_id.get_colonial_points()));
-	
+	state.world.nation_get_permanent_colonial_points(target_nation) -= tech_id.get_colonial_points();
 	state.world.for_each_factory_type([&](dcon::factory_type_id id) {
 		if(tech_id.get_activate_building(id)) {
 			state.world.nation_set_active_building(target_nation, id, false);
 		}
 	});
-
-	reload_unlocked_commodities(state, target_nation);
-
 	for(uint32_t i = 0; i < state.military_definitions.unit_base_definitions.size(); ++i) {
 		dcon::unit_type_id uid = dcon::unit_type_id{dcon::unit_type_id::value_base_t(i)};
 		if(tech_id.get_activate_unit(uid)) {
@@ -552,16 +468,13 @@ void remove_technology(sys::state& state, dcon::nation_id target_nation, dcon::t
 	}
 
 	for(auto cmod : tech_id.get_rgo_goods_output()) {
-		auto& cur_output = state.world.nation_get_rgo_goods_output(target_nation, cmod.type);
-		state.world.nation_set_rgo_goods_output(target_nation, cmod.type, cur_output - cmod.amount);
+		state.world.nation_get_rgo_goods_output(target_nation, cmod.type) -= cmod.amount;
 	}
 	for(auto cmod : tech_id.get_factory_goods_output()) {
-		auto& cur_output = state.world.nation_get_factory_goods_output(target_nation, cmod.type);
-		state.world.nation_set_factory_goods_output(target_nation, cmod.type, cur_output - cmod.amount);
+		state.world.nation_get_factory_goods_output(target_nation, cmod.type) -= cmod.amount;
 	}
 	for(auto cmod : tech_id.get_rgo_size()) {
-		auto& cur_output = state.world.nation_get_rgo_size(target_nation, cmod.type);
-		state.world.nation_set_rgo_size(target_nation, cmod.type, cur_output - cmod.amount);
+		state.world.nation_get_rgo_size(target_nation, cmod.type) -= cmod.amount;
 	}
 	for(auto& umod : tech_id.get_modified_units()) {
 		if(umod.type == state.military_definitions.base_army_unit) {
@@ -600,20 +513,17 @@ void apply_invention(sys::state& state, dcon::nation_id target_nation, dcon::inv
 			auto fixed_offset = inv_nat_values.offsets[i];
 			auto modifier_amount = inv_nat_values.values[i];
 
-			auto& current_modifier_vals = state.world.nation_get_modifier_values(target_nation, fixed_offset);
-			state.world.nation_set_modifier_values(target_nation, fixed_offset, current_modifier_vals + modifier_amount);
+			state.world.nation_get_modifier_values(target_nation, fixed_offset) += modifier_amount;
 		}
 	}
 
 	for(auto t = economy::province_building_type::railroad; t != economy::province_building_type::last; t = economy::province_building_type(uint8_t(t) + 1)) {
 		if(inv_id.get_increase_building(t)) {
-			auto& cur_max_size = state.world.nation_get_max_building_level(target_nation, uint8_t(t));
-			state.world.nation_set_max_building_level(target_nation, uint8_t(t), uint8_t(cur_max_size + 1));
+			state.world.nation_get_max_building_level(target_nation, uint8_t(t)) += 1;
 		}
 	}
 
-	auto& cur_colonial_pts = state.world.nation_get_permanent_colonial_points(target_nation);
-	state.world.nation_set_permanent_colonial_points(target_nation, uint16_t(cur_colonial_pts + inv_id.get_colonial_points()));
+	state.world.nation_get_permanent_colonial_points(target_nation) += inv_id.get_colonial_points();
 	if(inv_id.get_enable_gas_attack()) {
 		state.world.nation_set_has_gas_attack(target_nation, true);
 	}
@@ -622,13 +532,11 @@ void apply_invention(sys::state& state, dcon::nation_id target_nation, dcon::inv
 	}
 
 	auto& plur = state.world.nation_get_plurality(target_nation);
-	state.world.nation_set_plurality(target_nation, std::clamp(plur + inv_id.get_plurality() * 100.0f, 0.0f, 100.0f));
+	plur = std::clamp(plur + inv_id.get_plurality() * 100.0f, 0.0f, 100.0f);
 
 	state.world.for_each_factory_type([&](dcon::factory_type_id id) {
 		if(inv_id.get_activate_building(id)) {
 			state.world.nation_set_active_building(target_nation, id, true);
-			auto output = state.world.factory_type_get_output(id);
-			state.world.nation_set_unlocked_commodities(target_nation, output, true);
 		}
 	});
 	for(uint32_t i = 0; i < state.military_definitions.unit_base_definitions.size(); ++i) {
@@ -645,31 +553,23 @@ void apply_invention(sys::state& state, dcon::nation_id target_nation, dcon::inv
 	}
 
 	for(auto cmod : inv_id.get_rgo_goods_output()) {
-		auto& cur_output = state.world.nation_get_rgo_goods_output(target_nation, cmod.type);
-		state.world.nation_set_rgo_goods_output(target_nation, cmod.type, cur_output + cmod.amount);
+		state.world.nation_get_rgo_goods_output(target_nation, cmod.type) += cmod.amount;
 	}
 	for(auto cmod : inv_id.get_rgo_size()) {
-		auto& cur_output = state.world.nation_get_rgo_size(target_nation, cmod.type);
-		state.world.nation_set_rgo_size(target_nation, cmod.type, cur_output + cmod.amount);
+		state.world.nation_get_rgo_size(target_nation, cmod.type) += cmod.amount;
 	}
 	for(auto cmod : inv_id.get_factory_goods_output()) {
-		auto& cur_output = state.world.nation_get_factory_goods_output(target_nation, cmod.type);
-		state.world.nation_set_factory_goods_output(target_nation, cmod.type, cur_output + cmod.amount);
+		state.world.nation_get_factory_goods_output(target_nation, cmod.type) += cmod.amount;
 	}
 	for(auto cmod : inv_id.get_factory_goods_throughput()) {
-		auto& cur_output = state.world.nation_get_factory_goods_throughput(target_nation, cmod.type);
-		state.world.nation_set_factory_goods_throughput(target_nation, cmod.type, cur_output + cmod.amount);
+		state.world.nation_get_factory_goods_throughput(target_nation, cmod.type) += cmod.amount;
 	}
 	for(auto cmod : inv_id.get_rebel_org()) {
 		if(cmod.type) {
-			auto& cur_rebel_mod = state.world.nation_get_rebel_org_modifier(target_nation, cmod.type);
-			state.world.nation_set_rebel_org_modifier(target_nation, cmod.type, cur_rebel_mod + cmod.amount);
+			state.world.nation_get_rebel_org_modifier(target_nation, cmod.type) += cmod.amount;
 		} else {
 			state.world.for_each_rebel_type(
-					[&](dcon::rebel_type_id rt) {
-						auto& cur_rebel_mod = state.world.nation_get_rebel_org_modifier(target_nation, rt);
-						state.world.nation_set_rebel_org_modifier(target_nation, rt, cur_rebel_mod + cmod.amount);
-					});
+					[&](dcon::rebel_type_id rt) { state.world.nation_get_rebel_org_modifier(target_nation, rt) += cmod.amount; });
 		}
 	}
 	for(auto& umod : inv_id.get_modified_units()) {
@@ -699,7 +599,7 @@ void apply_invention(sys::state& state, dcon::nation_id target_nation, dcon::inv
 				++total;
 			}
 		}
-		nations::adjust_prestige(state, target_nation, p / float(total + 1));
+		nations::adjust_prestige(state, target_nation, p / float(total));
 	}
 }
 
@@ -720,15 +620,13 @@ void remove_invention(sys::state& state, dcon::nation_id target_nation,
 			auto fixed_offset = inv_nat_values.offsets[i];
 			auto modifier_amount = inv_nat_values.values[i];
 
-			auto& current_modifier_vals = state.world.nation_get_modifier_values(target_nation, fixed_offset);
-			state.world.nation_set_modifier_values(target_nation, fixed_offset, current_modifier_vals - modifier_amount);
+			state.world.nation_get_modifier_values(target_nation, fixed_offset) -= modifier_amount;
 		}
 	}
 
 	for(auto t = economy::province_building_type::railroad; t != economy::province_building_type::last; t = economy::province_building_type(uint8_t(t) + 1)) {
 		if(inv_id.get_increase_building(t)) {
-			auto& cur_max_size = state.world.nation_get_max_building_level(target_nation, uint8_t(t));
-			state.world.nation_set_max_building_level(target_nation, uint8_t(t), uint8_t(cur_max_size - 1));
+			state.world.nation_get_max_building_level(target_nation, uint8_t(t)) -= 1;
 		}
 	}
 
@@ -741,16 +639,13 @@ void remove_invention(sys::state& state, dcon::nation_id target_nation,
 	}
 
 	auto& plur = state.world.nation_get_plurality(target_nation);
-	state.world.nation_set_plurality(target_nation, std::clamp(plur - inv_id.get_plurality() * 100.0f, 0.0f, 100.0f));
+	plur = std::clamp(plur - inv_id.get_plurality() * 100.0f, 0.0f, 100.0f);
 
 	state.world.for_each_factory_type([&](dcon::factory_type_id id) {
 		if(inv_id.get_activate_building(id)) {
 			state.world.nation_set_active_building(target_nation, id, false);
 		}
 	});
-
-	reload_unlocked_commodities(state, target_nation);
-
 	for(uint32_t i = 0; i < state.military_definitions.unit_base_definitions.size(); ++i) {
 		dcon::unit_type_id uid = dcon::unit_type_id{dcon::unit_type_id::value_base_t(i)};
 		if(inv_id.get_activate_unit(uid)) {
@@ -765,32 +660,23 @@ void remove_invention(sys::state& state, dcon::nation_id target_nation,
 	}
 
 	for(auto cmod : inv_id.get_rgo_goods_output()) {
-		auto& cur_output = state.world.nation_get_rgo_goods_output(target_nation, cmod.type);
-		state.world.nation_set_rgo_goods_output(target_nation, cmod.type, cur_output - cmod.amount);
 		state.world.nation_get_rgo_goods_output(target_nation, cmod.type) -= cmod.amount;
 	}
 	for(auto cmod : inv_id.get_rgo_size()) {
-		auto& cur_output = state.world.nation_get_rgo_size(target_nation, cmod.type);
-		state.world.nation_set_rgo_size(target_nation, cmod.type, cur_output - cmod.amount);
+		state.world.nation_get_rgo_size(target_nation, cmod.type) -= cmod.amount;
 	}
 	for(auto cmod : inv_id.get_factory_goods_output()) {
-		auto& cur_output = state.world.nation_get_factory_goods_output(target_nation, cmod.type);
-		state.world.nation_set_factory_goods_output(target_nation, cmod.type, cur_output - cmod.amount);
+		state.world.nation_get_factory_goods_output(target_nation, cmod.type) -= cmod.amount;
 	}
 	for(auto cmod : inv_id.get_factory_goods_throughput()) {
-		auto& cur_output = state.world.nation_get_factory_goods_throughput(target_nation, cmod.type);
-		state.world.nation_set_factory_goods_throughput(target_nation, cmod.type, cur_output - cmod.amount);
+		state.world.nation_get_factory_goods_throughput(target_nation, cmod.type) -= cmod.amount;
 	}
 	for(auto cmod : inv_id.get_rebel_org()) {
 		if(cmod.type) {
-			auto& cur_rebel_mod = state.world.nation_get_rebel_org_modifier(target_nation, cmod.type);
-			state.world.nation_set_rebel_org_modifier(target_nation, cmod.type, cur_rebel_mod - cmod.amount);
+			state.world.nation_get_rebel_org_modifier(target_nation, cmod.type) -= cmod.amount;
 		} else {
 			state.world.for_each_rebel_type(
-					[&](dcon::rebel_type_id rt) {
-						auto& cur_rebel_mod = state.world.nation_get_rebel_org_modifier(target_nation, rt);
-						state.world.nation_set_rebel_org_modifier(target_nation, rt, cur_rebel_mod - cmod.amount);
-					});
+					[&](dcon::rebel_type_id rt) { state.world.nation_get_rebel_org_modifier(target_nation, rt) -= cmod.amount; });
 		}
 	}
 	for(auto& umod : inv_id.get_modified_units()) {
@@ -824,27 +710,31 @@ void remove_invention(sys::state& state, dcon::nation_id target_nation,
 	}
 }
 
-dcon::government_flag_id get_current_flag_type(sys::state const& state, dcon::nation_id target_nation) {
+uint32_t get_remapped_flag_type(sys::state const& state, flag_type type) {
+	return state.flag_type_map[static_cast<size_t>(type)];
+}
+
+flag_type get_current_flag_type(sys::state const& state, dcon::nation_id target_nation) {
 	if(state.world.nation_get_owned_province_count(target_nation) == 0)
-		return dcon::government_flag_id{};
+		return flag_type::default_flag;
 
 	auto gov_type = state.world.nation_get_government_type(target_nation);
 	if(!gov_type)
-		return dcon::government_flag_id{};
+		return flag_type::default_flag;
 
 	auto id = state.world.national_identity_get_government_flag_type(state.world.nation_get_identity_from_identity_holder(target_nation), gov_type);
-	if(id)
-		return id;
+	if(id != 0)
+		return flag_type(id - 1);
 
-	return state.world.government_type_get_flag(gov_type);
+	return flag_type(state.world.government_type_get_flag(gov_type));
 }
 
-dcon::government_flag_id get_current_flag_type(sys::state const& state, dcon::national_identity_id identity) {
+flag_type get_current_flag_type(sys::state const& state, dcon::national_identity_id identity) {
 	auto holder = state.world.national_identity_get_nation_from_identity_holder(identity);
 	if(holder) {
 		return get_current_flag_type(state, holder);
 	} else {
-		return dcon::government_flag_id{};
+		return flag_type::default_flag;
 	}
 }
 void fix_slaves_in_province(sys::state& state, dcon::nation_id owner, dcon::province_id p) {
@@ -1011,51 +901,7 @@ void create_initial_ideology_and_issues_distribution(sys::state& state) {
 	});
 }
 
-
-float effective_technology_lp_cost(sys::state& state, uint32_t current_year, dcon::nation_id target_nation,
-		dcon::technology_id tech_id) {
-	/*
-	The effective amount of leadership points a tech costs = base-cost x 0v(1 - (current-year - tech-availability-year) /
-	define:TECH_YEAR_SPAN) x define:TECH_FACTOR_VASSAL(if your overlord has the tech) / (1 + tech-category-research-modifier)
-	*/
-	auto base_cost = state.world.technology_get_leadership_cost(tech_id);
-	auto availability_year = state.world.technology_get_year(tech_id);
-	auto folder = state.world.technology_get_folder_index(tech_id);
-	auto category = state.culture_definitions.tech_folders[folder].category;
-	auto research_mod = [&]() {
-		switch(category) {
-		case tech_category::army:
-			return state.world.nation_get_modifier_values(target_nation, sys::national_mod_offsets::army_tech_research_bonus) + 1.0f;
-		case tech_category::navy:
-			return state.world.nation_get_modifier_values(target_nation, sys::national_mod_offsets::navy_tech_research_bonus) + 1.0f;
-		case tech_category::commerce:
-			return state.world.nation_get_modifier_values(target_nation, sys::national_mod_offsets::commerce_tech_research_bonus) + 1.0f;
-		case tech_category::culture:
-			return state.world.nation_get_modifier_values(target_nation, sys::national_mod_offsets::culture_tech_research_bonus) + 1.0f;
-		case tech_category::industry:
-			return state.world.nation_get_modifier_values(target_nation, sys::national_mod_offsets::industry_tech_research_bonus) + 1.0f;
-			//non vanilla
-		case tech_category::military_theory:
-			return state.world.nation_get_modifier_values(target_nation, sys::national_mod_offsets::military_theory_tech_research_bonus) + 1.0f;
-		case tech_category::population:
-			return state.world.nation_get_modifier_values(target_nation, sys::national_mod_offsets::population_tech_research_bonus) + 1.0f;
-		case tech_category::diplomacy:
-			return state.world.nation_get_modifier_values(target_nation, sys::national_mod_offsets::diplomacy_tech_research_bonus) + 1.0f;
-		case tech_category::flavor:
-			return state.world.nation_get_modifier_values(target_nation, sys::national_mod_offsets::flavor_tech_research_bonus) + 1.0f;
-		default:
-			return 1.0f;
-		}
-		}();
-	auto ol_mod = state.world.nation_get_active_technologies(
-										state.world.overlord_get_ruler(state.world.nation_get_overlord_as_subject(target_nation)), tech_id)
-		? state.defines.tech_factor_vassal
-		: 1.0f;
-	return float(base_cost) * ol_mod * (1.0f / research_mod) *
-		(1.0f - std::max(0.0f, float(int32_t(current_year) - availability_year) / state.defines.tech_year_span));
-}
-
-float effective_technology_rp_cost(sys::state& state, uint32_t current_year, dcon::nation_id target_nation,
+float effective_technology_cost(sys::state& state, uint32_t current_year, dcon::nation_id target_nation,
 		dcon::technology_id tech_id) {
 	/*
 	The effective amount of research points a tech costs = base-cost x 0v(1 - (current-year - tech-availability-year) /
@@ -1104,12 +950,9 @@ void update_research(sys::state& state, uint32_t current_year) {
 			if(n.get_active_technologies(n.get_current_research())) {
 				n.set_current_research(dcon::technology_id{});
 			} else {
-				auto rp_cost = effective_technology_rp_cost(state, current_year, n, n.get_current_research());
-				auto lp_cost = effective_technology_lp_cost(state, current_year, n, n.get_current_research());
-
-				if (n.get_research_points() >= rp_cost && n.get_leadership_points() >= lp_cost) {
-					n.set_research_points(n.get_research_points() - rp_cost);
-					n.set_leadership_points(n.get_leadership_points() - lp_cost);
+				auto cost = effective_technology_cost(state, current_year, n, n.get_current_research());
+				if(n.get_research_points() >= cost) {
+					n.get_research_points() -= cost;
 					apply_technology(state, n, n.get_current_research());
 
 					notification::post(state, notification::message{
@@ -1119,8 +962,7 @@ void update_research(sys::state& state, uint32_t current_year) {
 						},
 						"msg_tech_title",
 						n, dcon::nation_id{}, dcon::nation_id{},
-						sys::message_base_type::tech,
-						dcon::province_id{ }
+						sys::message_base_type::tech
 					});
 
 					n.set_current_research(dcon::technology_id{});

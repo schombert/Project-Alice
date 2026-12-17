@@ -27,11 +27,6 @@ spriteTypes = {
 		noOfFrames = 5
 	}
 	spriteType = {
-		name = "GFX_alice_map_general"
-		texturefile = "assets\\map_general.png"
-		noOfFrames = 8
-	}
-	spriteType = {
 		name = "GFX_alice_small_unit_frames"
 		texturefile = "assets\\small_uframes.png"
 		noOfFrames = 5
@@ -475,34 +470,10 @@ spriteTypes = {
 	}
 
 	spriteType = {
-		name = "GFX_alice_sun"
-		texturefile = "assets\\sun-button.png"
-		noOfFrames = 2
-	}
-	spriteType = {
-		name = "GFX_alice_sun_pause"
-		texturefile = "assets\\sun-pause-button.png"
-		noOfFrames = 2
-	}
-	spriteType = {
-		name = "GFX_alice_economy_scene_button"
-		texturefile = "assets\\economy-scene-button.png"
-	}
-
-	spriteType = {
 		name = "GFX_move_capital"
 		texturefile = "assets\\move_cap.png"
 	}
-	
-	spriteType = {
-		name = "GFX_local_admin"
-		texturefile = "assets\\local_admin.png"
-	}
-	
-	spriteType = {
-		name = "GFX_take_province"
-		texturefile = "assets\\take_away_province_btn.png"
-	}
+    
     spriteType = {
         name = "bg-310-410-border-gold-paper"
         texturefile = "assets\\bg-310-410.png"
@@ -565,12 +536,6 @@ spriteTypes = {
         noOfFrames = 2
     }
 
-	spriteType = {
-        name = "army_orders_strip"
-        texturefile = "assets\\army_orders_strip.png"
-        noOfFrames = 8
-    }
-
     spriteType = {
         name = "button-40-40-ship"
         texturefile = "assets\\button-40-40-ship.png"
@@ -586,7 +551,6 @@ spriteTypes = {
     spriteType = {
         name = "button-economy-province"
         texturefile = "assets\\button-economy-province.png"
-        noOfFrames = 3
     }
     
     spriteType = {
@@ -597,77 +561,4 @@ spriteTypes = {
         name = "6-width-header-line"
         texturefile = "assets\\6-width-header-line.png"
     }
-	spriteType = {
-		name = "GFX_unit_upgrade_button"
-		texturefile = "assets\\unit_upgrade_button.dds"
-	}
-	spriteType = {
-        name = "button-25-15"
-        texturefile = "assets\\button-25-15.png"
-        noOfFrames = 3
-	}
-    spriteType = {
-        name = "button-25-25"
-        texturefile = "assets\\button-25-25.png"
-        noOfFrames = 3
-	}
-    spriteType = {
-        name = "economy-item-selector"
-        texturefile = "assets\\economy-item-selector.png"
-        noOfFrames = 3
-	}
-    spriteType = {
-        name = "economy-close-button"
-        texturefile = "assets\\economy-close-button.png"
-        noOfFrames = 3
-	}
-    spriteType = {
-        name = "economy-top-bar-button"
-        texturefile = "assets\\economy-top-bar-button.png"
-        noOfFrames = 3
-	}
-    
-    spriteType = {
-        name = "bg-page-selector"
-        texturefile = "assets\\bg-page-selector.png"
-        noOfFrames = 1
-	}
-    spriteType = {
-        name = "bg-factory-type"
-        texturefile = "assets\\bg-factory-type.png"
-        noOfFrames = 1
-	}
-    spriteType = {
-        name = "bg-commodity"
-        texturefile = "assets\\bg-commodity.png"
-        noOfFrames = 1
-	}
-    
-    spriteType = {
-        name = "bg-factory-type-name"
-        texturefile = "assets\\bg-factory-type-name.png"
-        noOfFrames = 1
-	}
-    
-    spriteType = {
-        name = "bg-factory-type-priority-info"
-        texturefile = "assets\\bg-factory-type-priority-info.png"
-        noOfFrames = 1
-	}
-    spriteType = {
-        name = "map-label"
-        texturefile = "assets\\map-label.png"
-        noOfFrames = 1
-	}
-
-	spriteType = {
-        name = "provincetilesbg"
-        texturefile = "assets\\provincetilesbg.png"
-        noOfFrames = 1
-	}
-	spriteType = {
-        name = "provincetiles"
-        texturefile = "assets\\provincetiles.png"
-        noOfFrames = 22
-	}
 }

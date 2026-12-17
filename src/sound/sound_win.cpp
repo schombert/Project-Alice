@@ -381,8 +381,6 @@ void initialize_sound_system(sys::state& state) {
 		{ &state.sound_ptr->decision_sound, NATIVE("NU_Decision.wav") },
 		{ &state.sound_ptr->pause_sound, NATIVE("NU_Pause.wav") },
 		{ &state.sound_ptr->unpause_sound, NATIVE("NU_Unpause.wav") },
-		{ &state.sound_ptr->enemycapitulated, NATIVE("enemycapitulated.wav") },
-		{ &state.sound_ptr->wecapitulated, NATIVE("wecapitulated.wav") },
 		{ &state.sound_ptr->province_select_sounds[0], NATIVE("NU_ProvSelect1.wav") },
 		{ &state.sound_ptr->province_select_sounds[1], NATIVE("NU_ProvSelect2.wav") },
 		{ &state.sound_ptr->province_select_sounds[2], NATIVE("NU_ProvSelect3.wav") },
@@ -408,29 +406,21 @@ void change_music_volume(sys::state& state, float v) {
 
 // these start playing an effect or track at the specified volume
 void play_effect(sys::state& state, audio_instance& s, float volume) {
-	if(!state.sound_ptr)
-		return;
 	if(volume > 0.0f)
 		state.sound_ptr->play_effect(s, volume);
 }
 void play_interface_sound(sys::state& state, audio_instance& s, float volume) {
-	if(!state.sound_ptr)
-		return;
 	if(volume > 0.0f)
 		state.sound_ptr->play_interface_sound(s, volume);
 }
 
 // controls autoplaying music (start music should start with the main theme)
 void stop_music(sys::state& state) {
-	if(!state.sound_ptr)
-		return;
 	if(state.sound_ptr->last_music != -1)
 		state.sound_ptr->music_list[state.sound_ptr->last_music].stop();
 	state.sound_ptr->last_music = -1;
 }
 void start_music(sys::state& state, float v) {
-	if(!state.sound_ptr)
-		return;
 	if(v > 0.0f && state.sound_ptr->music_list.size() != 0) {
 		if(state.sound_ptr->first_music != -1)
 			state.sound_ptr->play_music(state.sound_ptr->first_music, v);
@@ -597,14 +587,6 @@ audio_instance& get_pause_sound(sys::state& state) {
 }
 audio_instance& get_unpause_sound(sys::state& state) {
 	return state.sound_ptr->unpause_sound;
-}
-
-audio_instance& get_enemycapitulated_sound(sys::state& state) {
-	return state.sound_ptr->enemycapitulated;
-}
-
-audio_instance& get_wecapitulated_sound(sys::state& state) {
-	return state.sound_ptr->wecapitulated;
 }
 
 audio_instance& get_random_land_battle_sound(sys::state& state) {

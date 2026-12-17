@@ -6,9 +6,6 @@
 #include "dcon_generated.hpp"
 #include "province.hpp"
 #include "nations.hpp"
-#include "economy_stats.hpp"
-#include "economy_production.hpp"
-
 #include <unordered_map>
 
 #include "modes/political.hpp"
@@ -211,37 +208,37 @@ std::vector<uint32_t> factory_map_from(sys::state& state) {
 
 	auto sel_nation = state.world.province_get_nation_from_province_ownership(state.map_state.get_selected_province());
 	// get state with most factories
-	float max_total = 0;
-	state.world.for_each_province([&](dcon::province_id pid) {
-		float total = 0.f;
+	int32_t max_total = 0;
+	state.world.for_each_state_instance([&](dcon::state_instance_id sid) {
+		auto sdef = state.world.state_instance_get_definition(sid);
+		int32_t total = 0;
 		if(sel_nation) {
-			if (state.world.province_get_nation_from_province_ownership(pid) == sel_nation)
-				total = economy::province_factory_level(state, pid);
+			total = economy::state_factory_count(state, sid, sel_nation);
 		} else {
-			total = economy::province_factory_level(state, pid);
+			for(const auto abm : state.world.state_definition_get_abstract_state_membership(sdef)) {
+				total = std::max(total, economy::state_factory_count(state, sid, abm.get_province().get_nation_from_province_ownership()));
+			}
 		}
-
 		if(total > max_total)
 			max_total = total;
 		if(max_total == 0)
 			max_total = 1;
 	});
-	state.world.for_each_province([&](dcon::province_id pid) {
-		float total = 0;
+	state.world.for_each_state_instance([&](dcon::state_instance_id sid) {
+		int32_t total = 0;
+		auto sdef = state.world.state_instance_get_definition(sid);
 
-		if(
-			(sel_nation && state.world.province_get_nation_from_province_ownership(pid) != sel_nation)
-			|| !(state.world.province_get_nation_from_province_ownership(pid))
-		) {
-			return;
+		for(const auto abm : state.world.state_definition_get_abstract_state_membership(sdef)) {
+			if((sel_nation && abm.get_province().get_province_ownership().get_nation() != sel_nation)
+				|| !(abm.get_province().get_nation_from_province_ownership()))
+				continue;
+			total = economy::state_factory_count(state, sid, abm.get_province().get_nation_from_province_ownership());
+			float value = float(total) / float(max_total);
+			uint32_t color = ogl::color_gradient_viridis(value);
+			auto i = province::to_map_id(abm.get_province());
+			prov_color[i] = color;
+			prov_color[i + texture_size] = color;
 		}
-
-		total = economy::province_factory_level(state, pid);
-		float value = std::log(float(total + 1)) / std::log(float(max_total + 1));
-		uint32_t color = ogl::color_gradient_viridis(value);
-		auto i = province::to_map_id(pid);
-		prov_color[i] = color;
-		prov_color[i + texture_size] = color;
 	});
 	return prov_color;
 }
@@ -661,43 +658,73 @@ std::vector<uint32_t> workforce_map_from(sys::state& state) {
 	uint32_t province_size = state.world.province_size() + 1;
 	uint32_t texture_size = province_size + 256 - province_size % 256;
 	std::vector<uint32_t> prov_color(texture_size * 2);
-	auto sel_nation = state.world.province_get_nation_from_province_ownership(state.map_state.get_selected_province());
-
-	float max_gdp = 0.f;
-
-	state.world.for_each_province([&](dcon::province_id prov_id) {
-		auto nation = state.world.province_get_nation_from_province_ownership(prov_id);
-		if((nation == sel_nation) || !sel_nation) {
-			auto gdp = economy::gdp::breakdown_province(state, prov_id);
-			if(gdp.total > max_gdp) {
-				max_gdp = gdp.total;
+	if(state.map_state.get_selected_province()) {
+		dcon::pop_type_fat_id fat_id = dcon::fatten(state.world, dcon::pop_type_id{});
+		float pt_max = 0.f;
+		for(const auto pt : state.world.in_pop_type) {
+			auto total = state.world.province_get_demographics(state.map_state.get_selected_province(), demographics::to_key(state, pt));
+			if(total > pt_max) {
+				fat_id = pt;
+				total = pt_max;
 			}
 		}
-	});
-
-	state.world.for_each_province([&](dcon::province_id prov_id) {
-		auto id = province::to_map_id(prov_id);
-		auto nation = state.world.province_get_nation_from_province_ownership(prov_id);
-		if((nation == sel_nation) || !sel_nation) {
-			auto gdp = economy::gdp::breakdown_province(state, prov_id);
-			auto eps = 0.001f;
-			auto scale = std::log(gdp.total + 1.f) / (std::log(max_gdp + 1.f) + eps);
-
-			auto primary_color = sys::pack_color(
-				std::max(0.f, gdp.primary / (gdp.total + eps) * scale),
-				std::max(0.f, gdp.secondary_factory / (gdp.total + eps) * scale),
-				std::max(0.f, gdp.secondary_artisan / (gdp.total + eps) * scale)
-			);
-			auto secondary_color = primary_color;
-
-			prov_color[id] = primary_color;
-			prov_color[id + texture_size] = primary_color;
-		} else {
-			prov_color[id] = 0x000000;
-			prov_color[id + texture_size] = 0x000000;
+		if(bool(fat_id)) {
+			uint32_t full_color = fat_id.get_color();
+			uint32_t empty_color = 0xDDDDDD;
+			// Make the other end of the gradient dark if the color is bright and vice versa.
+			if((full_color & 0xFF) + (full_color >> 8 & 0xFF) + (full_color >> 16 & 0xFF) > 140 * 3) {
+				empty_color = 0x222222;
+			}
+			state.world.for_each_province([&](dcon::province_id prov_id) {
+				auto i = province::to_map_id(prov_id);
+				float total = state.world.province_get_demographics(state.map_state.get_selected_province(), demographics::total);
+				float value = state.world.province_get_demographics(state.map_state.get_selected_province(), demographics::to_key(state, fat_id));
+				auto ratio = value / total;
+				auto color = ogl::color_gradient(ratio, full_color, empty_color);
+				prov_color[i] = color;
+				prov_color[i + texture_size] = color;
+			});
 		}
-	});
-
+	} else {
+		state.world.for_each_province([&](dcon::province_id prov_id) {
+			auto id = province::to_map_id(prov_id);
+			float total_pops = state.world.province_get_demographics(prov_id, demographics::total);
+			dcon::pop_type_id primary_id;
+			dcon::pop_type_id secondary_id;
+			float primary_percent = 0.f;
+			float secondary_percent = 0.f;
+			state.world.for_each_pop_type([&](dcon::pop_type_id id) {
+				float volume = 0.f;
+				for(const auto pl : state.world.province_get_pop_location_as_province(prov_id)) {
+					if(pl.get_pop().get_poptype() == id) {
+						volume += pl.get_pop().get_size();
+					}
+				}
+				float percent = volume / total_pops;
+				if(percent > primary_percent) {
+					secondary_id = primary_id;
+					secondary_percent = primary_percent;
+					primary_id = id;
+					primary_percent = percent;
+				} else if(percent > secondary_percent) {
+					secondary_id = id;
+					secondary_percent = percent;
+				}
+			});
+			uint32_t primary_color = dcon::fatten(state.world, primary_id).get_color();
+			uint32_t secondary_color = 0xFFAAAAAA; // This color won't be reached
+			if(bool(secondary_id)) {
+				secondary_color = dcon::fatten(state.world, secondary_id).get_color();
+			}
+			if(secondary_percent >= primary_percent * 0.75f) {
+				prov_color[id] = primary_color;
+				prov_color[id + texture_size] = secondary_color;
+			} else {
+				prov_color[id] = primary_color;
+				prov_color[id + texture_size] = primary_color;
+			}
+		});
+	}
 	return prov_color;
 }
 std::vector<uint32_t> players_map_from(sys::state& state) {
@@ -744,44 +771,9 @@ std::vector<uint32_t> select_states_map_from(sys::state& state) {
 	return prov_color;
 }
 
-std::vector<uint32_t> select_national_identity_map_from(sys::state& state) {
-	uint32_t province_size = state.world.province_size();
-	uint32_t texture_size = province_size + 256 - province_size % 256;
-	std::vector<uint32_t> prov_color(texture_size * 2, 0);
-
-	assert(state.national_identity_selection.has_value());
-	if(state.national_identity_selection) {
-		for(const auto ni : state.national_identity_selection->selectable_identities) {
-			uint32_t color = ogl::color_from_hash(ni.index());
-
-			for(const auto c : state.world.national_identity_get_core(ni)) {
-				auto p = c.get_province();
-				auto i = province::to_map_id(p.id);
-
-				// Filtering outside cores
-				if(state.national_identity_selection->province_owner_filter && p.get_nation_from_province_ownership() != state.national_identity_selection->province_owner_filter) {
-					continue;
-				}
-
-				// Identity coming first in a stack is higher priority
-				if(prov_color[i] == 0) {
-					prov_color[i] = color;
-					prov_color[i + texture_size] = ~color;
-				}
-			}
-			
-		}
-	}
-	return prov_color;
-}
-
 namespace map_mode {
 
 void set_map_mode(sys::state& state, mode mode) {
-	if(mode == map_mode::mode::handled_from_outside) {
-		return;
-	}
-
 	std::vector<uint32_t> prov_color;
 	switch(mode) {
 		case map_mode::mode::migration:
@@ -866,9 +858,6 @@ void set_map_mode(sys::state& state, mode mode) {
 	switch(mode) {
 	case mode::state_select:
 		prov_color = select_states_map_from(state);
-		break;
-	case mode::nation_identity_select:
-		prov_color = select_national_identity_map_from(state);
 		break;
 	case mode::terrain:
 		state.map_state.set_terrain_map_mode();
@@ -1006,16 +995,11 @@ void set_map_mode(sys::state& state, mode mode) {
 	default:
 		return;
 	}
-
 	state.map_state.set_province_color(prov_color, mode);
 }
 
 void update_map_mode(sys::state& state) {
 	if(state.map_state.active_map_mode == mode::terrain || state.map_state.active_map_mode == mode::region) {
-		return;
-	}
-	if(state.current_scene.id == game_scene::scene_id::in_game_economy_viewer) {
-		economy_viewer::update(state);
 		return;
 	}
 	set_map_mode(state, state.map_state.active_map_mode);

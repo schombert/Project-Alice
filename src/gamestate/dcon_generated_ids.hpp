@@ -40,39 +40,6 @@
 #endif
 namespace dcon {
 	//
-	// definition of strongly typed index for government_flag_id
-	//
-	class government_flag_id {
-		public:
-		using value_base_t = uint8_t;
-		using zero_is_null_t = std::true_type;
-		
-		uint8_t value = 0;
-		
-		constexpr government_flag_id() noexcept = default;
-		explicit constexpr government_flag_id(uint8_t v) noexcept : value(v + 1) {}
-		constexpr government_flag_id(government_flag_id const& v) noexcept = default;
-		constexpr government_flag_id(government_flag_id&& v) noexcept = default;
-		
-		government_flag_id& operator=(government_flag_id const& v) noexcept = default;
-		government_flag_id& operator=(government_flag_id&& v) noexcept = default;
-		constexpr bool operator==(government_flag_id v) const noexcept { return value == v.value; }
-		constexpr bool operator!=(government_flag_id v) const noexcept { return value != v.value; }
-		explicit constexpr operator bool() const noexcept { return value != uint8_t(0); }
-		constexpr DCON_RELEASE_INLINE int32_t index() const noexcept {
-			return int32_t(value) - 1;
-		}
-	};
-	
-	class government_flag_id_pair {
-		public:
-		government_flag_id left;
-		government_flag_id right;
-	};
-	
-	DCON_RELEASE_INLINE bool is_valid_index(government_flag_id id) { return bool(id); }
-	
-	//
 	// definition of strongly typed index for national_identity_id
 	//
 	class national_identity_id {
@@ -1193,39 +1160,6 @@ namespace dcon {
 	};
 	
 	DCON_RELEASE_INLINE bool is_valid_index(army_id id) { return bool(id); }
-	
-	//
-	// definition of strongly typed index for army_pursuit_id
-	//
-	class army_pursuit_id {
-		public:
-		using value_base_t = uint16_t;
-		using zero_is_null_t = std::true_type;
-		
-		uint16_t value = 0;
-		
-		constexpr army_pursuit_id() noexcept = default;
-		explicit constexpr army_pursuit_id(uint16_t v) noexcept : value(v + 1) {}
-		constexpr army_pursuit_id(army_pursuit_id const& v) noexcept = default;
-		constexpr army_pursuit_id(army_pursuit_id&& v) noexcept = default;
-		
-		army_pursuit_id& operator=(army_pursuit_id const& v) noexcept = default;
-		army_pursuit_id& operator=(army_pursuit_id&& v) noexcept = default;
-		constexpr bool operator==(army_pursuit_id v) const noexcept { return value == v.value; }
-		constexpr bool operator!=(army_pursuit_id v) const noexcept { return value != v.value; }
-		explicit constexpr operator bool() const noexcept { return value != uint16_t(0); }
-		constexpr DCON_RELEASE_INLINE int32_t index() const noexcept {
-			return int32_t(value) - 1;
-		}
-	};
-	
-	class army_pursuit_id_pair {
-		public:
-		army_pursuit_id left;
-		army_pursuit_id right;
-	};
-	
-	DCON_RELEASE_INLINE bool is_valid_index(army_pursuit_id id) { return bool(id); }
 	
 	//
 	// definition of strongly typed index for navy_id
@@ -2383,105 +2317,6 @@ namespace dcon {
 	DCON_RELEASE_INLINE bool is_valid_index(state_definition_id id) { return bool(id); }
 	
 	//
-	// definition of strongly typed index for administration_id
-	//
-	class administration_id {
-		public:
-		using value_base_t = uint16_t;
-		using zero_is_null_t = std::true_type;
-		
-		uint16_t value = 0;
-		
-		constexpr administration_id() noexcept = default;
-		explicit constexpr administration_id(uint16_t v) noexcept : value(v + 1) {}
-		constexpr administration_id(administration_id const& v) noexcept = default;
-		constexpr administration_id(administration_id&& v) noexcept = default;
-		
-		administration_id& operator=(administration_id const& v) noexcept = default;
-		administration_id& operator=(administration_id&& v) noexcept = default;
-		constexpr bool operator==(administration_id v) const noexcept { return value == v.value; }
-		constexpr bool operator!=(administration_id v) const noexcept { return value != v.value; }
-		explicit constexpr operator bool() const noexcept { return value != uint16_t(0); }
-		constexpr DCON_RELEASE_INLINE int32_t index() const noexcept {
-			return int32_t(value) - 1;
-		}
-	};
-	
-	class administration_id_pair {
-		public:
-		administration_id left;
-		administration_id right;
-	};
-	
-	DCON_RELEASE_INLINE bool is_valid_index(administration_id id) { return bool(id); }
-	
-	//
-	// definition of strongly typed index for local_administration_id
-	//
-	class local_administration_id {
-		public:
-		using value_base_t = uint16_t;
-		using zero_is_null_t = std::true_type;
-		
-		uint16_t value = 0;
-		
-		constexpr local_administration_id() noexcept = default;
-		explicit constexpr local_administration_id(uint16_t v) noexcept : value(v + 1) {}
-		constexpr local_administration_id(local_administration_id const& v) noexcept = default;
-		constexpr local_administration_id(local_administration_id&& v) noexcept = default;
-		
-		local_administration_id& operator=(local_administration_id const& v) noexcept = default;
-		local_administration_id& operator=(local_administration_id&& v) noexcept = default;
-		constexpr bool operator==(local_administration_id v) const noexcept { return value == v.value; }
-		constexpr bool operator!=(local_administration_id v) const noexcept { return value != v.value; }
-		explicit constexpr operator bool() const noexcept { return value != uint16_t(0); }
-		constexpr DCON_RELEASE_INLINE int32_t index() const noexcept {
-			return int32_t(value) - 1;
-		}
-	};
-	
-	class local_administration_id_pair {
-		public:
-		local_administration_id left;
-		local_administration_id right;
-	};
-	
-	DCON_RELEASE_INLINE bool is_valid_index(local_administration_id id) { return bool(id); }
-	
-	//
-	// definition of strongly typed index for nation_administration_id
-	//
-	class nation_administration_id {
-		public:
-		using value_base_t = uint16_t;
-		using zero_is_null_t = std::true_type;
-		
-		uint16_t value = 0;
-		
-		constexpr nation_administration_id() noexcept = default;
-		explicit constexpr nation_administration_id(uint16_t v) noexcept : value(v + 1) {}
-		constexpr nation_administration_id(nation_administration_id const& v) noexcept = default;
-		constexpr nation_administration_id(nation_administration_id&& v) noexcept = default;
-		
-		nation_administration_id& operator=(nation_administration_id const& v) noexcept = default;
-		nation_administration_id& operator=(nation_administration_id&& v) noexcept = default;
-		constexpr bool operator==(nation_administration_id v) const noexcept { return value == v.value; }
-		constexpr bool operator!=(nation_administration_id v) const noexcept { return value != v.value; }
-		explicit constexpr operator bool() const noexcept { return value != uint16_t(0); }
-		constexpr DCON_RELEASE_INLINE int32_t index() const noexcept {
-			return int32_t(value) - 1;
-		}
-	};
-	
-	class nation_administration_id_pair {
-		public:
-		nation_administration_id left;
-		nation_administration_id right;
-	};
-	
-	DCON_RELEASE_INLINE bool is_valid_index(nation_administration_id id) { return bool(id); }
-	
-	//
 	// definition of strongly typed index for state_instance_id
 	//
 	class state_instance_id {
@@ -3340,37 +3175,37 @@ namespace dcon {
 	DCON_RELEASE_INLINE bool is_valid_index(province_building_construction_id id) { return bool(id); }
 	
 	//
-	// definition of strongly typed index for factory_construction_id
+	// definition of strongly typed index for state_building_construction_id
 	//
-	class factory_construction_id {
+	class state_building_construction_id {
 		public:
 		using value_base_t = uint16_t;
 		using zero_is_null_t = std::true_type;
 		
 		uint16_t value = 0;
 		
-		constexpr factory_construction_id() noexcept = default;
-		explicit constexpr factory_construction_id(uint16_t v) noexcept : value(v + 1) {}
-		constexpr factory_construction_id(factory_construction_id const& v) noexcept = default;
-		constexpr factory_construction_id(factory_construction_id&& v) noexcept = default;
+		constexpr state_building_construction_id() noexcept = default;
+		explicit constexpr state_building_construction_id(uint16_t v) noexcept : value(v + 1) {}
+		constexpr state_building_construction_id(state_building_construction_id const& v) noexcept = default;
+		constexpr state_building_construction_id(state_building_construction_id&& v) noexcept = default;
 		
-		factory_construction_id& operator=(factory_construction_id const& v) noexcept = default;
-		factory_construction_id& operator=(factory_construction_id&& v) noexcept = default;
-		constexpr bool operator==(factory_construction_id v) const noexcept { return value == v.value; }
-		constexpr bool operator!=(factory_construction_id v) const noexcept { return value != v.value; }
+		state_building_construction_id& operator=(state_building_construction_id const& v) noexcept = default;
+		state_building_construction_id& operator=(state_building_construction_id&& v) noexcept = default;
+		constexpr bool operator==(state_building_construction_id v) const noexcept { return value == v.value; }
+		constexpr bool operator!=(state_building_construction_id v) const noexcept { return value != v.value; }
 		explicit constexpr operator bool() const noexcept { return value != uint16_t(0); }
 		constexpr DCON_RELEASE_INLINE int32_t index() const noexcept {
 			return int32_t(value) - 1;
 		}
 	};
 	
-	class factory_construction_id_pair {
+	class state_building_construction_id_pair {
 		public:
-		factory_construction_id left;
-		factory_construction_id right;
+		state_building_construction_id left;
+		state_building_construction_id right;
 	};
 	
-	DCON_RELEASE_INLINE bool is_valid_index(factory_construction_id id) { return bool(id); }
+	DCON_RELEASE_INLINE bool is_valid_index(state_building_construction_id id) { return bool(id); }
 	
 	//
 	// definition of strongly typed index for overlord_id
@@ -3866,39 +3701,6 @@ namespace dcon {
 	};
 	
 	DCON_RELEASE_INLINE bool is_valid_index(stored_trigger_id id) { return bool(id); }
-	
-	//
-	// definition of strongly typed index for gamerule_id
-	//
-	class gamerule_id {
-		public:
-		using value_base_t = uint8_t;
-		using zero_is_null_t = std::true_type;
-		
-		uint8_t value = 0;
-		
-		constexpr gamerule_id() noexcept = default;
-		explicit constexpr gamerule_id(uint8_t v) noexcept : value(v + 1) {}
-		constexpr gamerule_id(gamerule_id const& v) noexcept = default;
-		constexpr gamerule_id(gamerule_id&& v) noexcept = default;
-		
-		gamerule_id& operator=(gamerule_id const& v) noexcept = default;
-		gamerule_id& operator=(gamerule_id&& v) noexcept = default;
-		constexpr bool operator==(gamerule_id v) const noexcept { return value == v.value; }
-		constexpr bool operator!=(gamerule_id v) const noexcept { return value != v.value; }
-		explicit constexpr operator bool() const noexcept { return value != uint8_t(0); }
-		constexpr DCON_RELEASE_INLINE int32_t index() const noexcept {
-			return int32_t(value) - 1;
-		}
-	};
-	
-	class gamerule_id_pair {
-		public:
-		gamerule_id left;
-		gamerule_id right;
-	};
-	
-	DCON_RELEASE_INLINE bool is_valid_index(gamerule_id id) { return bool(id); }
 	
 	//
 	// definition of strongly typed index for decision_id
@@ -4598,11 +4400,6 @@ namespace dcon {
 #ifndef DCON_NO_VE
 namespace ve {
 	template<>
-	struct value_to_vector_type_s<dcon::government_flag_id> {
-		using type = ::ve::tagged_vector<dcon::government_flag_id>;
-	};
-	
-	template<>
 	struct value_to_vector_type_s<dcon::national_identity_id> {
 		using type = ::ve::tagged_vector<dcon::national_identity_id>;
 	};
@@ -4770,11 +4567,6 @@ namespace ve {
 	template<>
 	struct value_to_vector_type_s<dcon::army_id> {
 		using type = ::ve::tagged_vector<dcon::army_id>;
-	};
-	
-	template<>
-	struct value_to_vector_type_s<dcon::army_pursuit_id> {
-		using type = ::ve::tagged_vector<dcon::army_pursuit_id>;
 	};
 	
 	template<>
@@ -4953,21 +4745,6 @@ namespace ve {
 	};
 	
 	template<>
-	struct value_to_vector_type_s<dcon::administration_id> {
-		using type = ::ve::tagged_vector<dcon::administration_id>;
-	};
-	
-	template<>
-	struct value_to_vector_type_s<dcon::local_administration_id> {
-		using type = ::ve::tagged_vector<dcon::local_administration_id>;
-	};
-	
-	template<>
-	struct value_to_vector_type_s<dcon::nation_administration_id> {
-		using type = ::ve::tagged_vector<dcon::nation_administration_id>;
-	};
-	
-	template<>
 	struct value_to_vector_type_s<dcon::state_instance_id> {
 		using type = ::ve::tagged_vector<dcon::state_instance_id>;
 	};
@@ -5098,8 +4875,8 @@ namespace ve {
 	};
 	
 	template<>
-	struct value_to_vector_type_s<dcon::factory_construction_id> {
-		using type = ::ve::tagged_vector<dcon::factory_construction_id>;
+	struct value_to_vector_type_s<dcon::state_building_construction_id> {
+		using type = ::ve::tagged_vector<dcon::state_building_construction_id>;
 	};
 	
 	template<>
@@ -5175,11 +4952,6 @@ namespace ve {
 	template<>
 	struct value_to_vector_type_s<dcon::stored_trigger_id> {
 		using type = ::ve::tagged_vector<dcon::stored_trigger_id>;
-	};
-	
-	template<>
-	struct value_to_vector_type_s<dcon::gamerule_id> {
-		using type = ::ve::tagged_vector<dcon::gamerule_id>;
 	};
 	
 	template<>

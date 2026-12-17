@@ -4,7 +4,6 @@
 #include "system_state.hpp"
 #include "parsers_declarations.hpp"
 #include "opengl_wrapper.hpp"
-#include "math_fns.hpp"
 
 #ifdef _WIN64
 
@@ -41,7 +40,7 @@ std::vector<uint8_t> load_bmp(parsers::scenario_building_context& context, nativ
 	auto content = simple_fs::view_contents(*terrain_bmp);
 	uint8_t const* start = (uint8_t const*)(content.data);
 
-#ifdef __unix__
+#ifdef __linux__
 
 	//Ported from Microsoft's documentation
 	//Replaced DWORD into uint32_t, WORD into uint16_t
@@ -66,7 +65,7 @@ std::vector<uint8_t> load_bmp(parsers::scenario_building_context& context, nativ
 		uint32_t  bfOffBits;
 	} __attribute__((__packed__))
 	BITMAPFILEHEADER;
-
+	
 	typedef struct {
 		uint32_t  biSize;
   		int32_t   biWidth;
@@ -138,7 +137,7 @@ std::vector<uint8_t> load_bmp(parsers::scenario_building_context& context, nativ
 		uint32_t  	 bV5ProfileSize;
 		uint32_t  	 bV5Reserved;
 	} BITMAPV5HEADER;
-
+	
 	const int	BI_RGB	= 0;
 	const int	BI_RLE8	= 1;
 	const int	BI_RLE4	= 2;
@@ -361,18 +360,14 @@ void display_data::load_terrain_data(parsers::scenario_building_context& context
 	if(!context.new_maps) {
 		terrain_id_map = load_bmp(context, NATIVE("terrain.bmp"), glm::ivec2(size_x, size_y), 255, nullptr);
 	} else {
-		auto const root = simple_fs::get_root(context.state.common_fs);
-		auto const map_dir = simple_fs::open_directory(root, NATIVE("map"));
+		auto root = simple_fs::get_root(context.state.common_fs);
+		auto map_dir = simple_fs::open_directory(root, NATIVE("map"));
 		auto terrain_file = open_file(map_dir, NATIVE("alice_terrain.png"));
-		if(!terrain_file) {
-			terrain_file = open_file(map_dir, NATIVE("terrain.png"));
-		}
 		terrain_id_map.resize(size_x * size_y, uint8_t(255));
 
 		ogl::image terrain_data;
-		if(terrain_file) {
+		if(terrain_file)
 			terrain_data = ogl::load_stb_image(*terrain_file);
-		}
 
 		auto terrain_resolution = internal_make_index_map();
 
@@ -475,24 +470,12 @@ void display_data::load_terrain_data(parsers::scenario_building_context& context
 void display_data::load_median_terrain_type(parsers::scenario_building_context& context) {
 	median_terrain_type.resize(context.state.world.province_size() + 1);
 	province_area.resize(context.state.world.province_size() + 1);
-	province_area_km2.resize(context.state.world.province_size() + 1);
-
-	float R = context.state.defines.alice_globe_mean_radius_km;
-
 	std::vector<std::array<int, 64>> terrain_histogram(context.state.world.province_size() + 1, std::array<int, 64>{});
 	for(int i = size_x * size_y - 1; i-- > 0;) {
 		auto prov_id = province_id_map[i];
 		auto terrain_id = terrain_id_map[i];
 		if(terrain_id < 64)
 			terrain_histogram[prov_id][terrain_id] += 1;
-		auto x = i % size_x;
-		auto y = i / size_x;
-		// 0.5f is added to shift us to the center of the pixel;
-		// float s = (((float)x + 0.5f) / (float) size_x) * 2 * math::pi;
-		float t = (((float)y + 0.5f) / (float) size_y - 0.5f) * math::pi;
-		auto area_form = R * R * math::cos(t);
-		auto pixel_size = area_form * (1.f / (float)size_y * math::pi) * (1.f / (float)size_x * 2 * math::pi);
-		province_area_km2[prov_id] += pixel_size;
 	}
 
 	for(int i = context.state.world.province_size(); i-- > 1;) { // map-id province 0 == the invalid province; we don't need to collect data for it
@@ -512,30 +495,28 @@ void display_data::load_median_terrain_type(parsers::scenario_building_context& 
 }
 
 void display_data::load_provinces_mid_point(parsers::scenario_building_context& context) {
-	std::vector<glm::i64vec2> accumulated_tile_positions(context.state.world.province_size() + 1, glm::i64vec2(0));
-	std::vector<int64_t> tiles_number(context.state.world.province_size() + 1, 0);
+	std::vector<glm::ivec2> accumulated_tile_positions(context.state.world.province_size() + 1, glm::vec2(0));
+	std::vector<int> tiles_number(context.state.world.province_size() + 1, 0);
 	for(int i = size_x * size_y - 1; i-- > 0;) {
 		auto prov_id = province_id_map[i];
 		int x = i % size_x;
 		int y = i / size_x;
-		accumulated_tile_positions[prov_id] += glm::i64vec2(x, y);
+		accumulated_tile_positions[prov_id] += glm::vec2(x, y);
 		tiles_number[prov_id]++;
 	}
 	// schombert: needs to start from +1 here or you don't catch the last province
 	for(int i = context.state.world.province_size() + 1; i-- > 1;) { // map-id province 0 == the invalid province; we don't need to collect data for it
 
-		glm::dvec2 tile_pos;
+		glm::vec2 tile_pos;
 
 		// OK, so some mods do in fact define provinces that aren't on the map.
 		//assert(tiles_number[i] > 0); // yeah but a province without tiles is no bueno
 
 		if(tiles_number[i] == 0) {
-			tile_pos = glm::dvec2(0, 0);
+			tile_pos = glm::vec2(0, 0);
 		} else {
 			tile_pos = accumulated_tile_positions[i] / tiles_number[i];
 		}
-		assert(tile_pos.x >= 0);
-		assert(tile_pos.y >= 0);
 		context.state.world.province_set_mid_point(province::from_map_id(uint16_t(i)), tile_pos);
 	}
 }
@@ -590,9 +571,6 @@ void display_data::load_map_data(parsers::scenario_building_context& context) {
 
 	// Load the province map
 	auto provinces_png = simple_fs::open_file(map_dir, NATIVE("alice_provinces.png"));
-	if(!provinces_png) {
-		provinces_png = simple_fs::open_file(map_dir, NATIVE("provinces.png"));
-	}
 	ogl::image provinces_image;
 	if(provinces_png) {
 		provinces_image = ogl::load_stb_image(*provinces_png);
@@ -643,9 +621,6 @@ void display_data::load_map_data(parsers::scenario_building_context& context) {
 
 	} else {
 		auto river_file = simple_fs::open_file(map_dir, NATIVE("alice_rivers.png"));
-		if(!river_file) {
-			river_file = simple_fs::open_file(map_dir, NATIVE("rivers.png"));
-		}
 		river_data.resize(size_x * size_y, uint8_t(255));
 
 		ogl::image river_image_data;

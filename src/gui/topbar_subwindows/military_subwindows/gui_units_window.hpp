@@ -1,7 +1,6 @@
 #pragma once
 
 #include "gui_element_types.hpp"
-#include "construction.hpp"
 
 namespace ui {
 
@@ -47,22 +46,61 @@ public:
 
 	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
 		auto container = retrieve<military_unit_info<T>>(state, parent);
+		float admin_eff = state.world.nation_get_administrative_efficiency(state.local_player_nation);
+		float admin_cost_factor = 2.0f - admin_eff;
+
 		if(std::holds_alternative<dcon::province_land_construction_id>(container)) {
 			auto c = std::get<dcon::province_land_construction_id>(container);
-			economy::build_land_unit_construction_tooltip(
-				state,
-				contents,
-				c
-			);
+
+			auto& goods = state.military_definitions.unit_base_definitions[state.world.province_land_construction_get_type(c)].build_cost;
+			auto& cgoods = state.world.province_land_construction_get_purchased_goods(c);
+
+			float total = 0.0f;
+			float purchased = 0.0f;
+
+			for(uint32_t i = 0; i < economy::commodity_set::set_size; ++i) {
+				if(goods.commodity_type[i]) {
+					auto box = text::open_layout_box(contents, 0);
+
+					auto cid = goods.commodity_type[i];
+					std::string padding = cid.index() < 10 ? "0" : "";
+					std::string description = "@$" + padding + std::to_string(cid.index());
+					text::add_unparsed_text_to_layout_box(state, contents, box, description);
+
+					text::add_to_layout_box(state, contents, box, state.world.commodity_get_name(goods.commodity_type[i]));
+					text::add_to_layout_box(state, contents, box, std::string_view{ ": " });
+					text::add_to_layout_box(state, contents, box, text::fp_one_place{ cgoods.commodity_amounts[i] });
+					text::add_to_layout_box(state, contents, box, std::string_view{ " / " });
+					text::add_to_layout_box(state, contents, box, text::fp_one_place{ goods.commodity_amounts[i] * admin_cost_factor });
+					text::close_layout_box(contents, box);
+				}
+			}
 		} else if(std::holds_alternative<dcon::province_naval_construction_id>(container)) {
 			auto c = std::get<dcon::province_naval_construction_id>(container);
 
-			auto pid = state.world.province_naval_construction_get_province(c);
-			economy::build_naval_unit_construction_tooltip(
-				state,
-				contents,
-				c
-			);
+			auto& goods = state.military_definitions.unit_base_definitions[state.world.province_naval_construction_get_type(c)].build_cost;
+			auto& cgoods = state.world.province_naval_construction_get_purchased_goods(c);
+
+			float total = 0.0f;
+			float purchased = 0.0f;
+
+			for(uint32_t i = 0; i < economy::commodity_set::set_size; ++i) {
+				if(goods.commodity_type[i]) {
+					auto box = text::open_layout_box(contents, 0);
+
+					auto cid = goods.commodity_type[i];
+					std::string padding = cid.index() < 10 ? "0" : "";
+					std::string description = "@$" + padding + std::to_string(cid.index());
+					text::add_unparsed_text_to_layout_box(state, contents, box, description);
+
+					text::add_to_layout_box(state, contents, box, state.world.commodity_get_name(goods.commodity_type[i]));
+					text::add_to_layout_box(state, contents, box, std::string_view{ ": " });
+					text::add_to_layout_box(state, contents, box, text::fp_one_place{ cgoods.commodity_amounts[i] });
+					text::add_to_layout_box(state, contents, box, std::string_view{ " / " });
+					text::add_to_layout_box(state, contents, box, text::fp_one_place{ goods.commodity_amounts[i] * admin_cost_factor });
+					text::close_layout_box(contents, box);
+				}
+			}
 		}
 
 	}
@@ -168,7 +206,8 @@ class leader_in_army_img : public image_element_base {
 		} else {
 			lid = state.world.navy_get_admiral_from_navy_leadership(unit);
 		}
-		display_leader_full(state, lid, contents, 0);
+		if(lid)
+			display_leader_full(state, lid, contents, 0);
 	}
 };
 

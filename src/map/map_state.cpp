@@ -11,7 +11,6 @@
 #include "gui_graphics.hpp"
 #include "gui_element_base.hpp"
 
-
 #include <set>
 
 namespace map {
@@ -35,6 +34,10 @@ map_view map_state::current_view(sys::state& state) {
 	return current_view;
 }
 
+void map_state::set_selected_province(dcon::province_id prov_id) {
+	unhandled_province_selection = selected_province != prov_id;
+	selected_province = prov_id;
+}
 
 void map_state::render(sys::state& state, uint32_t screen_x, uint32_t screen_y) {
 	update(state);
@@ -53,7 +56,7 @@ glm::vec2 get_port_location(sys::state& state, dcon::province_id p) {
 	auto id = adj.index();
 	auto& map_data = state.map_state.map_data;
 	auto& border = map_data.borders[id];
-	auto& vertex = map_data.border_vertices[border.start_index + border.count / 4];
+	auto& vertex = map_data.border_vertices[border.start_index + border.count / 2];
 	glm::vec2 map_size = glm::vec2(map_data.size_x, map_data.size_y);
 
 	return vertex.position * map_size;
@@ -74,33 +77,7 @@ glm::vec2 get_army_location(sys::state& state, dcon::province_id prov_id) {
 	return state.world.province_get_mid_point(prov_id);
 }
 
-void register_trade_flow(display_data& map_data, int node1, int node2, float volume) {
-	if(map_data.particle_next_node_probability.contains(node1)) {
-		if(map_data.particle_next_node_probability[node1].contains(node2)) {
-			map_data.particle_next_node_probability[node1][node2] += volume;
-		} else {
-			map_data.particle_next_node_probability[node1][node2] = volume;
-		}
-	} else {
-		map_data.particle_next_node_probability[node1] = { };
-		map_data.particle_next_node_probability[node1][node2] = volume;
-	}
-}
-
 void update_trade_flow_arrows(sys::state& state, display_data& map_data) {
-	// idea:
-	// trade graph emits particles which move from the start of edge to the end of edge
-	// when particle reaches the node, it has a chance to dissappear
-	// depending on difference between trade inflow and outflow
-	// or it can be redirected to one of other nodes depending on the volume
-
-	map_data.trade_particles_positions.clear();
-	map_data.particle_next_node_probability.clear();
-	map_data.particle_creation_probability.clear();
-
-	auto size_x = float(map_data.size_x);
-	auto size_y = float(map_data.size_y);
-
 	map_data.trade_flow_vertices.clear();
 	map_data.trade_flow_arrow_counts.clear();
 	map_data.trade_flow_arrow_starts.clear();
@@ -117,36 +94,15 @@ void update_trade_flow_arrows(sys::state& state, display_data& map_data) {
 	auto total = 0.f;
 	auto count = 0.f;
 
-	std::vector<float> volume_sample;
-	float total_volume = 0.f;
-
 	state.world.for_each_trade_route([&](dcon::trade_route_id trade_route) {
-		auto current_volume = state.world.trade_route_get_volume(trade_route, cid);
-		auto origin =
-			current_volume > 0.f
-			? state.world.trade_route_get_connected_markets(trade_route, 0)
-			: state.world.trade_route_get_connected_markets(trade_route, 1);
-		auto target =
-			current_volume <= 0.f
-			? state.world.trade_route_get_connected_markets(trade_route, 0)
-			: state.world.trade_route_get_connected_markets(trade_route, 1);
-		auto sat = state.world.market_get_direct_demand_satisfaction(origin, cid);
-		auto absolute_volume = std::abs(sat * current_volume);
-		total_volume += absolute_volume;
-		volume_sample.push_back(absolute_volume);
+		auto current_volume = std::abs(state.world.trade_route_get_volume(trade_route, cid));
+		if(current_volume > 0.f) {
+			total = total + current_volume;
+			count += 1.f;
+		}
 	});
 
-	if(total_volume == 0.f) {
-		return;
-	}
-
-	std::sort(volume_sample.begin(), volume_sample.end());
-	// we are interested only in the most significant routes
-	auto cutoff = std::max(0.05f, volume_sample[9 * volume_sample.size() / 10] * 0.5f);
-
-	// start with construction of trade_graph
-	std::map<int32_t, std::map<int32_t, float>> trade_graph;
-	std::map<int32_t, float> trade_graph_toward_port;
+	auto average = total / (count + 1);
 
 	state.world.for_each_trade_route([&](dcon::trade_route_id trade_route) {
 		auto current_volume = state.world.trade_route_get_volume(trade_route, cid);
@@ -158,394 +114,91 @@ void update_trade_flow_arrows(sys::state& state, display_data& map_data) {
 			current_volume <= 0.f
 			? state.world.trade_route_get_connected_markets(trade_route, 0)
 			: state.world.trade_route_get_connected_markets(trade_route, 1);
+
 		auto s_origin = state.world.market_get_zone_from_local_market(origin);
 		auto s_target = state.world.market_get_zone_from_local_market(target);
+
 		auto p_origin = state.world.state_instance_get_capital(s_origin);
 		auto p_target = state.world.state_instance_get_capital(s_target);
+
 		auto sat = state.world.market_get_direct_demand_satisfaction(origin, cid);
+
 		auto absolute_volume = std::abs(sat * current_volume);
 
-		if(absolute_volume < cutoff) {
+		// If a province selected - show all routes belonging to the state market
+		auto selected_province = state.map_state.get_selected_province();
+
+		if (absolute_volume >= std::clamp(average, 0.001f, 5.f)) {
+			// Always allow big routes
+		}
+		// Show all routes for the selected province
+		else if(selected_province) {
+			auto selected_province_state = state.world.province_get_state_membership(selected_province);
+
+			if(absolute_volume <= 0.001f) {
+				return;
+			}
+
+			if(selected_province_state.id != s_origin && selected_province_state.id != s_target) {
+				return;
+			}
+		}
+		else {
 			return;
 		}
 
-		bool is_sea = state.world.trade_route_get_distance(trade_route) == state.world.trade_route_get_sea_distance(trade_route);
-		if(is_sea) {
-			auto coast_origin = province::state_get_coastal_capital(state, s_origin);
-			auto coast_target = province::state_get_coastal_capital(state, s_target);
-
-			auto path = province::make_unowned_naval_path(state, coast_origin, coast_target);
-			auto start = coast_origin;
-			for(int i = int(path.size()) - 1; i >= 0; i--) {
-				auto end = path[i];
-				if(trade_graph.contains(start.index())) {
-					if(trade_graph[start.index()].contains(end.index())) {
-						trade_graph[start.index()][end.index()] += absolute_volume;
-					} else {
-						trade_graph[start.index()][end.index()] = absolute_volume;
-					}
-				} else {
-					trade_graph[start.index()] = std::map<int32_t, float>{ };
-					trade_graph[start.index()][end.index()] = absolute_volume;
-				}
-
-				auto start_index = start.index();
-				if(start.index() < state.province_definitions.first_sea_province.index()) {
-					start_index += state.world.province_size();
-				}
-				auto end_index = end.index();
-				if(end.index() < state.province_definitions.first_sea_province.index()) {
-					end_index += state.world.province_size();
-				}
-				register_trade_flow(map_data, start_index, end_index, absolute_volume);
-
-				start = end;
-			}
-		} else {
-			auto path = province::make_unowned_path(state, p_origin, p_target);
-			auto start = p_origin.id;
-			for(int i = int(path.size()) - 1; i >= 0; i--) {
-				auto end = path[i];
-				if(trade_graph.contains(start.index())) {
-					if(trade_graph[start.index()].contains(end.index())) {
-						trade_graph[start.index()][end.index()] += absolute_volume;
-					} else {
-						trade_graph[start.index()][end.index()] = absolute_volume;
-					}
-				} else {
-					trade_graph[start.index()] = { };
-					trade_graph[start.index()][end.index()] = absolute_volume;
-				}
-
-				register_trade_flow(map_data, start.index(), end.index(), absolute_volume);
-
-				start = end;
-			}
-		}
-	});
-
-	state.world.for_each_market([&](dcon::market_id mid) {
-		auto trade_balance_sea = 0.f;
-		auto trade_balance_land = 0.f;
-
-		auto total_in = 0.f;
-		auto total_out = 0.f;
-
-		state.world.market_for_each_trade_route(mid, [&](auto route) {
-			auto current_volume = state.world.trade_route_get_volume(route, cid);		
-			auto origin =
-				current_volume > 0.f
-				? state.world.trade_route_get_connected_markets(route, 0)
-				: state.world.trade_route_get_connected_markets(route, 1);
-			auto target =
-				current_volume <= 0.f
-				? state.world.trade_route_get_connected_markets(route, 0)
-				: state.world.trade_route_get_connected_markets(route, 1);
-			auto sat = state.world.market_get_direct_demand_satisfaction(origin, cid);
-
-			if(state.world.trade_route_get_connected_markets(route, 1) == mid) {
-				current_volume = -current_volume;
-			}
-
-			bool is_sea = state.world.trade_route_get_distance(route) == state.world.trade_route_get_sea_distance(route);
-
-			if(is_sea) {
-				trade_balance_sea += current_volume * sat;
-			} else {
-				trade_balance_land += current_volume * sat;
-			}
-
-			if(current_volume > 0) {
-				total_out += current_volume * sat;
-			} else {
-				total_in -= current_volume * sat;
-			}
-		});
-
-		
-
-		// if total in > total out
-		// we assume that commodity has a chance to be consumed
-		// it will be represented by a loop edge
-		// so we can assume that total out is actually total in
-
-		auto disappear_weight = 0.f;
-		if(total_in > total_out) {
-			total_out = total_in;
-			disappear_weight = total_in - total_out;
-		}
-
-		
-
-		auto sid = state.world.market_get_zone_from_local_market(mid);
-		auto port = province::state_get_coastal_capital(state, sid);
-		auto stockpile_location = state.world.state_instance_get_capital(sid);
-		auto absolute_volume = std::abs(trade_balance_sea);
-
-
-		// set trade graph edges
-
-		auto stockpile_index = stockpile_location.id.index();
-		register_trade_flow(map_data, stockpile_index, stockpile_index, disappear_weight);
-
-
-		if(total_out > total_in) {
-			map_data.particle_creation_probability[stockpile_index] = total_out - total_in;
-		}
-
-		if(trade_balance_sea > cutoff) {
-			auto path = province::make_unowned_path(state, stockpile_location, port);
-			auto start = stockpile_location.id;
-			for(int i = int(path.size()) - 1; i >= 0; i--) {
-				auto end = path[i];
-				if(trade_graph.contains(start.index())) {
-					if(trade_graph[start.index()].contains(end.index())) {
-						trade_graph[start.index()][end.index()] += absolute_volume;
-					} else {
-						trade_graph[start.index()][end.index()] = absolute_volume;
-					}
-				} else {
-					trade_graph[start.index()] = { };
-					trade_graph[start.index()][end.index()] = absolute_volume;
-				}
-
-				register_trade_flow(map_data, start.index(), end.index(), absolute_volume);
-
-				start = end;
-			}
-			trade_graph_toward_port[port.index()] = absolute_volume;
-
-			auto port_index = port.index() + state.world.province_size();
-			auto city_index = port.index();
-			register_trade_flow(map_data, city_index, port_index, absolute_volume);
-		} else if(trade_balance_sea < -cutoff) {
-			auto path = province::make_unowned_path(state, port, stockpile_location);
-			auto start = port;
-			for(int i = int(path.size()) - 1; i >= 0; i--) {
-				auto end = path[i];
-
-				if(trade_graph.contains(start.index())) {
-					if(trade_graph[start.index()].contains(end.index())) {
-						trade_graph[start.index()][end.index()] += absolute_volume;
-					} else {
-						trade_graph[start.index()][end.index()] = absolute_volume;
-					}
-				} else {
-					trade_graph[start.index()] = { };
-					trade_graph[start.index()][end.index()] = absolute_volume;
-				}
-
-				register_trade_flow(map_data, start.index(), end.index(), absolute_volume);
-
-				start = end;
-			}
-
-			trade_graph_toward_port[port.index()] = -absolute_volume;
-
-			auto port_index = port.index() + state.world.province_size();
-			auto city_index = port.index();
-			register_trade_flow(map_data, port_index, city_index, absolute_volume);
-		}
-	});
-
-	// generate some particles:
-
-	for(int i = 0; i < std::min(std::max(300, (int)total_volume), 5000); i++) {
-		trade_particle data{
-			{ },
-			{ },
-			-1,
-			-1,
-			-1
-		};
-		map_data.trade_particles_positions.push_back(data);
-	}
-
-	// normalisation:
-
-	{
-		float total_score = 0.f;
-		for(auto const& [candidate, probability] : map_data.particle_creation_probability) {
-			total_score += probability;
-		}
-
-		if(total_score > 0.f) {
-			for(auto const& [candidate, probability] : map_data.particle_creation_probability) {
-				map_data.particle_creation_probability[candidate] /= total_score;
-			}
-		}
-	}
-
-	state.world.for_each_province([&](dcon::province_id origin) {
-		// normal prov
-
-		auto base_index = origin.index();
-		if(map_data.particle_next_node_probability.contains(base_index)) {
-			float total_volume_out = 0.f;
-			for(auto const& [target_index, volume] : map_data.particle_next_node_probability[base_index]) {
-				total_volume_out += volume;
-			}
-
-			for(auto const& [target_index, volume] : map_data.particle_next_node_probability[base_index]) {
-				map_data.particle_next_node_probability[base_index][target_index] = volume / total_volume_out;
-			}
-		}
-
-		map_data.trade_node_position[base_index] = get_army_location(state, origin);
-
-		// port prov
-
-		base_index += state.world.province_size();
-		if(map_data.particle_next_node_probability.contains(base_index)) {
-			float total_volume_out = 0.f;
-			for(auto const& [target_index, volume] : map_data.particle_next_node_probability[base_index]) {
-				total_volume_out += volume;
-			}
-
-			if(total_volume_out > 0.f)
-				for(auto const& [target_index, volume] : map_data.particle_next_node_probability[base_index]) {
-					map_data.particle_next_node_probability[base_index][target_index] = volume / total_volume_out;
-				}
-		}
-
-		if(state.world.province_get_port_to(origin)) {
-			map_data.trade_node_position[base_index] = get_port_location(state, origin) ;
-		}
-	});
-
-	// now we are building vertices
-
-	for(auto const& [coastal_province_index, volume] : trade_graph_toward_port) {
-		auto coastal_province = dcon::province_id{ dcon::province_id::value_base_t(coastal_province_index) };
-
-		glm::vec2 current_pos = get_army_location(state, coastal_province);
-		glm::vec2 next_pos = put_in_local(get_port_location(state, coastal_province), current_pos, size_x);
-
-		if(volume < 0.f) {
-			next_pos = put_in_local(get_port_location(state, coastal_province), current_pos, size_x);
-			current_pos = put_in_local(get_port_location(state, coastal_province), current_pos, size_x);
-		}
-
-		glm::vec2 prev_tangent = glm::normalize(next_pos - current_pos);
-
-		auto start_normal = glm::vec2(-prev_tangent.y, prev_tangent.x);
-		auto norm_pos = current_pos / glm::vec2(size_x, size_y);
-		auto norm_next_pos = next_pos / glm::vec2(size_x, size_y);
+		auto width = std::log(1.f + absolute_volume * 100.f) * 300.f;
 
 		auto old_size = map_data.trade_flow_vertices.size();
 		map_data.trade_flow_arrow_starts.push_back(GLint(old_size));
 
-		auto width = std::min(std::sqrt(std::abs(volume)) / cutoff, 5.f) * 1000.f;
+		bool is_sea = state.world.trade_route_get_distance(trade_route) == state.world.trade_route_get_sea_distance(trade_route);
 
-		map_data.trade_flow_vertices.emplace_back(map::textured_line_with_width_vertex{
-			norm_pos,
-			+start_normal,
-			0.f,
-			0.0f,
-			width
-		});
-		map_data.trade_flow_vertices.emplace_back(map::textured_line_with_width_vertex{
-			norm_pos,
-			-start_normal,
-			1.f,
-			0.0f,
-			width
-		});
+		if(is_sea) {
+			auto coast_origin = province::state_get_coastal_capital(state, s_origin);
+			auto coast_target = province::state_get_coastal_capital(state, s_target);
 
-		// assume that province is a square
-		auto distance =
-			std::sqrt(float(state.map_state.map_data.province_area[province::to_map_id(coastal_province)]))
-			/ 20000.f;
+			if(coast_origin != p_origin) {
+				map::make_land_path(
+					state,
+					map_data.trade_flow_vertices,
+					p_origin, coast_origin,
+					width,
+					float(map_data.size_x), float(map_data.size_y)
+				);
+			}
 
-		map_data.trade_flow_vertices.emplace_back(map::textured_line_with_width_vertex{
-			norm_next_pos,
-			+start_normal,
-			0.f,
-			distance,
-			width
-		});
-		map_data.trade_flow_vertices.emplace_back(map::textured_line_with_width_vertex{
-			norm_next_pos,
-			-start_normal,
-			1.f,
-			distance,
-			width
-		});
+			map::make_sea_path(
+				state,
+				map_data.trade_flow_vertices,
+				coast_origin, coast_target,
+				width,
+				float(map_data.size_x), float(map_data.size_y),
+				std::sin((float)(trade_route.value)) * 50.f,
+				std::cos((float)(trade_route.value)) * 50.f
+			);
 
+			if(coast_target != p_target) {
+				map::make_land_path(
+					state,
+					map_data.trade_flow_vertices,
+					coast_target, p_target,
+					width,
+					float(map_data.size_x), float(map_data.size_y)
+				);
+			}
+		} else {
+			map::make_land_path(
+				state,
+				map_data.trade_flow_vertices,
+				p_origin, p_target,
+				width,
+				float(map_data.size_x), float(map_data.size_y)
+			);
+		}
 		map_data.trade_flow_arrow_counts.push_back(
 			GLsizei(map_data.trade_flow_vertices.size() - old_size)
 		);
-	}
-
-	state.world.for_each_province([&](dcon::province_id origin) {
-		if(trade_graph.contains(origin.index())) {
-			for(auto const& [target_index, volume] : trade_graph[origin.index()]) {
-				auto target = dcon::province_id{ dcon::province_id::value_base_t(target_index) };
-				glm::vec2 current_pos = get_army_location(state, origin);
-				glm::vec2 next_pos = put_in_local(get_army_location(state, target), current_pos, size_x);
-
-				if(
-					origin.value < state.province_definitions.first_sea_province.value
-					&& target.value >= state.province_definitions.first_sea_province.value
-				) {
-					current_pos = put_in_local(get_port_location(state, origin), current_pos, size_x);
-				}
-
-				if(
-					target.value < state.province_definitions.first_sea_province.value
-					&& origin.value >= state.province_definitions.first_sea_province.value
-				) {
-					next_pos = put_in_local(get_port_location(state, target), current_pos, size_x);
-				}
-
-				glm::vec2 prev_tangent = glm::normalize(next_pos - current_pos);
-
-				auto start_normal = glm::vec2(-prev_tangent.y, prev_tangent.x);
-				auto norm_pos = current_pos / glm::vec2(size_x, size_y);
-				auto norm_next_pos = next_pos / glm::vec2(size_x, size_y);
-
-				auto old_size = map_data.trade_flow_vertices.size();
-				map_data.trade_flow_arrow_starts.push_back(GLint(old_size));
-
-				auto width = std::min(std::sqrt(std::abs(volume)) / cutoff, 5.f) * 1000.f;
-
-				map_data.trade_flow_vertices.emplace_back(map::textured_line_with_width_vertex{
-					norm_pos,
-					+start_normal,
-					0.f,
-					0.0f,
-					width
-				});
-				map_data.trade_flow_vertices.emplace_back(map::textured_line_with_width_vertex{
-					norm_pos,
-					-start_normal,
-					1.f,
-					0.0f,
-					width
-				});
-
-				auto distance = province::direct_distance(state, origin, target) / width;
-
-				map_data.trade_flow_vertices.emplace_back(map::textured_line_with_width_vertex{
-					norm_next_pos,
-					+start_normal,
-					0.f,
-					distance,
-					width
-				});
-				map_data.trade_flow_vertices.emplace_back(map::textured_line_with_width_vertex{
-					norm_next_pos,
-					-start_normal,
-					1.f,
-					distance,
-					width
-				});
-
-				map_data.trade_flow_arrow_counts.push_back(
-					GLsizei(map_data.trade_flow_vertices.size() - old_size)
-				);
-			}
-		}
 	});
 
 	if(!map_data.trade_flow_vertices.empty()) {
@@ -633,11 +286,8 @@ void update_unit_arrows(sys::state& state, display_data& map_data) {
 	}
 
 	for(auto map_army : state.world.in_army) {
-		if(!state.world.army_is_valid(map_army)) {
-			return;
-		}
 		// Exclude if out of FOW
-		if(gamerule::check_gamerule(state, state.hardcoded_gamerules.fog_of_war, uint8_t(gamerule::fog_of_war_settings::enable))) {
+		if(state.user_settings.fow_enabled || state.network_mode != sys::network_mode_type::single_player) {
 			auto pc = map_army.get_army_location().get_location().id;
 			if(!state.map_state.visible_provinces[province::to_map_id(pc)]) {
 				continue;
@@ -676,11 +326,8 @@ void update_unit_arrows(sys::state& state, display_data& map_data) {
 		}
 	}
 	for(auto map_navy : state.world.in_navy) {
-		if(!state.world.navy_is_valid(map_navy)) {
-			return;
-		}
 		// Exclude if out of FOW
-		if(gamerule::check_gamerule(state, state.hardcoded_gamerules.fog_of_war, uint8_t(gamerule::fog_of_war_settings::enable))) {
+		if(state.user_settings.fow_enabled || state.network_mode != sys::network_mode_type::single_player) {
 			auto pc = map_navy.get_navy_location().get_location().id;
 			if(!state.map_state.visible_provinces[province::to_map_id(pc)]) {
 				continue;
@@ -1546,9 +1193,9 @@ void map_state::update(sys::state& state) {
 	update_unit_arrows(state, map_data);	
 
 	// Update railroads, only if railroads are being built and we have 'em enabled
-	if(state.user_settings.railroads_enabled && state.sprawl_update_requested.load(std::memory_order::acquire)) {
-		state.map_state.map_data.update_sprawl(state);
-		state.sprawl_update_requested.store(false, std::memory_order::release);
+	if(state.user_settings.railroads_enabled && state.railroad_built.load(std::memory_order::acquire)) {
+		state.map_state.map_data.update_railroad_paths(state);
+		state.railroad_built.store(false, std::memory_order::release);
 	}
 
 	auto microseconds_since_last_update = std::chrono::duration_cast<std::chrono::microseconds>(now - last_update_time);
@@ -1696,8 +1343,7 @@ void map_state::update(sys::state& state) {
 }
 
 void map_state::set_province_color(std::vector<uint32_t> const& prov_color, map_mode::mode new_map_mode) {
-	if (new_map_mode != map_mode::mode::handled_from_outside)
-		active_map_mode = new_map_mode;
+	active_map_mode = new_map_mode;
 	map_data.set_province_color(prov_color);
 }
 
@@ -1929,13 +1575,13 @@ void map_state::on_lbutton_up(sys::state& state, int32_t x, int32_t y, int32_t s
 				state.user_settings.interface_volume * state.user_settings.master_volume);
 			auto fat_id = dcon::fatten(state.world, province::from_map_id(map_data.province_id_map[idx]));
 			if(map_data.province_id_map[idx] < province::to_map_id(state.province_definitions.first_sea_province)) {
-				state.set_selected_province(province::from_map_id(map_data.province_id_map[idx]));
+				set_selected_province(province::from_map_id(map_data.province_id_map[idx]));
 				//state.current_scene.
 			} else {
-				state.set_selected_province(dcon::province_id{});
+				set_selected_province(dcon::province_id{});
 			}
 		} else {
-			state.set_selected_province(dcon::province_id{});
+			set_selected_province(dcon::province_id{});
 		}
 	}
 }
@@ -1954,7 +1600,7 @@ void map_state::on_rbutton_down(sys::state& state, int32_t x, int32_t y, int32_t
 	if(0 <= idx && size_t(idx) < map_data.province_id_map.size()) {
 
 	} else {
-		state.set_selected_province(dcon::province_id{});
+		set_selected_province(dcon::province_id{});
 	}
 }
 
@@ -1979,23 +1625,7 @@ dcon::province_id map_state::get_province_under_mouse(sys::state& state, int32_t
 	}
 }
 
-bool validate_screen_position(glm::vec2 screen_size, glm::vec2& screen_pos, glm::vec2 tolerance) {
-	if(screen_pos.x < -tolerance.x) {
-		return false;
-	}
-	if(screen_pos.y < -tolerance.y) {
-		return false;
-	}
-	if(screen_pos.x > screen_size.x + tolerance.x) {
-		return false;
-	}
-	if(screen_pos.y > screen_size.y + tolerance.y) {
-		return false;
-	}
-	return true;
-}
-
-bool map_state::map_to_screen(sys::state& state, glm::vec2 map_pos, glm::vec2 screen_size, glm::vec2& screen_pos, glm::vec2 tolerance) {
+bool map_state::map_to_screen(sys::state& state, glm::vec2 map_pos, glm::vec2 screen_size, glm::vec2& screen_pos) {
 	switch(state.user_settings.map_is_globe) {
 	case sys::projection_mode::globe_ortho:
 		{
@@ -2042,7 +1672,7 @@ bool map_state::map_to_screen(sys::state& state, glm::vec2 map_pos, glm::vec2 sc
 			screen_pos.x *= screen_size.y / screen_size.x;
 			screen_pos = ((screen_pos + glm::vec2(1.f)) * 0.5f);
 			screen_pos *= screen_size;
-			return validate_screen_position(screen_size, screen_pos, tolerance);
+			return true;
 		}
 	case sys::projection_mode::globe_perpect:
 		{
@@ -2119,7 +1749,7 @@ bool map_state::map_to_screen(sys::state& state, glm::vec2 map_pos, glm::vec2 sc
 			screen_pos.x *= screen_size.y / screen_size.x;
 			screen_pos = ((screen_pos + glm::vec2(1.f)) * 0.5f);
 			screen_pos *= screen_size;
-			return validate_screen_position(screen_size, screen_pos, tolerance);
+			return true;
 		}
 	case sys::projection_mode::flat:
 		{
@@ -2145,7 +1775,7 @@ bool map_state::map_to_screen(sys::state& state, glm::vec2 map_pos, glm::vec2 sc
 				return false;
 			if(screen_pos.y <= float(std::numeric_limits<int16_t>::min() / 2))
 				return false;
-			return validate_screen_position(screen_size, screen_pos, tolerance);
+			return true;
 		}
 	case sys::projection_mode::num_of_modes:
 		return false;

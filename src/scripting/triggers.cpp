@@ -8,7 +8,6 @@
 #include "ve_scalar_extensions.hpp"
 #include "script_constants.hpp"
 #include "politics.hpp"
-#include "economy_stats.hpp"
 
 namespace trigger {
 
@@ -1125,7 +1124,7 @@ TRIGGER_FUNCTION(tf_flashpoint_tag_scope) {
 			this_slot, from_slot);
 }
 TRIGGER_FUNCTION(tf_crisis_state_scope) {
-	return apply_subtriggers<return_type, int32_t, this_type, from_type>(tval, ws, to_generic(ws.crisis_state_instance), this_slot,
+	return apply_subtriggers<return_type, int32_t, this_type, from_type>(tval, ws, to_generic(ws.crisis_state), this_slot,
 			from_slot);
 }
 TRIGGER_FUNCTION(tf_state_scope_province) {
@@ -1842,10 +1841,6 @@ TRIGGER_FUNCTION(tf_war_exhaustion_pop) {
 }
 TRIGGER_FUNCTION(tf_blockade) {
 	return compare_values(tval[0], nations::central_blockaded_fraction(ws, to_nation(primary_slot)),
-			read_float_from_payload(tval + 1));
-}
-TRIGGER_FUNCTION(tf_diplo_points) {
-	return compare_values(tval[0], ws.world.nation_get_diplomatic_points(to_nation(primary_slot)),
 			read_float_from_payload(tval + 1));
 }
 TRIGGER_FUNCTION(tf_owns) {
@@ -2815,10 +2810,6 @@ TRIGGER_FUNCTION(tf_total_amount_of_divisions) {
 }
 TRIGGER_FUNCTION(tf_money) {
 	return compare_values(tval[0], ws.world.nation_get_stockpiles(to_nation(primary_slot), economy::money),
-			read_float_from_payload(tval + 1));
-}
-TRIGGER_FUNCTION(tf_suppression_points) {
-	return compare_values(tval[0], ws.world.nation_get_suppression_points(to_nation(primary_slot)),
 			read_float_from_payload(tval + 1));
 }
 TRIGGER_FUNCTION(tf_money_province) {
@@ -3961,19 +3952,19 @@ TRIGGER_FUNCTION(tf_military_spending_state) {
 	return compare_values(tval[0], ve::to_float(ws.world.nation_get_military_spending(owner)) * ws.world.nation_get_spending_level(owner), float(payload(tval[1]).signed_value));
 }
 TRIGGER_FUNCTION(tf_administration_spending_nation) {
-	return compare_values(tval[0], ve::to_float(ws.world.nation_get_administrative_spending(to_nation(primary_slot))), float(payload(tval[1]).signed_value));
+	return compare_values(tval[0], ve::to_float(ws.world.nation_get_administrative_spending(to_nation(primary_slot))) * ws.world.nation_get_spending_level(to_nation(primary_slot)), float(payload(tval[1]).signed_value));
 }
 TRIGGER_FUNCTION(tf_administration_spending_pop) {
 	auto owner = nations::owner_of_pop(ws, to_pop(primary_slot));
-	return compare_values(tval[0], ve::to_float(ws.world.nation_get_administrative_spending(owner)), float(payload(tval[1]).signed_value));
+	return compare_values(tval[0], ve::to_float(ws.world.nation_get_administrative_spending(owner)) * ws.world.nation_get_spending_level(owner), float(payload(tval[1]).signed_value));
 }
 TRIGGER_FUNCTION(tf_administration_spending_province) {
 	auto owner = ws.world.province_get_nation_from_province_ownership(to_prov(primary_slot));
-	return compare_values(tval[0], ve::to_float(ws.world.nation_get_administrative_spending(owner)), float(payload(tval[1]).signed_value));
+	return compare_values(tval[0], ve::to_float(ws.world.nation_get_administrative_spending(owner)) * ws.world.nation_get_spending_level(owner), float(payload(tval[1]).signed_value));
 }
 TRIGGER_FUNCTION(tf_administration_spending_state) {
 	auto owner = ws.world.state_instance_get_nation_from_state_ownership(to_state(primary_slot));
-	return compare_values(tval[0], ve::to_float(ws.world.nation_get_administrative_spending(owner)), float(payload(tval[1]).signed_value));
+	return compare_values(tval[0], ve::to_float(ws.world.nation_get_administrative_spending(owner)) * ws.world.nation_get_spending_level(owner), float(payload(tval[1]).signed_value));
 }
 TRIGGER_FUNCTION(tf_education_spending_nation) {
 	return compare_values(tval[0], ve::to_float(ws.world.nation_get_education_spending(to_nation(primary_slot))) * ws.world.nation_get_spending_level(to_nation(primary_slot)), float(payload(tval[1]).signed_value));
@@ -4446,22 +4437,8 @@ TRIGGER_FUNCTION(tf_number_of_states) {
 	return compare_values(tval[0], ws.world.nation_get_owned_state_count(to_nation(primary_slot)), tval[1]);
 }
 TRIGGER_FUNCTION(tf_war_score) {
-	auto result = ve::apply([&](dcon::nation_id n) {
-		auto score = 0.f;
-		auto wp = ws.world.nation_get_war_participant(n);
-		if(wp.begin() == wp.end()) {
-			return 0.f;
-		}
-		for(auto w : wp) {
-			if(w.get_is_attacker()) {
-				score += military::primary_warscore(ws, w.get_war());
-			} else {
-				score -= military::primary_warscore(ws, w.get_war());
-			}
-		}
-		return score / float(wp.end() - wp.begin());
-	}, to_nation(primary_slot));
-	return compare_values(tval[0], result, read_float_from_payload(tval + 1));
+	// unimplemented: which war would this be for?
+	return compare_to_true(tval[0], true);
 }
 TRIGGER_FUNCTION(tf_is_releasable_vassal_from) {
 	auto tag = ws.world.nation_get_identity_from_identity_holder(to_nation(from_slot));
@@ -4830,16 +4807,13 @@ TRIGGER_FUNCTION(tf_flashpoint_tension_province) {
 			read_float_from_payload(tval + 1));
 }
 TRIGGER_FUNCTION(tf_crisis_exist) {
-	return compare_to_true(tval[0], ws.current_crisis_state != sys::crisis_state::inactive);
+	return compare_to_true(tval[0], ws.current_crisis != sys::crisis_type::none);
 }
 TRIGGER_FUNCTION(tf_is_liberation_crisis) {
-	auto first_wg = ws.crisis_attacker_wargoals.at(0);
-	return compare_to_true(tval[0], first_wg.cb == ws.military_definitions.crisis_liberate);
+	return compare_to_true(tval[0], ws.current_crisis == sys::crisis_type::liberation);
 }
 TRIGGER_FUNCTION(tf_is_claim_crisis) {
-	// What exactly is a claim crisis?
-	// assert(false && "Claim crisis is not part of PA");
-	return compare_to_true(tval[0], false);
+	return compare_to_true(tval[0], ws.current_crisis == sys::crisis_type::claim);
 }
 TRIGGER_FUNCTION(tf_crisis_temperature) {
 	return compare_values(tval[0], ws.crisis_temperature, read_float_from_payload(tval + 1));
@@ -5482,19 +5456,19 @@ TRIGGER_FUNCTION(tf_can_build_fort_in_capital_no_whole_state_no_limit) {
 TRIGGER_FUNCTION(tf_work_available_nation) {
 	auto type = payload(tval[1]).popt_id;
 	auto result = ws.world.nation_get_demographics(to_nation(primary_slot), demographics::to_employment_key(ws, type)) >=
-								ws.world.nation_get_demographics(to_nation(primary_slot), demographics::to_key(ws, type)) * 0.4f;
+								ws.world.nation_get_demographics(to_nation(primary_slot), demographics::to_key(ws, type));
 	return compare_to_true(tval[0], result);
 }
 TRIGGER_FUNCTION(tf_work_available_state) {
 	auto type = payload(tval[1]).popt_id;
 	auto result = ws.world.state_instance_get_demographics(to_state(primary_slot), demographics::to_employment_key(ws, type)) >=
-								ws.world.state_instance_get_demographics(to_state(primary_slot), demographics::to_key(ws, type)) * 0.4f;
+								ws.world.state_instance_get_demographics(to_state(primary_slot), demographics::to_key(ws, type));
 	return compare_to_true(tval[0], result);
 }
 TRIGGER_FUNCTION(tf_work_available_province) {
 	auto type = payload(tval[1]).popt_id;
 	auto result = ws.world.province_get_demographics(to_prov(primary_slot), demographics::to_employment_key(ws, type)) >=
-								ws.world.province_get_demographics(to_prov(primary_slot), demographics::to_key(ws, type)) * 0.4f;
+								ws.world.province_get_demographics(to_prov(primary_slot), demographics::to_key(ws, type));
 	return compare_to_true(tval[0], result);
 }
 TRIGGER_FUNCTION(tf_variable_ideology_name_nation) {
@@ -5736,12 +5710,6 @@ TRIGGER_FUNCTION(tf_party_position) {
 		auto rp = ws.world.nation_get_ruling_party(n);
 		return compare_to_true(tval[0], ws.world.political_party_get_party_issues(rp, popt) == new_opt);
 	}
-}
-
-TRIGGER_FUNCTION(tf_check_gamerule) {
-	dcon::gamerule_id gamerule = trigger::payload(tval[1]).gr_id;
-	uint8_t setting = uint8_t(tval[2]);
-	return compare_to_true(tval[0], gamerule::check_gamerule(ws, gamerule, setting));
 }
 
 template<typename return_type, typename primary_type, typename this_type, typename from_type>

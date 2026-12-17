@@ -39,7 +39,7 @@ struct outliner_rally_point {
 };
 
 using outliner_data = std::variant< outliner_filter, dcon::army_id, dcon::navy_id, dcon::gp_relationship_id,
-	dcon::factory_construction_id, dcon::province_building_construction_id, dcon::province_land_construction_id,
+	dcon::state_building_construction_id, dcon::province_building_construction_id, dcon::province_land_construction_id,
 	dcon::province_naval_construction_id, dcon::state_instance_id, outliner_rebel_occupation, outliner_hostile_siege, outliner_my_siege,
 	dcon::land_battle_id, dcon::naval_battle_id, outliner_rally_point>;
 
@@ -79,23 +79,6 @@ public:
 				auto nationname = text::produce_simple_string(state, text::get_name(state, n));
 				text::add_line(state, contents, nationname + " (" + text::get_influence_level_name(state, status) + ", " + text::format_float(influence, 0) + ")", 0);
 			}
-		} else if(std::holds_alternative<dcon::province_land_construction_id>(content)) {
-			auto plcid = std::get<dcon::province_land_construction_id>(content);
-			economy::build_land_unit_construction_tooltip(
-				state,
-				contents,
-				plcid
-			);
-		} else if(std::holds_alternative<dcon::province_naval_construction_id>(content)) {
-			auto pncid = std::get<dcon::province_naval_construction_id>(content);
-			economy::build_naval_unit_construction_tooltip(
-				state,
-				contents,
-				pncid
-			);
-		} else if(std::holds_alternative<dcon::factory_construction_id>(content)) {
-			auto fcid = std::get<dcon::factory_construction_id>(content);
-			factory_construction_tooltip(state, contents, fcid);
 		}
 	}
 	void on_update(sys::state& state) noexcept override {
@@ -130,9 +113,9 @@ public:
 			auto nid = state.world.gp_relationship_get_influence_target(grid);
 
 			state.open_diplomacy(nid);
-		} else if(std::holds_alternative<dcon::factory_construction_id>(content)) {
-			auto st_con = fatten(state.world, std::get<dcon::factory_construction_id>(content));
-			auto p = st_con.get_province();
+		} else if(std::holds_alternative<dcon::state_building_construction_id>(content)) {
+			auto st_con = fatten(state.world, std::get<dcon::state_building_construction_id>(content));
+			auto p = st_con.get_state().get_capital().id;
 
 			static_cast<ui::province_view_window*>(state.ui_state.province_window)->set_active_province(state, p);
 			state.map_state.center_map_on_province(state, p);
@@ -436,19 +419,21 @@ public:
 			color = text::text_color::white;
 			set_text(state, full_str);
 		}
-		else if(std::holds_alternative<dcon::factory_construction_id>(content)) {
-			auto st_con = fatten(state.world, std::get<dcon::factory_construction_id>(content));
-			auto ftid = state.world.factory_construction_get_type(st_con);
+		else if(std::holds_alternative<dcon::state_building_construction_id>(content)) {
+			auto st_con = fatten(state.world, std::get<dcon::state_building_construction_id>(content));
+			auto ftid = state.world.state_building_construction_get_type(st_con);
 
 			float total = 0.0f;
 			float purchased = 0.0f;
 			auto& goods = state.world.factory_type_get_construction_costs(st_con.get_type());
 
-			float factory_mod = economy::factory_build_cost_multiplier(state, st_con.get_nation(), st_con.get_province(), st_con.get_is_pop_project());
-			float refit_discount = (st_con.get_refit_target()) ? state.defines.alice_factory_refit_cost_modifier : 1.0f;
+			float factory_mod = state.world.nation_get_modifier_values(st_con.get_nation(), sys::national_mod_offsets::factory_cost) + 1.0f;
+			float pop_factory_mod = std::max(0.1f, state.world.nation_get_modifier_values(st_con.get_nation(), sys::national_mod_offsets::factory_owner_cost));
+			auto admin_eff = st_con.get_nation().get_administrative_efficiency();
+			float admin_cost_factor = (st_con.get_is_pop_project() ? pop_factory_mod : (2.0f - admin_eff)) * factory_mod;
 
 			for(uint32_t i = 0; i < economy::commodity_set::set_size; ++i) {
-				total += goods.commodity_amounts[i] * factory_mod * refit_discount;
+				total += goods.commodity_amounts[i] * admin_cost_factor;
 				purchased += st_con.get_purchased_goods().commodity_amounts[i];
 			}
 			auto progress = total > 0.0f ? purchased / total : 0.0f;
@@ -516,6 +501,10 @@ public:
 				//Is the NF not optimal? Recolor it
 				if(fat_nf.get_promotion_type() == state.culture_definitions.clergy) {
 					if((fat_si.get_demographics(demographics::to_key(state, fat_nf.get_promotion_type())) / fat_si.get_demographics(demographics::total)) > state.defines.max_clergy_for_literacy) {
+						color = text::text_color::red;
+					}
+				} else if(fat_nf.get_promotion_type() == state.culture_definitions.bureaucrat) {
+					if(province::state_admin_efficiency(state, fat_si.id) >= 1.f) {
 						color = text::text_color::red;
 					}
 				}
@@ -729,8 +718,8 @@ public:
 		if(get_filter(state, outliner_filter::factories)) {
 			row_contents.push_back(outliner_filter::factories);
 			auto old_size = row_contents.size();
-			state.world.nation_for_each_factory_construction(state.local_player_nation,
-					[&](dcon::factory_construction_id sbcid) { row_contents.push_back(sbcid); });
+			state.world.nation_for_each_state_building_construction(state.local_player_nation,
+					[&](dcon::state_building_construction_id sbcid) { row_contents.push_back(sbcid); });
 			if(old_size == row_contents.size())
 				row_contents.pop_back();
 		}

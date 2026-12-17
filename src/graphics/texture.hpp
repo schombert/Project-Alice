@@ -6,23 +6,15 @@
 #define GLEW_STATIC
 #endif
 #include "glew.h"
-#include "culture.hpp"
-
-namespace dcon {
-class government_flag_id;
-}
 
 namespace ogl {
 
 class texture;
 
 GLuint get_texture_handle(sys::state& state, dcon::texture_id id, bool keep_data);
-native_string flag_type_to_name(sys::state& state, dcon::government_flag_id type);
-GLuint get_flag_handle(sys::state& state, dcon::national_identity_id nat_id, dcon::government_flag_id type);
-GLuint get_rebel_flag_handle(sys::state& state, dcon::rebel_faction_id faction);
-GLuint get_rebel_flag_overlay(sys::state& state);
+native_string flag_type_to_name(sys::state& state, culture::flag_type type);
+GLuint get_flag_handle(sys::state& state, dcon::national_identity_id nat_id, culture::flag_type type);
 GLuint load_file_and_return_handle(native_string const& native_name, simple_fs::file_system const& fs, texture& asset_texture, bool keep_data);
-GLuint get_late_load_texture_handle(sys::state& state, dcon::texture_id& id, std::string_view asset_name);
 
 enum {
 	SOIL_FLAG_TEXTURE_REPEATS = 4,
@@ -54,9 +46,7 @@ public:
 	friend GLuint get_texture_handle(sys::state& state, dcon::texture_id id, bool keep_data);
 	friend GLuint load_file_and_return_handle(native_string const& native_name, simple_fs::file_system const& fs,
 			texture& asset_texture, bool keep_data);
-	friend GLuint get_flag_handle(sys::state& state, dcon::national_identity_id nat_id, dcon::government_flag_id type);
-	friend GLuint get_rebel_flag_handle(sys::state& state, dcon::rebel_faction_id faction);
-	friend GLuint get_late_load_texture_handle(sys::state& state, dcon::texture_id& id, std::string_view asset_name);
+	friend GLuint get_flag_handle(sys::state& state, dcon::national_identity_id nat_id, culture::flag_type type);
 };
 
 class data_texture {

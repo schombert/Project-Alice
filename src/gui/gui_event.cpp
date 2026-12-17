@@ -149,12 +149,10 @@ void populate_event_submap(sys::state& state, text::substitution_map& sub, std::
 	text::add_to_substitution_map(sub, text::variable_type::fromprovince, from_province);
 
 	// Global crisis stuff
-
-	auto first_wg = state.crisis_attacker_wargoals.at(0);
-	text::add_to_substitution_map(sub, text::variable_type::crisistaker, first_wg.wg_tag);
-	text::add_to_substitution_map(sub, text::variable_type::crisistaker_adj, state.world.national_identity_get_adjective(first_wg.wg_tag));
-	text::add_to_substitution_map(sub, text::variable_type::crisistaker_capital, state.world.national_identity_get_capital(first_wg.wg_tag));
-	text::add_to_substitution_map(sub, text::variable_type::crisistaker_continent, state.world.national_identity_get_capital(first_wg.wg_tag).get_continent().get_name());
+	text::add_to_substitution_map(sub, text::variable_type::crisistaker, state.crisis_liberation_tag);
+	text::add_to_substitution_map(sub, text::variable_type::crisistaker_adj, state.world.national_identity_get_adjective(state.crisis_liberation_tag));
+	text::add_to_substitution_map(sub, text::variable_type::crisistaker_capital, state.world.national_identity_get_capital(state.crisis_liberation_tag));
+	text::add_to_substitution_map(sub, text::variable_type::crisistaker_continent, state.world.national_identity_get_capital(state.crisis_liberation_tag).get_continent().get_name());
 	text::add_to_substitution_map(sub, text::variable_type::crisisattacker, state.primary_crisis_attacker);
 	text::add_to_substitution_map(sub, text::variable_type::crisisattacker_capital, state.world.nation_get_capital(state.primary_crisis_attacker));
 	text::add_to_substitution_map(sub, text::variable_type::crisisattacker_continent, state.world.nation_get_capital(state.primary_crisis_attacker).get_continent().get_name());
@@ -163,7 +161,7 @@ void populate_event_submap(sys::state& state, text::substitution_map& sub, std::
 	text::add_to_substitution_map(sub, text::variable_type::crisisdefender_continent, state.world.nation_get_capital(state.primary_crisis_defender).get_continent().get_name());
 	text::add_to_substitution_map(sub, text::variable_type::crisistarget, state.primary_crisis_defender);
 	text::add_to_substitution_map(sub, text::variable_type::crisistarget_adj, text::get_adjective(state, state.primary_crisis_defender));
-	text::add_to_substitution_map(sub, text::variable_type::crisisarea, first_wg.state);
+	text::add_to_substitution_map(sub, text::variable_type::crisisarea, state.crisis_state);
 	text::add_to_substitution_map(sub, text::variable_type::temperature, text::fp_two_places{ state.crisis_temperature });
 	// Dates
 	text::add_to_substitution_map(sub, text::variable_type::year, int32_t(event_date.to_ymd(state.start_date).year));
@@ -280,28 +278,28 @@ void event_option_button::update_tooltip(sys::state& state, int32_t x, int32_t y
 	if(std::holds_alternative<event::pending_human_n_event>(content)) {
 		auto const& phe = std::get<event::pending_human_n_event>(content);
 		if(index == 0) {
-			text::add_line(state, contents, "event_taken_auto", text::variable_type::date, phe.date + (int32_t)state.defines.alice_event_taken_auto_days);
+			text::add_line(state, contents, "event_taken_auto", text::variable_type::date, phe.date + 30);
 		}
 		effect_description(state, contents, state.world.national_event_get_options(phe.e)[index].effect, phe.primary_slot,
 				trigger::to_generic(phe.n), phe.from_slot, phe.r_lo, phe.r_hi);
 	} else if(std::holds_alternative<event::pending_human_f_n_event>(content)) {
 		auto const& phe = std::get<event::pending_human_f_n_event>(content);
 		if(index == 0) {
-			text::add_line(state, contents, "event_taken_auto", text::variable_type::date, phe.date + (int32_t)state.defines.alice_event_taken_auto_days);
+			text::add_line(state, contents, "event_taken_auto", text::variable_type::date, phe.date + 30);
 		}
 		effect_description(state, contents, state.world.free_national_event_get_options(phe.e)[index].effect,
 				trigger::to_generic(phe.n), trigger::to_generic(phe.n), -1, phe.r_lo, phe.r_hi);
 	} else if(std::holds_alternative<event::pending_human_p_event>(content)) {
 		auto const& phe = std::get<event::pending_human_p_event>(content);
 		if(index == 0) {
-			text::add_line(state, contents, "event_taken_auto", text::variable_type::date, phe.date + (int32_t)state.defines.alice_event_taken_auto_days);
+			text::add_line(state, contents, "event_taken_auto", text::variable_type::date, phe.date + 30);
 		}
 		effect_description(state, contents, state.world.provincial_event_get_options(phe.e)[index].effect,
 				trigger::to_generic(phe.p), trigger::to_generic(phe.p), phe.from_slot, phe.r_lo, phe.r_hi);
 	} else if(std::holds_alternative<event::pending_human_f_p_event>(content)) {
 		auto const& phe = std::get<event::pending_human_f_p_event>(content);
 		if(index == 0) {
-			text::add_line(state, contents, "event_taken_auto", text::variable_type::date, phe.date + (int32_t)state.defines.alice_event_taken_auto_days);
+			text::add_line(state, contents, "event_taken_auto", text::variable_type::date, phe.date + 30);
 		}
 		effect_description(state, contents, state.world.free_provincial_event_get_options(phe.e)[index].effect,
 				trigger::to_generic(phe.p), trigger::to_generic(phe.p), -1, phe.r_lo, phe.r_hi);
@@ -776,7 +774,7 @@ public:
 			return message_result::consumed;
 
 		sound::play_interface_sound(state, sound::get_click_sound(state), state.user_settings.interface_volume * state.user_settings.master_volume);
-		state.set_selected_province(prov);
+		state.map_state.set_selected_province(prov);
 		static_cast<ui::province_view_window*>(state.ui_state.province_window)->set_active_province(state, prov);
 		if(state.map_state.get_zoom() < map::zoom_very_close)
 			state.map_state.zoom = map::zoom_very_close;
@@ -1127,19 +1125,19 @@ message_result base_event_window::get(sys::state& state, Cyto::Any& payload) noe
 
 void base_event_window::on_update(sys::state& state) noexcept {
 	if(std::holds_alternative<event::pending_human_n_event>(event_data)) {
-		if(std::get<event::pending_human_n_event>(event_data).date + (int32_t)state.defines.alice_event_taken_auto_days <= state.current_date) {
+		if(std::get<event::pending_human_n_event>(event_data).date + event::expiration_in_days <= state.current_date) {
 			pending_closure.push_back(this);
 		}
 	} else if(std::holds_alternative<event::pending_human_f_n_event>(event_data)) {
-		if(std::get<event::pending_human_f_n_event>(event_data).date + (int32_t)state.defines.alice_event_taken_auto_days <= state.current_date) {
+		if(std::get<event::pending_human_f_n_event>(event_data).date + event::expiration_in_days <= state.current_date) {
 			pending_closure.push_back(this);
 		}
 	} else if(std::holds_alternative<event::pending_human_p_event>(event_data)) {
-		if(std::get<event::pending_human_p_event>(event_data).date + (int32_t)state.defines.alice_event_taken_auto_days <= state.current_date) {
+		if(std::get<event::pending_human_p_event>(event_data).date + event::expiration_in_days <= state.current_date) {
 			pending_closure.push_back(this);
 		}
 	} else if(std::holds_alternative<event::pending_human_f_p_event>(event_data)) {
-		if(std::get<event::pending_human_f_p_event>(event_data).date + (int32_t)state.defines.alice_event_taken_auto_days <= state.current_date) {
+		if(std::get<event::pending_human_f_p_event>(event_data).date + event::expiration_in_days <= state.current_date) {
 			pending_closure.push_back(this);
 		}
 	}

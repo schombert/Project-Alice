@@ -8,8 +8,6 @@
 #include "triggers.hpp"
 #include "ve_scalar_extensions.hpp"
 #include "container_types.hpp"
-#include "economy_stats.hpp"
-#include "economy_pops.hpp"
 
 // #define CHECK_LLVM_RESULTS
 
@@ -74,21 +72,16 @@ template<typename T>
 void set_consciousness(sys::state& state, T p, ve::fp_vector v) {
 	state.world.pop_set_uconsciousness(p, to_pmc(v));
 }
-float get_life_needs(sys::state const& state, dcon::pop_id p) {
-	auto ival = state.world.pop_get_ulife_needs_satisfaction(p);
-	return from_pu8(ival);
-}
-float get_everyday_needs(sys::state const& state, dcon::pop_id p) {
-	auto ival = state.world.pop_get_ueveryday_needs_satisfaction(p);
-	return from_pu8(ival);
-}
-float get_luxury_needs(sys::state const& state, dcon::pop_id p) {
-	auto ival = state.world.pop_get_uluxury_needs_satisfaction(p);
-	return from_pu8(ival);
-}
 float get_literacy(sys::state const& state, dcon::pop_id p) {
 	auto ival = state.world.pop_get_uliteracy(p);
 	return from_pu16(ival);
+}
+template<typename T>
+void set_literacy(sys::state& state, T p, ve::fp_vector v) {
+	state.world.pop_set_uliteracy(p, to_pu16(v));
+}
+void set_literacy(sys::state& state, dcon::pop_id p, float v) {
+	state.world.pop_set_uliteracy(p, to_pu16(v));
 }
 float get_employment(sys::state const& state, dcon::pop_id p) {
 	auto ival = state.world.pop_get_uemployment(p);
@@ -104,6 +97,45 @@ void set_employment(sys::state& state, dcon::pop_id p, float v) {
 void set_raw_employment(sys::state& state, dcon::pop_id p, float v) {
 	state.world.pop_set_uemployment(p, to_pu8(v));
 }
+float get_life_needs(sys::state const& state, dcon::pop_id p) {
+	auto ival = state.world.pop_get_ulife_needs_satisfaction(p);
+	return from_pu8(ival);
+}
+template<typename P, typename V>
+void set_life_needs(sys::state& state, P p, V v) {
+	state.world.pop_set_ulife_needs_satisfaction(p, to_pu8(v));
+}
+template void set_life_needs<dcon::pop_id, float>(sys::state&, dcon::pop_id, float);
+template void set_life_needs<dcon::pop_fat_id, float>(sys::state&, dcon::pop_fat_id, float);
+template void set_life_needs<ve::contiguous_tags<dcon::pop_id>, ve::fp_vector>(sys::state&, ve::contiguous_tags<dcon::pop_id>, ve::fp_vector);
+template void set_life_needs<ve::partial_contiguous_tags<dcon::pop_id>, ve::fp_vector>(sys::state&, ve::partial_contiguous_tags<dcon::pop_id>, ve::fp_vector);
+
+float get_everyday_needs(sys::state const& state, dcon::pop_id p) {
+	auto ival = state.world.pop_get_ueveryday_needs_satisfaction(p);
+	return from_pu8(ival);
+}
+template<typename P, typename V>
+void set_everyday_needs(sys::state& state, P p, V v) {
+	state.world.pop_set_ueveryday_needs_satisfaction(p, to_pu8(v));
+}
+template void set_everyday_needs<dcon::pop_id, float>(sys::state&, dcon::pop_id, float);
+template void set_everyday_needs<dcon::pop_fat_id, float>(sys::state&, dcon::pop_fat_id, float);
+template void set_everyday_needs<ve::contiguous_tags<dcon::pop_id>, ve::fp_vector>(sys::state&, ve::contiguous_tags<dcon::pop_id>, ve::fp_vector);
+template void set_everyday_needs<ve::partial_contiguous_tags<dcon::pop_id>, ve::fp_vector>(sys::state&, ve::partial_contiguous_tags<dcon::pop_id>, ve::fp_vector);
+
+float get_luxury_needs(sys::state const& state, dcon::pop_id p) {
+	auto ival = state.world.pop_get_uluxury_needs_satisfaction(p);
+	return from_pu8(ival);
+}
+template<typename P, typename V>
+void set_luxury_needs(sys::state& state, P p, V v) {
+	state.world.pop_set_uluxury_needs_satisfaction(p, to_pu8(v));
+}
+template void set_luxury_needs<dcon::pop_id, float>(sys::state&, dcon::pop_id, float);
+template void set_luxury_needs<dcon::pop_fat_id, float>(sys::state&, dcon::pop_fat_id, float);
+template void set_luxury_needs<ve::contiguous_tags<dcon::pop_id>, ve::fp_vector>(sys::state&, ve::contiguous_tags<dcon::pop_id>, ve::fp_vector);
+template void set_luxury_needs<ve::partial_contiguous_tags<dcon::pop_id>, ve::fp_vector>(sys::state&, ve::partial_contiguous_tags<dcon::pop_id>, ve::fp_vector);
+
 float get_social_reform_desire(sys::state const& state, dcon::pop_id p) {
 	auto ival = state.world.pop_get_usocial_reform_desire(p);
 	return from_pu8(ival);
@@ -160,8 +192,7 @@ void sum_over_demographics(sys::state& state, dcon::demographics_key key, F cons
 	// sum in province
 	state.world.for_each_pop([&](dcon::pop_id p) {
 		auto location = state.world.pop_get_province_from_pop_location(p);
-		auto& current = state.world.province_get_demographics(location, key);
-		state.world.province_set_demographics(location, key, current + source(state, p));
+		state.world.province_get_demographics(location, key) += source(state, p);
 	});
 	// clear state
 	state.world.execute_serial_over_state_instance(
@@ -169,23 +200,14 @@ void sum_over_demographics(sys::state& state, dcon::demographics_key key, F cons
 	// sum in state
 	province::for_each_land_province(state, [&](dcon::province_id p) {
 		auto location = state.world.province_get_state_membership(p);
-		auto& current = state.world.state_instance_get_demographics(location, key);
-		// check if province is uncolonized, as uncolonized provinces do not have valid state membership
-		if(location) {
-			state.world.state_instance_set_demographics(location, key, current + state.world.province_get_demographics(p, key));
-		}
+		state.world.state_instance_get_demographics(location, key) += state.world.province_get_demographics(p, key);
 	});
 	// clear nation
 	state.world.execute_serial_over_nation([&](auto ni) { state.world.nation_set_demographics(ni, key, ve::fp_vector()); });
 	// sum in nation
 	state.world.for_each_state_instance([&](dcon::state_instance_id s) {
 		auto location = state.world.state_instance_get_nation_from_state_ownership(s);
-		auto& current = state.world.nation_get_demographics(location, key);
-		// check if state is not owned by a nation
-		if(location) {
-			state.world.nation_set_demographics(location, key, current + state.world.state_instance_get_demographics(s, key));
-		}
-		
+		state.world.nation_get_demographics(location, key) += state.world.state_instance_get_demographics(s, key);
 	});
 }
 
@@ -196,8 +218,7 @@ void alt_sum_over_demographics(sys::state& state, dcon::demographics_key key, F 
 	// sum in province
 	state.world.for_each_pop([&](dcon::pop_id p) {
 		auto location = state.world.pop_get_province_from_pop_location(p);
-		auto& current = state.world.province_get_demographics_alt(location, key);
-		state.world.province_set_demographics_alt(location, key, current + source(state, p));
+		state.world.province_get_demographics_alt(location, key) += source(state, p);
 	});
 	// clear state
 	state.world.execute_serial_over_state_instance(
@@ -205,24 +226,14 @@ void alt_sum_over_demographics(sys::state& state, dcon::demographics_key key, F 
 	// sum in state
 	province::for_each_land_province(state, [&](dcon::province_id p) {
 		auto location = state.world.province_get_state_membership(p);
-		auto& current = state.world.state_instance_get_demographics_alt(location, key);
-		// check if province is uncolonized, as uncolonized provinces do not have valid state membership
-		if(location) {
-			state.world.state_instance_set_demographics_alt(location, key, current + state.world.province_get_demographics_alt(p, key));
-		}
-		
+		state.world.state_instance_get_demographics_alt(location, key) += state.world.province_get_demographics_alt(p, key);
 	});
 	// clear nation
 	state.world.execute_serial_over_nation([&](auto ni) { state.world.nation_set_demographics_alt(ni, key, ve::fp_vector()); });
 	// sum in nation
 	state.world.for_each_state_instance([&](dcon::state_instance_id s) {
 		auto location = state.world.state_instance_get_nation_from_state_ownership(s);
-		auto& current = state.world.nation_get_demographics_alt(location, key);
-		// check if state is not owned by a nation
-		if(location) {
-			state.world.nation_set_demographics_alt(location, key, current + state.world.state_instance_get_demographics_alt(s, key));
-		}
-		
+		state.world.nation_get_demographics_alt(location, key) += state.world.state_instance_get_demographics_alt(s, key);
 	});
 }
 
@@ -245,25 +256,22 @@ void sum_over_single_nation_demographics(sys::state& state, dcon::demographics_k
 	// clear province
 	for(auto pc : state.world.nation_get_province_control_as_nation(n)) {
 		auto location = pc.get_province();
-		auto& current = state.world.province_get_demographics(location, key);
 		state.world.province_set_demographics(location, key, 0.f);
 		for(auto pl : pc.get_province().get_pop_location_as_province()) {
-			state.world.province_set_demographics(location, key, current + source(state, pl.get_pop()));
+			state.world.province_get_demographics(location, key) += source(state, pl.get_pop());
 		}
 	}
 	for(auto sc : state.world.nation_get_state_ownership_as_nation(n)) {
 		auto location = sc.get_state();
-		auto& current = state.world.state_instance_get_demographics(location, key);
 		state.world.state_instance_set_demographics(location, key, 0.f);
 		for(auto sm : sc.get_state().get_definition().get_abstract_state_membership()) {
-			state.world.state_instance_set_demographics(location, key, current + state.world.province_get_demographics(sm.get_province(), key));
+			state.world.state_instance_get_demographics(location, key) += state.world.province_get_demographics(sm.get_province(), key);
 		}
 
 	}
 	state.world.nation_set_demographics(n, key, 0.f);
-	auto& current = state.world.nation_get_demographics(n, key);
 	for(auto sc : state.world.nation_get_state_ownership_as_nation(n)) {
-		state.world.nation_set_demographics(n, key, current + state.world.state_instance_get_demographics(sc.get_state(), key));
+		state.world.nation_get_demographics(n, key) += state.world.state_instance_get_demographics(sc.get_state(), key);
 	}
 }
 
@@ -456,38 +464,6 @@ void regenerate_from_pop_data(sys::state& state) {
 					return state.world.pop_type_get_strata(state.world.pop_get_poptype(p)) == uint8_t(culture::pop_strata::rich)
 										 ? state.world.pop_get_size(p)
 										 : 0.0f;
-				});
-				break;
-			case 23: // constexpr inline dcon::demographics_key non_colonial_literacy(23);
-				sum_over_demographics(state, key, [](sys::state const& state, dcon::pop_id p) {
-					auto prov = state.world.pop_get_province_from_pop_location(p);
-					if(!state.world.province_get_is_colonial(prov)) {
-						return pop_demographics::get_literacy(state, p) * state.world.pop_get_size(p);
-					}
-					return 0.0f;
-				});
-				break;
-			case 24: //constexpr inline dcon::demographics_key non_colonial_total(24);
-				sum_over_demographics(state, key, [](sys::state const& state, dcon::pop_id p) {
-					auto prov = state.world.pop_get_province_from_pop_location(p);
-					if(!state.world.province_get_is_colonial(prov)) {
-						return state.world.pop_get_size(p);
-					}
-					return 0.0f;
-				});
-				break;
-			case 25: //constexpr inline dcon::demographics_key primary_or_accepted(25);
-				sum_over_demographics(state, key, [](sys::state const& state, dcon::pop_id p) {
-					auto prov = state.world.pop_get_province_from_pop_location(p);
-					auto owner = state.world.province_get_nation_from_province_ownership(prov);
-					auto culture = state.world.pop_get_culture(p);
-					if(state.world.nation_get_primary_culture(owner) == culture) {
-						return state.world.pop_get_size(p);
-					}
-					if(state.world.nation_get_accepted_cultures(owner, culture)) {
-						return state.world.pop_get_size(p);
-					}
-					return 0.0f;
 				});
 				break;
 			}
@@ -835,8 +811,8 @@ void regenerate_from_pop_data(sys::state& state) {
 			state.world.for_each_state_instance([&](dcon::state_instance_id s) {
 				if(!state.world.province_get_is_colonial(state.world.state_instance_get_capital(s))) {
 					auto location = state.world.state_instance_get_nation_from_state_ownership(s);
-					auto& current_pop = state.world.nation_get_non_colonial_population(location);
-					state.world.nation_set_non_colonial_population(location, current_pop + state.world.state_instance_get_demographics(s, demographics::total));
+					state.world.nation_get_non_colonial_population(location) +=
+							state.world.state_instance_get_demographics(s, demographics::total);
 				}
 			});
 			break;
@@ -850,8 +826,7 @@ void regenerate_from_pop_data(sys::state& state) {
 					[&, k = demographics::to_key(state, state.culture_definitions.bureaucrat)](dcon::state_instance_id s) {
 						if(!state.world.province_get_is_colonial(state.world.state_instance_get_capital(s))) {
 							auto location = state.world.state_instance_get_nation_from_state_ownership(s);
-							auto& current_pop = state.world.nation_get_non_colonial_bureaucrats(location);
-							state.world.nation_set_non_colonial_bureaucrats(location, current_pop + state.world.state_instance_get_demographics(s, k));
+							state.world.nation_get_non_colonial_bureaucrats(location) += state.world.state_instance_get_demographics(s, k);
 						}
 					});
 			break;
@@ -1068,38 +1043,6 @@ void alt_mt_regenerate_from_pop_data(sys::state& state) {
 					return state.world.pop_type_get_strata(state.world.pop_get_poptype(p)) == uint8_t(culture::pop_strata::rich)
 						? state.world.pop_get_size(p)
 						: 0.0f;
-				});
-				break;
-			case 23: // constexpr inline dcon::demographics_key non_colonial_literacy(23);
-				alt_sum_over_demographics(state, key, [](sys::state const& state, dcon::pop_id p) {
-					auto prov = state.world.pop_get_province_from_pop_location(p);
-					if(!state.world.province_get_is_colonial(prov)) {
-						return pop_demographics::get_literacy(state, p) * state.world.pop_get_size(p);
-					}
-					return 0.0f;
-				});
-				break;
-			case 24: //constexpr inline dcon::demographics_key non_colonial_total(24);
-				alt_sum_over_demographics(state, key, [](sys::state const& state, dcon::pop_id p) {
-					auto prov = state.world.pop_get_province_from_pop_location(p);
-					if(!state.world.province_get_is_colonial(prov)) {
-						return state.world.pop_get_size(p);
-					}
-					return 0.0f;
-				});
-				break;
-			case 25: //constexpr inline dcon::demographics_key primary_or_accepted(25);
-				alt_sum_over_demographics(state, key, [](sys::state const& state, dcon::pop_id p) {
-					auto prov = state.world.pop_get_province_from_pop_location(p);
-					auto owner = state.world.province_get_nation_from_province_ownership(prov);
-					auto culture = state.world.pop_get_culture(p);
-					if(state.world.nation_get_primary_culture(owner) == culture) {
-						return state.world.pop_get_size(p);
-					}
-					if(state.world.nation_get_accepted_cultures(owner, culture)) {
-						return state.world.pop_get_size(p);
-					}
-					return 0.0f;
 				});
 				break;
 			}
@@ -1595,38 +1538,6 @@ void alt_st_regenerate_from_pop_data(sys::state& state) {
 						: 0.0f;
 				});
 				break;
-			case 23: // constexpr inline dcon::demographics_key non_colonial_literacy(23);
-				alt_sum_over_demographics(state, key, [](sys::state const& state, dcon::pop_id p) {
-					auto prov = state.world.pop_get_province_from_pop_location(p);
-					if(!state.world.province_get_is_colonial(prov)) {
-						return pop_demographics::get_literacy(state, p) * state.world.pop_get_size(p);
-					}
-					return 0.0f;
-				});
-				break;
-			case 24: //constexpr inline dcon::demographics_key non_colonial_total(24);
-				alt_sum_over_demographics(state, key, [](sys::state const& state, dcon::pop_id p) {
-					auto prov = state.world.pop_get_province_from_pop_location(p);
-					if(!state.world.province_get_is_colonial(prov)) {
-						return state.world.pop_get_size(p);
-					}
-					return 0.0f;
-				});
-				break;
-			case 25: //constexpr inline dcon::demographics_key primary_or_accepted(25);
-				alt_sum_over_demographics(state, key, [](sys::state const& state, dcon::pop_id p) {
-					auto prov = state.world.pop_get_province_from_pop_location(p);
-					auto owner = state.world.province_get_nation_from_province_ownership(prov);
-					auto culture = state.world.pop_get_culture(p);
-					if(state.world.nation_get_primary_culture(owner) == culture) {
-						return state.world.pop_get_size(p);
-					}
-					if(state.world.nation_get_accepted_cultures(owner, culture)) {
-						return state.world.pop_get_size(p);
-					}
-					return 0.0f;
-				});
-				break;
 			}
 			// common - pop type - employment - culture - ideology - issue option - religion
 		} else if(key.index() < to_employment_key(state, dcon::pop_type_id(0)).index()) { // pop type
@@ -1976,8 +1887,8 @@ void alt_demographics_update_extras(sys::state& state) {
 			state.world.for_each_state_instance([&](dcon::state_instance_id s) {
 				if(!state.world.province_get_is_colonial(state.world.state_instance_get_capital(s))) {
 					auto location = state.world.state_instance_get_nation_from_state_ownership(s);
-					auto& current = state.world.nation_get_non_colonial_population(location);
-					state.world.nation_set_non_colonial_population(location, current + state.world.state_instance_get_demographics(s, demographics::total));
+					state.world.nation_get_non_colonial_population(location) +=
+						state.world.state_instance_get_demographics(s, demographics::total);
 				}
 			});
 			break;
@@ -1992,8 +1903,7 @@ void alt_demographics_update_extras(sys::state& state) {
 					[&, k = demographics::to_key(state, state.culture_definitions.bureaucrat)](dcon::state_instance_id s) {
 						if(!state.world.province_get_is_colonial(state.world.state_instance_get_capital(s))) {
 							auto location = state.world.state_instance_get_nation_from_state_ownership(s);
-							auto& current = state.world.nation_get_non_colonial_bureaucrats(location);
-							state.world.nation_set_non_colonial_bureaucrats(location, current + state.world.state_instance_get_demographics(s, k));
+							state.world.nation_get_non_colonial_bureaucrats(location) += state.world.state_instance_get_demographics(s, k);
 						}
 					});
 			break;
@@ -2296,19 +2206,83 @@ float get_estimated_con_change(sys::state& state, dcon::nation_id n) {
 	return t != 0.f ? sum / t : 0.f;
 }
 
+
+void update_literacy(sys::state& state, uint32_t offset, uint32_t divisions) {
+	/*
+	the literacy of each pop changes by:
+	0.01
+	x define:LITERACY_CHANGE_SPEED
+	x (0.5 + 0.5 * education-spending)
+	x ((total-province-clergy-population / total-province-population - define:BASE_CLERGY_FOR_LITERACY) /
+	(define:MAX_CLERGY_FOR_LITERACY
+	- define:BASE_CLERGY_FOR_LITERACY))^1 x (national-modifier-to-education-efficiency + 1.0) x (tech-education-efficiency + 1.0).
+
+	(by peter) additional multiplier to make getting/losing high literacy harder:
+	change = change * (1 - current-literacy)
+
+	Literacy cannot drop below 0.01.
+	*/
+
+	auto const clergy_key = demographics::to_key(state, state.culture_definitions.clergy);
+
+	execute_staggered_blocks(offset, divisions, state.world.pop_size(), [&](auto ids) {
+		auto loc = state.world.pop_get_province_from_pop_location(ids);
+		auto owner = state.world.province_get_nation_from_province_ownership(loc);
+		auto cfrac =
+				state.world.province_get_demographics(loc, clergy_key) / state.world.province_get_demographics(loc, demographics::total);
+
+		auto tmod = state.world.nation_get_modifier_values(owner, sys::national_mod_offsets::education_efficiency) + 1.0f;
+		auto nmod = state.world.nation_get_modifier_values(owner, sys::national_mod_offsets::education_efficiency_modifier) + 1.0f;
+		auto espending = 0.5f + 
+				(ve::to_float(state.world.nation_get_education_spending(owner)) / 100.0f) * state.world.nation_get_spending_level(owner) * 0.5f;
+		auto cmod = ve::max(
+			0.0f,
+			ve::min(
+				1.0f,
+				(cfrac - state.defines.base_clergy_for_literacy)
+				/ (state.defines.max_clergy_for_literacy - state.defines.base_clergy_for_literacy)
+			)
+		);
+
+		auto old_lit = pop_demographics::get_literacy(state, ids);
+		auto new_lit = ve::min(
+				ve::max(
+					old_lit
+					+ (0.01f * state.defines.literacy_change_speed)
+					* (
+						(
+							(espending * cmod)
+							* (tmod * nmod)
+						) *
+						(
+							1.f - old_lit
+						)
+					), 0.01f
+				), 1.0f);
+
+		pop_demographics::set_literacy(state, ids, ve::select(owner != dcon::nation_id{}, new_lit, old_lit));
+	});
+}
+
 float get_estimated_literacy_change(sys::state& state, dcon::pop_id ids) {
-	auto pop_budget = economy::pops::prepare_pop_budget(state, ids);
-	
-	auto shift_literacy = ve::select(
-		pop_budget.education.satisfied_with_money_ratio + pop_budget.education.satisfied_for_free_ratio > 0.9f,
-		pop_demographics::pop_u16_scaling,
-		ve::select(
-			pop_budget.education.satisfied_with_money_ratio + pop_budget.education.satisfied_for_free_ratio < 0.7f,
-			-pop_demographics::pop_u16_scaling,
-			0.f
-		)
-	);
-	return shift_literacy;
+	auto const clergy_key = demographics::to_key(state, state.culture_definitions.clergy);
+
+	auto loc = state.world.pop_get_province_from_pop_location(ids);
+	auto owner = state.world.province_get_nation_from_province_ownership(loc);
+	auto cfrac =
+		state.world.province_get_demographics(loc, clergy_key) / state.world.province_get_demographics(loc, demographics::total);
+
+	auto tmod = state.world.nation_get_modifier_values(owner, sys::national_mod_offsets::education_efficiency) + 1.0f;
+	auto nmod = state.world.nation_get_modifier_values(owner, sys::national_mod_offsets::education_efficiency_modifier) + 1.0f;
+	auto espending =
+		(float(state.world.nation_get_education_spending(owner)) / 100.0f) * state.world.nation_get_spending_level(owner);
+	auto cmod = std::max(0.0f, std::min(1.0f, (cfrac - state.defines.base_clergy_for_literacy) /
+		(state.defines.max_clergy_for_literacy - state.defines.base_clergy_for_literacy)));
+
+	auto old_lit = pop_demographics::get_literacy(state, ids);
+	auto new_lit = std::min(std::max(old_lit + (0.01f * state.defines.literacy_change_speed) * ((espending * cmod) * (tmod * nmod)), 0.01f), 1.0f);
+
+	return new_lit - old_lit;
 }
 
 float get_estimated_literacy_change(sys::state& state, dcon::nation_id n) {
@@ -2597,19 +2571,12 @@ void update_growth(sys::state& state, uint32_t offset, uint32_t divisions) {
 	provincial modifier for life rating). The modified life rating is capped at 40. Take that value, if it is greater than
 	define:MIN_LIFE_RATING_FOR_GROWTH, subtract define:MIN_LIFE_RATING_FOR_GROWTH from it, and then multiply by
 	define:LIFE_RATING_GROWTH_BONUS. If it is less than define:MIN_LIFE_RATING_FOR_GROWTH, treat it as zero. Now, take that value
-	and add it to define:BASE_POPGROWTH and add to all pop growth modifiers. This gives us the growth factor for the province.
+	and add it to define:BASE_POPGROWTH. This gives us the growth factor for the province.
 
-	If the pop is a slave and the growth rate is positive, divide the growth modifiers by define:SLAVE_GROWTH_DIVISOR.
-
-	Then compute the starvation scale:
-	pop_growth_factor + define:ALICE_MAX_STARVATION_DEGROWTH, with a min possible result of define:ALICE_MAX_STARVATION_DEGROWTH
-
-	then compute the starvation factor:
-	(pop_life_need_fufillment - define:LIFE_NEED_STARVATION_LIMIT) / define:LIFE_NEED_STARVATION_LIMIT, with a max possible result of 0
-
-	Then multiply the starvation scale and starvation factor to get the net pop growth penalty, which is then added to the rest of the modifiers
-
-	Then multiply the pop's size to determine how much the pop grows by (growth is computed and applied during the pop's monthly tick).
+	The amount a pop grows is determine by first computing the growth modifier sum: (pop-life-needs -
+	define:LIFE_NEED_STARVATION_LIMIT) x province-pop-growth-factor x 4 + province-growth-modifier + tech-pop-growth-modifier +
+	national-growth-modifier x 0.1. Then divide that by define:SLAVE_GROWTH_DIVISOR if the pop is a slave, and multiply the pop's
+	size to determine how much the pop grows by (growth is computed and applied during the pop's monthly tick).
 	*/
 
 	execute_staggered_blocks(offset, divisions, state.world.pop_size(), [&](auto ids) {
@@ -2622,109 +2589,44 @@ void update_growth(sys::state& state, uint32_t offset, uint32_t divisions) {
 				40.0f);
 		auto lr_factor =
 				ve::max((mod_life_rating - state.defines.min_life_rating_for_growth) * state.defines.life_rating_growth_bonus, 0.0f);
-		ve::fp_vector modifiers = lr_factor + state.defines.base_popgrowth +
-			state.world.province_get_modifier_values(loc, sys::provincial_mod_offsets::population_growth) +
-			state.world.nation_get_modifier_values(owner, sys::national_mod_offsets::pop_growth);
-	
+		auto province_factor = lr_factor + state.defines.base_popgrowth;
 
-		modifiers = ve::select(state.world.pop_get_poptype(ids) == state.culture_definitions.slaves && modifiers > 0.0f, modifiers / state.defines.slave_growth_divisor, modifiers);
+		auto ln_factor = pop_demographics::get_life_needs(state, ids) - state.defines.life_need_starvation_limit;
+		auto mod_sum = state.world.province_get_modifier_values(loc, sys::provincial_mod_offsets::population_growth) + state.world.nation_get_modifier_values(owner, sys::national_mod_offsets::pop_growth);
 
-		
-		ve::fp_vector ln_penalty_scale = ve::max(modifiers + (state.defines.alice_max_starvation_degrowth), state.defines.alice_max_starvation_degrowth);
-
-		ve::fp_vector ln_factor = 0.0f;
-
-		if(state.defines.life_need_starvation_limit != 0) {
-			ln_factor = ve::min( (pop_demographics::get_life_needs(state, ids) - state.defines.life_need_starvation_limit) / state.defines.life_need_starvation_limit, 0.0f);
-		}
-		
-
-		auto total_factor = ln_factor * ln_penalty_scale + modifiers;
+		auto total_factor = ln_factor * province_factor * 4.0f + mod_sum * 0.1f;
 		auto old_size = state.world.pop_get_size(ids);
 		auto new_size = old_size * total_factor + old_size;
 
+		auto type = state.world.pop_get_poptype(ids);
+
 		state.world.pop_set_size(ids,
-				ve::select((owner != dcon::nation_id{}), new_size, old_size));
+				ve::select((owner != dcon::nation_id{}) && (type != state.culture_definitions.slaves), new_size, old_size));
 	});
 }
 
+float get_monthly_pop_increase(sys::state& state, dcon::pop_id ids) {
+	auto type = state.world.pop_get_poptype(ids);
+	if(type == state.culture_definitions.slaves)
+		return 0.0f;
 
-float get_pop_starvation_factor(sys::state& state, dcon::pop_id ids) {
-	auto ln_factor = 0.0f;
-	if(state.defines.life_need_starvation_limit != 0) {
-		ln_factor = std::min((pop_demographics::get_life_needs(state, ids) - state.defines.life_need_starvation_limit) / state.defines.life_need_starvation_limit, 0.0f);
-	}
-	return ln_factor;
-}
-
-float get_pop_starvation_penalty_scale(sys::state& state, dcon::pop_id pop, float growth_modifiers) {
-	return std::max(growth_modifiers + (state.defines.alice_max_starvation_degrowth), state.defines.alice_max_starvation_degrowth);
-}
-
-float get_net_pop_starvation_penalty(sys::state& state, dcon::pop_id pop, float growth_modifiers) {
-	float ln_penalty_scale = get_pop_starvation_penalty_scale(state, pop, growth_modifiers);
-	return ln_penalty_scale * get_pop_starvation_factor(state, pop);
-}
-
-float popgrowth_from_life_rating(sys::state& state, float life_rating) {
-	return std::max((life_rating - state.defines.min_life_rating_for_growth) * state.defines.life_rating_growth_bonus, 0.0f);
-}
-
-
-float get_pop_growth_modifiers(sys::state& state, dcon::pop_id pop) {
-	auto type = state.world.pop_get_poptype(pop);
-
-	auto loc = state.world.pop_get_province_from_pop_location(pop);
+	auto loc = state.world.pop_get_province_from_pop_location(ids);
 	auto owner = state.world.province_get_nation_from_province_ownership(loc);
 
-	auto mod_life_rating = province::effective_life_rating_growth(state, loc);
-	auto lr_factor = popgrowth_from_life_rating(state, mod_life_rating);
+	auto base_life_rating = float(state.world.province_get_life_rating(loc));
+	auto mod_life_rating = std::min(
+			base_life_rating * (state.world.province_get_modifier_values(loc, sys::provincial_mod_offsets::life_rating) + 1.0f), 40.0f);
+	auto lr_factor =
+			std::max((mod_life_rating - state.defines.min_life_rating_for_growth) * state.defines.life_rating_growth_bonus, 0.0f);
+	auto province_factor = lr_factor + state.defines.base_popgrowth;
 
-	float modifiers = lr_factor + state.defines.base_popgrowth + state.world.province_get_modifier_values(loc, sys::provincial_mod_offsets::population_growth) + state.world.nation_get_modifier_values(owner, sys::national_mod_offsets::pop_growth);
+	auto ln_factor = pop_demographics::get_life_needs(state, ids) - state.defines.life_need_starvation_limit;
+	auto mod_sum = state.world.province_get_modifier_values(loc, sys::provincial_mod_offsets::population_growth) + state.world.nation_get_modifier_values(owner, sys::national_mod_offsets::pop_growth);
 
-	if(type == state.culture_definitions.slaves && modifiers > 0.0f)
-		modifiers /= state.defines.slave_growth_divisor;
-
-	return modifiers;
-}
-
-float get_monthly_pop_growth_factor(sys::state& state, dcon::pop_id ids) {
-
-	/*
-	Province pop-growth factor: Only owned provinces grow. To calculate the pop growth in a province: First, calculate the
-	modified life rating of the province. This is done by taking the intrinsic life rating and then multiplying by (1 + the
-	provincial modifier for life rating). The modified life rating is capped at 40. Take that value, if it is greater than
-	define:MIN_LIFE_RATING_FOR_GROWTH, subtract define:MIN_LIFE_RATING_FOR_GROWTH from it, and then multiply by
-	define:LIFE_RATING_GROWTH_BONUS. If it is less than define:MIN_LIFE_RATING_FOR_GROWTH, treat it as zero. Now, take that value
-	and add it to define:BASE_POPGROWTH and add to all pop growth modifiers. This gives us the growth factor for the province.
-
-	If the pop is a slave and the growth rate is positive, divide the growth modifiers by define:SLAVE_GROWTH_DIVISOR.
-
-	Then compute the starvation scale:
-	pop_growth_factor + define:ALICE_MAX_STARVATION_DEGROWTH, with a min possible result of define:ALICE_MAX_STARVATION_DEGROWTH
-
-	then compute the starvation factor:
-	(pop_life_need_fufillment - define:LIFE_NEED_STARVATION_LIMIT) / define:LIFE_NEED_STARVATION_LIMIT, with a max possible result of 0
-
-	Then multiply the starvation scale and starvation factor to get the net pop growth penalty, which is then added to the rest of the modifiers
-
-	Then multiply the pop's size to determine how much the pop grows by (growth is computed and applied during the pop's monthly tick).
-	*/
-
-
-
-	auto modifiers = get_pop_growth_modifiers(state, ids);
-
-
-	return get_net_pop_starvation_penalty(state, ids, modifiers) + modifiers;
-}
-
-float get_monthly_pop_increase(sys::state& state, dcon::pop_id ids) {
-	
-
+	auto total_factor = ln_factor * province_factor * 4.0f + mod_sum * 0.1f;
 	auto old_size = state.world.pop_get_size(ids);
 
-	return old_size * get_monthly_pop_growth_factor(state, ids);
+	return old_size * total_factor;
 }
 int64_t get_monthly_pop_increase(sys::state& state, dcon::nation_id n) {
 	float t = 0.0f;
@@ -2842,7 +2744,7 @@ void update_type_changes(sys::state& state, uint32_t offset, uint32_t divisions,
 
 					bool promoting = promotion_chance >= demotion_chance;
 					float base_amount = promoting
-						? (std::ceil(promotion_chance * state.defines.promotion_scale * current_size))
+						? (std::ceil(promotion_chance * state.world.nation_get_administrative_efficiency(owner) * state.defines.promotion_scale * current_size))
 						: (std::ceil(demotion_chance * state.defines.promotion_scale * current_size));
 
 					if(!promoting) {
@@ -3001,7 +2903,7 @@ float get_effective_estimation_type_change(sys::state& state, dcon::nation_id na
 
 			bool promoting = promotion_chance >= demotion_chance;
 			float base_amount = promoting
-				? (std::ceil(promotion_chance * state.defines.promotion_scale * current_size))
+				? (std::ceil(promotion_chance * state.world.nation_get_administrative_efficiency(nation) * state.defines.promotion_scale * current_size))
 				: (std::ceil(demotion_chance * state.defines.promotion_scale * current_size));
 
 			auto transfer_amount = base_amount >= 0.001f ? std::min(current_size, base_amount) : 0.0f;
@@ -3125,7 +3027,8 @@ float get_estimated_type_change(sys::state& state, dcon::pop_id ids) {
 
 	bool promoting = promotion_chance >= demotion_chance;
 	return std::min(current_size, promoting
-			? (std::ceil(promotion_chance * state.defines.promotion_scale * current_size))
+			? (std::ceil(promotion_chance * state.world.nation_get_administrative_efficiency(owner) *
+				state.defines.promotion_scale * current_size))
 			: (std::ceil(demotion_chance * state.defines.promotion_scale * current_size)));
 }
 
@@ -3161,7 +3064,8 @@ float get_estimated_promotion(sys::state& state, dcon::pop_id ids) {
 
 	bool promoting = promotion_chance >= demotion_chance;
 	return std::min(current_size, promoting
-			? (std::ceil(promotion_chance *	state.defines.promotion_scale * current_size))
+			? (std::ceil(promotion_chance * state.world.nation_get_administrative_efficiency(owner) *
+				state.defines.promotion_scale * current_size))
 			: 0.0f);
 }
 float get_estimated_demotion(sys::state& state, dcon::pop_id ids) {
@@ -3243,26 +3147,19 @@ void update_assimilation(sys::state& state, uint32_t offset, uint32_t divisions,
 					*/
 
 					float current_size = state.world.pop_get_size(p);
-
-					auto pc = state.world.pop_get_culture(p);
-
-					// to avoid 20 cultures per province due to migration
-					float culture_size = state.world.province_get_demographics(location, demographics::to_key(state, pc));
-					float total_size = state.world.province_get_demographics(location, demographics::total);
-					auto anti_spam_measure = std::max(0.f, 0.04f - culture_size / (total_size + 1.f)) * 50.f;
-
 					float base_amount =
-							(anti_spam_measure + 
 							state.defines.assimilation_scale *
 							std::max(0.0f, (state.world.province_get_modifier_values(location, sys::provincial_mod_offsets::assimilation_rate) + 1.0f)) *
 							std::max(0.0f, (state.world.nation_get_modifier_values(owner, sys::national_mod_offsets::global_assimilation_rate) + 1.0f)) *
-							assimilation_chance) * current_size;
+							assimilation_chance * current_size;
 
 					/*
 					In a colonial province, assimilation numbers for pops with an *non* "overseas"-type culture group are reduced by a
 					factor of 100. In a non-colonial province, assimilation numbers for pops with an *non* "overseas"-type culture
 					group are reduced by a factor of 10.
 					*/
+
+					auto pc = state.world.pop_get_culture(p);
 
 					if(!state.world.culture_group_get_is_overseas(state.world.culture_get_group_from_culture_group_membership(pc))) {
 						base_amount /= 10.0f;
@@ -3311,20 +3208,12 @@ float get_estimated_assimilation(sys::state& state, dcon::pop_id ids) {
 	if(state.world.province_get_is_colonial(location) && province::is_overseas(state, location))
 		return 0.0f; // early exit
 
-	auto pc = state.world.pop_get_culture(ids);
 	float current_size = state.world.pop_get_size(ids);
-
-	float culture_size = state.world.province_get_demographics(location, demographics::to_key(state, pc));
-	float total_size = state.world.province_get_demographics(location, demographics::total);
-	auto anti_spam_measure = std::max(0.f, 0.04f - culture_size / (total_size + 1.f)) * 50.f;
-
 	float base_amount =
-		(anti_spam_measure
-		+
 		state.defines.assimilation_scale *
 		std::max(0.0f, (state.world.province_get_modifier_values(location, sys::provincial_mod_offsets::assimilation_rate) + 1.0f)) *
 		std::max(0.0f, (state.world.nation_get_modifier_values(owner, sys::national_mod_offsets::global_assimilation_rate) + 1.0f)) *
-			assimilation_chances) * current_size;
+			assimilation_chances * current_size;
 
 	/*
 	In a colonial province, assimilation numbers for pops with an *non* "overseas"-type culture group are reduced by a
@@ -3332,6 +3221,7 @@ float get_estimated_assimilation(sys::state& state, dcon::pop_id ids) {
 	group are reduced by a factor of 10.
 	*/
 
+	auto pc = state.world.pop_get_culture(ids);
 	if(!state.world.culture_group_get_is_overseas(state.world.culture_get_group_from_culture_group_membership(pc))) {
 		base_amount /= 10.0f;
 	}
@@ -3361,105 +3251,7 @@ float get_estimated_assimilation(sys::state& state, dcon::pop_id ids) {
 	}
 }
 
-float wage_based_multiplier(sys::state& state, dcon::province_id origin, dcon::province_id target, int32_t labor_type) {
-	float wage_origin = state.world.province_get_labor_price(origin, labor_type);
-	float wage_target = state.world.province_get_labor_price(target, labor_type);
-
-	if(labor_type == economy::labor::high_education_and_accepted) {
-		wage_origin = std::max(wage_origin, state.world.province_get_labor_price(origin, economy::labor::high_education));
-		wage_target = std::max(wage_target, state.world.province_get_labor_price(target, economy::labor::high_education));
-	}
-
-	if(wage_origin == 0.f) {
-		return 1000.f;
-	} else {
-		return std::min(1000000.f, wage_target / (wage_origin + 0.00001f));
-	}
-}
-
-int32_t signature_labor_type(sys::state& state, dcon::nation_id n, dcon::pop_type_id pt, dcon::culture_id cuid) {
-	auto labor_type = economy::labor::no_education;
-	auto accepted = state.world.nation_get_accepted_cultures(n, cuid) || state.world.nation_get_primary_culture(n) == cuid;
-
-	if(pt == state.culture_definitions.primary_factory_worker) {
-		labor_type = economy::labor::basic_education;
-	} else if(pt == state.culture_definitions.secondary_factory_worker) {
-		if(accepted) {
-			labor_type = economy::labor::high_education_and_accepted;
-		} else {
-			labor_type = economy::labor::high_education;
-		}
-	} else if(pt == state.culture_definitions.bureaucrat) {
-		if(accepted) {
-			labor_type = economy::labor::high_education_and_accepted;
-		} else {
-			labor_type = economy::labor::high_education;
-		}
-	} else if(pt == state.culture_definitions.clergy) {
-		if(accepted) {
-			labor_type = economy::labor::high_education_and_accepted;
-		} else {
-			labor_type = economy::labor::high_education;
-		}
-	}
-
-	return labor_type;
-}
-
-province_migration_weight_explanation explain_province_internal_migration_weight(sys::state& state, dcon::pop_id p, dcon::province_id pid) {
-	auto origin = state.world.pop_get_province_from_pop_location(p);
-	auto pt = state.world.pop_get_poptype(p);
-	auto labor_type = signature_labor_type(
-		state,
-		state.world.province_get_nation_from_province_ownership(origin),
-		pt.id,
-		state.world.pop_get_culture(p)
-	);
-
-	float base_weight = 0.f;
-	if(pt == state.culture_definitions.bureaucrat) {
-		base_weight = administration_additional_province_weight;
-	}
-
-	province_migration_weight_explanation result{
-		.base_multiplier = 0.f,
-		.base_weight = base_weight,
-		.modifier = 0.f,
-		.wage_multiplier = 0.f,
-		.result = 0.f
-	};
-
-	auto modifier = state.world.pop_type_get_migration_target(pt);
-	auto modifier_fn = state.world.pop_type_get_migration_target_fn(pt);
-	auto attraction = state.world.province_get_modifier_values(pid, sys::provincial_mod_offsets::immigrant_attract);
-
-	if(!modifier)
-		return result;
-
-	bool limit_to_capitals = state.world.pop_type_get_state_capital_only(pt);
-	auto sid = state.world.province_get_state_membership(pid);
-	auto sid_capital = state.world.state_instance_get_capital(sid);
-
-
-	if(limit_to_capitals && sid_capital != pid) {
-		return result;
-	}
-
-	float weight = 0.0f;
-	float interp_result = trigger::evaluate_multiplicative_modifier(state, modifier, trigger::to_generic(pid), trigger::to_generic(p), 0);
-	weight = std::max(0.0f, interp_result * (attraction + 1.0f));
-	float wage_mult = wage_based_multiplier(state, origin, pid, labor_type);
-
-	result.base_multiplier = interp_result;
-	result.modifier = attraction;
-	result.wage_multiplier = wage_mult;
-	result.result = (base_weight + weight) * wage_mult;
-
-	return result;
-}
-
 namespace impl {
-
 dcon::province_id get_province_target_in_nation(sys::state& state, dcon::nation_id n, dcon::pop_id p) {
 	/*
 	Destination for internal migration: colonial provinces are not valid targets, nor are non state capital provinces for pop
@@ -3472,20 +3264,7 @@ dcon::province_id get_province_target_in_nation(sys::state& state, dcon::nation_
 	auto weights_buffer = state.world.province_make_vectorizable_float_buffer();
 	float total_weight = 0.0f;
 
-	auto origin = state.world.pop_get_province_from_pop_location(p);
 	auto pt = state.world.pop_get_poptype(p);
-	auto labor_type = signature_labor_type(
-		state,
-		state.world.province_get_nation_from_province_ownership(origin),
-		pt.id,
-		state.world.pop_get_culture(p)
-	);
-
-	float base_weight = 0.f;
-	if(pt == state.culture_definitions.bureaucrat) {
-		base_weight = administration_additional_province_weight;
-	}
-
 	auto modifier = state.world.pop_type_get_migration_target(pt);
 	auto modifier_fn = state.world.pop_type_get_migration_target_fn(pt);
 	if(!modifier)
@@ -3509,8 +3288,6 @@ dcon::province_id get_province_target_in_nation(sys::state& state, dcon::nation_
 					float interp_result = trigger::evaluate_multiplicative_modifier(state, modifier, trigger::to_generic(loc.get_province().id), trigger::to_generic(p), 0);
 					weight = std::max(0.0f, interp_result * (loc.get_province().get_modifier_values(sys::provincial_mod_offsets::immigrant_attract) + 1.0f));
 				}
-
-				weight = (base_weight + weight) * wage_based_multiplier(state, origin, loc.get_province(), labor_type);
 
 				if(weight > 0.0f) {
 					weights_buffer.set(loc.get_province(), weight);
@@ -3542,21 +3319,6 @@ dcon::province_id get_colonial_province_target_in_nation(sys::state& state, dcon
 	auto weights_buffer = state.world.province_make_vectorizable_float_buffer();
 	float total_weight = 0.0f;
 
-	auto origin = state.world.pop_get_province_from_pop_location(p);
-	auto pt = state.world.pop_get_poptype(p);
-
-	auto labor_type = signature_labor_type(
-		state,
-		state.world.province_get_nation_from_province_ownership(origin),
-		pt.id,
-		state.world.pop_get_culture(p)
-	);
-
-	float base_weight = 0.f;
-	if(pt == state.culture_definitions.bureaucrat) {
-		base_weight = administration_additional_province_weight;
-	}
-
 	auto modifier = state.world.pop_type_get_migration_target(state.world.pop_get_poptype(p));
 	auto modifier_fn = state.world.pop_type_get_migration_target_fn(state.world.pop_get_poptype(p));
 	if(!modifier)
@@ -3585,8 +3347,6 @@ dcon::province_id get_colonial_province_target_in_nation(sys::state& state, dcon
 					float interp_result = trigger::evaluate_multiplicative_modifier(state, modifier, trigger::to_generic(loc.get_province().id), trigger::to_generic(p), 0);
 					weight = std::max(0.0f, interp_result * (loc.get_province().get_modifier_values(sys::provincial_mod_offsets::immigrant_attract) + 1.0f));
 				}
-				
-				weight = (base_weight + weight) * wage_based_multiplier(state, origin, loc.get_province(), labor_type);
 
 				if(weight > 0.0f) {
 					if(!limit_to_capitals || loc.get_province().get_state_membership().get_capital().id == loc.get_province().id) {
@@ -3656,10 +3416,10 @@ dcon::nation_id get_immigration_target(sys::state& state, dcon::nation_id owner,
 			float interp_result = trigger::evaluate_multiplicative_modifier(state, modifier, trigger::to_generic(inner), trigger::to_generic(p), 0);
 			assert( llvm_result == interp_result);
 #endif
-			weight = std::max(0.0f, llvm_result * std::max(0.f, (state.world.nation_get_modifier_values(inner, sys::national_mod_offsets::global_immigrant_attract) + 1.0f)));
+			weight = std::max(0.0f, llvm_result *  (state.world.nation_get_modifier_values(inner, sys::national_mod_offsets::global_immigrant_attract) + 1.0f));
 		} else {
 			float interp_result = trigger::evaluate_multiplicative_modifier(state, modifier, trigger::to_generic(inner), trigger::to_generic(p), 0);
-			weight = std::max(0.0f, interp_result * std::max(0.f, (state.world.nation_get_modifier_values(inner, sys::national_mod_offsets::global_immigrant_attract) + 1.0f)));
+			weight = std::max(0.0f, interp_result *  (state.world.nation_get_modifier_values(inner, sys::national_mod_offsets::global_immigrant_attract) + 1.0f));
 		}
 
 		if(weight > top_weights[2]) {
@@ -3707,52 +3467,15 @@ void update_internal_migration(sys::state& state, uint32_t offset, uint32_t divi
 		auto loc = state.world.pop_get_province_from_pop_location(ids);
 		auto owners = state.world.province_get_nation_from_province_ownership(loc);
 		auto pop_sizes = state.world.pop_get_size(ids);
-		auto pop_types = state.world.pop_get_poptype(ids);
-
-		ve::mask_vector accepted = ve::apply(
-			[&](dcon::culture_id culture, dcon::nation_id owner) {
-				return state.world.nation_get_accepted_cultures(owner, culture);
-			}, state.world.pop_get_culture(ids), owners
-		);
-
-		ve::mask_vector can_migrate_due_to_job = pop_types == state.culture_definitions.bureaucrat
-			&& (accepted || state.world.nation_get_primary_culture(owners) == state.world.pop_get_culture(ids));
-
-		ve::fp_vector base = ve::select(
-			can_migrate_due_to_job,
-			ve::fp_vector { administration_base_push },
-			ve::fp_vector { }
-		);
-
-		auto amounts =
-		(
-			(
-				base
-				+ ve::max(
-					trigger::evaluate_additive_modifier(
-						state,
-						state.culture_definitions.migration_chance,
-						trigger::to_generic(ids),
-						trigger::to_generic(ids),
-						0
-					),
-					0.0f
-				)
-			)
-			* pop_sizes
-			* ve::max(
-				(state.world.province_get_modifier_values(loc, sys::provincial_mod_offsets::immigrant_push) + 1.0f)
-				, 0.0f
-			)
-		) * state.defines.immigration_scale;
+		auto amounts = ve::max(trigger::evaluate_additive_modifier(state, state.culture_definitions.migration_chance, trigger::to_generic(ids), trigger::to_generic(ids), 0),  0.0f) *  pop_sizes * ve::max((state.world.province_get_modifier_values(loc, sys::provincial_mod_offsets::immigrant_push) + 1.0f), 0.0f) *  state.defines.immigration_scale;
 
 		ve::apply(
-				[&](dcon::pop_id p, dcon::province_id location, dcon::nation_id owner, float amount, float pop_size, bool can_migrate_from_colony) {
+				[&](dcon::pop_id p, dcon::province_id location, dcon::nation_id owner, float amount, float pop_size) {
 					if(amount <= 0.0f)
 						return; // early exit
 					if(!owner)
 						return; // early exit
-					if(state.world.province_get_is_colonial(location) && !can_migrate_from_colony)
+					if(state.world.province_get_is_colonial(location))
 						return; // early exit
 					if(state.world.pop_get_poptype(p) == state.culture_definitions.slaves)
 						return; // early exit
@@ -3766,7 +3489,7 @@ void update_internal_migration(sys::state& state, uint32_t offset, uint32_t divi
 					//}
 					pbuf.destinations.set(p, dest);
 				},
-				ids, loc, owners, amounts, pop_sizes, can_migrate_due_to_job);
+				ids, loc, owners, amounts, pop_sizes);
 	});
 }
 
@@ -3781,33 +3504,8 @@ float get_estimated_internal_migration(sys::state& state, dcon::pop_id ids) {
 
 	auto owners = state.world.province_get_nation_from_province_ownership(loc);
 	auto pop_sizes = state.world.pop_get_size(ids);
-	float base = 0.f;
-	if (state.world.pop_get_poptype(ids) == state.culture_definitions.bureaucrat
-		&& (
-			state.world.nation_get_accepted_cultures(owners, state.world.pop_get_culture(ids))
-			|| state.world.nation_get_primary_culture(owners) == state.world.pop_get_culture(ids)
-		)
-	) {
-		base = administration_base_push;
-	}
-
-	auto amount = (
-		(
-			base
-			+ std::max(
-				trigger::evaluate_additive_modifier(
-					state,
-					state.culture_definitions.migration_chance,
-					trigger::to_generic(ids),
-					trigger::to_generic(ids),
-					0
-				),
-				0.0f
-			)
-		)
-		* pop_sizes
-		* std::max(0.0f, (state.world.province_get_modifier_values(loc, sys::provincial_mod_offsets::immigrant_push) + 1.0f))
-	) * state.defines.immigration_scale;
+	auto amount = std::max(trigger::evaluate_additive_modifier(state, state.culture_definitions.migration_chance,
+		 trigger::to_generic(ids), trigger::to_generic(ids), 0),  0.0f) * pop_sizes * std::max(0.0f, (state.world.province_get_modifier_values(loc, sys::provincial_mod_offsets::immigrant_push) + 1.0f)) * state.defines.immigration_scale;
 
 
 	if(amount <= 0.0f)
@@ -3833,32 +3531,14 @@ void update_colonial_migration(sys::state& state, uint32_t offset, uint32_t divi
 		auto loc = state.world.pop_get_province_from_pop_location(ids);
 		auto owners = state.world.province_get_nation_from_province_ownership(loc);
 		auto pop_sizes = state.world.pop_get_size(ids);
-		auto pop_types = state.world.pop_get_poptype(ids);
-
-		ve::mask_vector accepted = ve::apply(
-			[&](dcon::culture_id culture, dcon::nation_id owner) {
-				return state.world.nation_get_accepted_cultures(owner, culture);
-			}, state.world.pop_get_culture(ids), owners
-		);
-
-		ve::mask_vector can_migrate_due_to_job = pop_types == state.culture_definitions.bureaucrat
-			&& (accepted || state.world.nation_get_primary_culture(owners) == state.world.pop_get_culture(ids));
-
-		ve::fp_vector base = ve::select(
-			pop_types == state.culture_definitions.bureaucrat
-			&& (accepted || state.world.nation_get_primary_culture(owners) == state.world.pop_get_culture(ids)),
-			ve::fp_vector{ administration_base_push },
-			ve::fp_vector{ 0.f }
-		);
-
-		auto amounts = (base + ve::max(trigger::evaluate_additive_modifier(state, state.culture_definitions.colonialmigration_chance, trigger::to_generic(ids), trigger::to_generic(ids), 0),  0.0f)) *
-			pop_sizes *
+		auto amounts = ve::max(trigger::evaluate_additive_modifier(state, state.culture_definitions.colonialmigration_chance, trigger::to_generic(ids), trigger::to_generic(ids), 0),  0.0f) *
+			 pop_sizes *
 			ve::max((state.world.province_get_modifier_values(loc, sys::provincial_mod_offsets::immigrant_push) + 1.0f), 0.0f) *
 			ve::max((state.world.nation_get_modifier_values(owners, sys::national_mod_offsets::colonial_migration) + 1.0f), 0.0f) *
 			state.defines.immigration_scale;
 
 		ve::apply(
-				[&](dcon::pop_id p, dcon::province_id location, dcon::nation_id owner, float amount, float pop_size, bool can_migrate_from_colony) {
+				[&](dcon::pop_id p, dcon::province_id location, dcon::nation_id owner, float amount, float pop_size) {
 					if(amount <= 0.0f)
 						return; // early exit
 					if(!owner)
@@ -3868,7 +3548,7 @@ void update_colonial_migration(sys::state& state, uint32_t offset, uint32_t divi
 					auto pt = state.world.pop_get_poptype(p);
 					if(state.world.pop_type_get_strata(pt) == uint8_t(culture::pop_strata::rich))
 						return; // early exit
-					if(state.world.province_get_is_colonial(location) && !can_migrate_from_colony)
+					if(state.world.province_get_is_colonial(location))
 						return; // early exit
 					if(pt == state.culture_definitions.slaves || pt == state.culture_definitions.primary_factory_worker ||
 							pt == state.culture_definitions.secondary_factory_worker)
@@ -3883,7 +3563,7 @@ void update_colonial_migration(sys::state& state, uint32_t offset, uint32_t divi
 					auto dest = impl::get_colonial_province_target_in_nation(state, owner, p);
 					pbuf.destinations.set(p, dest);
 				},
-				ids, loc, owners, amounts, pop_sizes, can_migrate_due_to_job);
+				ids, loc, owners, amounts, pop_sizes);
 	});
 }
 
@@ -3902,19 +3582,10 @@ float get_estimated_colonial_migration(sys::state& state, dcon::pop_id ids) {
 			pt == state.culture_definitions.secondary_factory_worker)
 		return 0.0f; // early exit
 
-	float base = 0.f;
-	if(state.world.pop_get_poptype(ids) == state.culture_definitions.bureaucrat
-		&& (
-			state.world.nation_get_accepted_cultures(owner, state.world.pop_get_culture(ids))
-			|| state.world.nation_get_primary_culture(owner) == state.world.pop_get_culture(ids)
-			)
-	) {
-		base = administration_base_push;
-	}
 
 	auto pop_sizes = state.world.pop_get_size(ids);
-	auto amounts = (base + std::max(trigger::evaluate_additive_modifier(state, state.culture_definitions.colonialmigration_chance,
-			trigger::to_generic(ids), trigger::to_generic(ids), 0),  0.0f))
+	auto amounts = std::max(trigger::evaluate_additive_modifier(state, state.culture_definitions.colonialmigration_chance,
+			trigger::to_generic(ids), trigger::to_generic(ids), 0),  0.0f)
 		* pop_sizes
 		* std::max((state.world.province_get_modifier_values(loc, sys::provincial_mod_offsets::immigrant_push) + 1.0f), 0.0f)
 		* std::max((state.world.nation_get_modifier_values(owner, sys::national_mod_offsets::colonial_migration) + 1.0f), 0.0f)
@@ -4162,8 +3833,8 @@ void apply_type_changes(sys::state& state, uint32_t offset, uint32_t divisions, 
 					if(pbuf.amounts.get(p) > 0.0f && pbuf.types.get(p)) {
 						auto target_pop = impl::find_or_make_pop(state, state.world.pop_get_province_from_pop_location(p),
 								state.world.pop_get_culture(p), state.world.pop_get_religion(p), pbuf.types.get(p), pop_demographics::get_literacy(state, p));
-						state.world.pop_set_size(p, state.world.pop_get_size(p) - pbuf.amounts.get(p));
-						state.world.pop_set_size(target_pop, state.world.pop_get_size(target_pop) + pbuf.amounts.get(p));
+						state.world.pop_get_size(p) -= pbuf.amounts.get(p);
+						state.world.pop_get_size(target_pop) += pbuf.amounts.get(p);
 					}
 				},
 				ids);
@@ -4182,8 +3853,8 @@ void apply_assimilation(sys::state& state, uint32_t offset, uint32_t divisions, 
 					: state.world.province_get_dominant_religion(l);
 				assert(state.world.pop_get_poptype(p));
 				auto target_pop = impl::find_or_make_pop(state, l, cul, rel, state.world.pop_get_poptype(p), pop_demographics::get_literacy(state, p));
-				state.world.pop_set_size(p, state.world.pop_get_size(p) - pbuf.amounts.get(p));
-				state.world.pop_set_size(target_pop, state.world.pop_get_size(target_pop) + pbuf.amounts.get(p));
+				state.world.pop_get_size(p) -= pbuf.amounts.get(p);
+				state.world.pop_get_size(target_pop) += pbuf.amounts.get(p);
 			}
 		},
 		ids, locs, state.world.province_get_dominant_accepted_culture(locs));
@@ -4199,15 +3870,11 @@ void apply_internal_migration(sys::state& state, uint32_t offset, uint32_t divis
 						assert(state.world.pop_get_poptype(p));
 						auto target_pop = impl::find_or_make_pop(state, pbuf.destinations.get(p), state.world.pop_get_culture(p),
 								state.world.pop_get_religion(p), state.world.pop_get_poptype(p), pop_demographics::get_literacy(state, p));
-
-						state.world.pop_set_size(p, state.world.pop_get_size(p) - pbuf.amounts.get(p));
-						state.world.pop_set_size(target_pop, state.world.pop_get_size(target_pop) + pbuf.amounts.get(p));
-
-						auto cur_pop_location = state.world.pop_get_province_from_pop_location(p);
-						state.world.province_set_daily_net_migration(cur_pop_location, state.world.province_get_daily_net_migration(cur_pop_location) - pbuf.amounts.get(p));
-
-						auto dest_pop_location = pbuf.destinations.get(p);
-						state.world.province_set_daily_net_migration(dest_pop_location, state.world.province_get_daily_net_migration(dest_pop_location) + pbuf.amounts.get(p));
+						state.world.pop_get_size(p) -= pbuf.amounts.get(p);
+						state.world.pop_get_size(target_pop) += pbuf.amounts.get(p);
+						state.world.province_get_daily_net_migration(state.world.pop_get_province_from_pop_location(p)) -=
+								pbuf.amounts.get(p);
+						state.world.province_get_daily_net_migration(pbuf.destinations.get(p)) += pbuf.amounts.get(p);
 					}
 				},
 				ids);
@@ -4222,15 +3889,11 @@ void apply_colonial_migration(sys::state& state, uint32_t offset, uint32_t divis
 						assert(state.world.pop_get_poptype(p));
 						auto target_pop = impl::find_or_make_pop(state, pbuf.destinations.get(p), state.world.pop_get_culture(p),
 								state.world.pop_get_religion(p), state.world.pop_get_poptype(p), pop_demographics::get_literacy(state, p));
-
-						state.world.pop_set_size(p, state.world.pop_get_size(p) - pbuf.amounts.get(p));
-						state.world.pop_set_size(target_pop, state.world.pop_get_size(target_pop) + pbuf.amounts.get(p));
-
-						auto cur_pop_location = state.world.pop_get_province_from_pop_location(p);
-						state.world.province_set_daily_net_migration(cur_pop_location, state.world.province_get_daily_net_migration(cur_pop_location) - pbuf.amounts.get(p));
-
-						auto dest_pop_location = pbuf.destinations.get(p);
-						state.world.province_set_daily_net_migration(dest_pop_location, state.world.province_get_daily_net_migration(dest_pop_location) + pbuf.amounts.get(p));
+						state.world.pop_get_size(p) -= pbuf.amounts.get(p);
+						state.world.pop_get_size(target_pop) += pbuf.amounts.get(p);
+						state.world.province_get_daily_net_migration(state.world.pop_get_province_from_pop_location(p)) -=
+								pbuf.amounts.get(p);
+						state.world.province_get_daily_net_migration(pbuf.destinations.get(p)) += pbuf.amounts.get(p);
 					}
 				},
 				ids);
@@ -4247,16 +3910,11 @@ void apply_immigration(sys::state& state, uint32_t offset, uint32_t divisions, m
 						auto target_pop = impl::find_or_make_pop(state, pbuf.destinations.get(p), state.world.pop_get_culture(p),
 								state.world.pop_get_religion(p), state.world.pop_get_poptype(p), pop_demographics::get_literacy(state, p));
 
-						state.world.pop_set_size(p, state.world.pop_get_size(p) - amount);
-						state.world.pop_set_size(target_pop, state.world.pop_get_size(target_pop) + amount);
-
-						auto cur_pop_location = state.world.pop_get_province_from_pop_location(p);
-						state.world.province_set_daily_net_immigration(cur_pop_location, state.world.province_get_daily_net_immigration(cur_pop_location) - amount);
-
-						auto dest_pop_location = pbuf.destinations.get(p);
-						state.world.province_set_daily_net_immigration(dest_pop_location, state.world.province_get_daily_net_immigration(dest_pop_location) + amount);
-
-						state.world.province_set_last_immigration(dest_pop_location, state.current_date);
+						state.world.pop_get_size(p) -= amount;
+						state.world.pop_get_size(target_pop) += amount;
+						state.world.province_get_daily_net_immigration(state.world.pop_get_province_from_pop_location(p)) -= amount;
+						state.world.province_get_daily_net_immigration(pbuf.destinations.get(p)) += amount;
+						state.world.province_set_last_immigration(pbuf.destinations.get(p), state.current_date);
 					}
 				},
 				ids);
@@ -4268,12 +3926,6 @@ void remove_size_zero_pops(sys::state& state) {
 	for(auto last = state.world.pop_size(); last-- > 0;) {
 		dcon::pop_id m{dcon::pop_id::value_base_t(last)};
 		if(state.world.pop_get_size(m) < 1.0f) {
-			//safely delete any regiment which has this pop as its source
-			while(state.world.pop_get_regiment_source(m).begin() != state.world.pop_get_regiment_source(m).end()) {
-				auto reg = *(state.world.pop_get_regiment_source(m).begin());
-				military::delete_regiment_safe_wrapper(state, reg.get_regiment());
-
-			}
 			state.world.delete_pop(m);
 		}
 	}
@@ -4284,12 +3936,6 @@ void remove_small_pops(sys::state& state) {
 	for(auto last = state.world.pop_size(); last-- > 0;) {
 		dcon::pop_id m{ dcon::pop_id::value_base_t(last) };
 		if(state.world.pop_get_size(m) < 20.0f) {
-			//safely delete any regiment which has this pop as its source
-			while(state.world.pop_get_regiment_source(m).begin() != state.world.pop_get_regiment_source(m).end()) {
-				auto reg = *(state.world.pop_get_regiment_source(m).begin());
-				military::delete_regiment_safe_wrapper(state, reg.get_regiment());
-
-			}
 			state.world.delete_pop(m);
 		}
 	}
@@ -4313,30 +3959,20 @@ float calculate_nation_sol(sys::state& state, dcon::nation_id nation_id) {
 	float mp = state.world.nation_get_demographics(nation_id, demographics::middle_total);
 	float rp = state.world.nation_get_demographics(nation_id, demographics::rich_total);
 
-	auto poor_score = (pln + pen + plun);
-	auto middle_score = (mln + men + mlun);
-	auto rich_score = (rln + ren + rlun);
-	if(p > 0)
-		return (poor_score + middle_score + rich_score) * 33 / p;
-	else
-		return 0;
+	auto poor_score = (pln + pen + plun) / pp;
+	auto middle_score = (mln + men + mlun) / mp;
+	auto rich_score = (rln + ren + rlun) / rp;
+
+	auto finalscore = (poor_score * pp + middle_score * mp + rich_score * rp) * 33 / p;
+
+	return finalscore;
 }
 
 void reduce_pop_size_safe(sys::state& state, dcon::pop_id pop_id, int32_t amount) {
 	if(state.world.pop_get_size(pop_id) >= amount) {
-		state.world.pop_set_size(pop_id, state.world.pop_get_size(pop_id) - amount);
+		state.world.pop_get_size(pop_id) -= amount;
 	} else {
-		state.world.pop_set_size(pop_id, 0);
-	}
-}
-
-void modify_militancy(sys::state& state, dcon::nation_id n, float v) {
-	for(auto pr : state.world.nation_get_province_ownership(n)) {
-		for(auto pop : pr.get_province().get_pop_location()) {
-			auto base_mil = pop_demographics::get_militancy(state, pop.get_pop());
-			auto adj_mil = base_mil + v;
-			pop_demographics::set_militancy(state, pop.get_pop().id, std::clamp(adj_mil, 0.0f, 10.0f));
-		}
+		state.world.pop_get_size(pop_id) = 0;
 	}
 }
 

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <cstdint>
 #ifndef GLEW_STATIC
 #define GLEW_STATIC
 #endif
@@ -23,19 +22,6 @@ namespace map {
 struct map_vertex {
 	map_vertex(float x, float y) : position_(x, y){};
 	glm::vec2 position_;
-};
-
-struct vertex {
-	glm::vec2 position_;
-	glm::vec2 texcoord_;
-};
-
-struct trade_particle {
-	glm::vec2 position_;
-	glm::vec2 target_;
-	int trade_graph_node_current;
-	int trade_graph_node_prev = -1;
-	int trade_graph_node_next;
 };
 struct screen_vertex {
 	screen_vertex(float x, float y) : position_(x, y){};
@@ -72,15 +58,6 @@ struct textured_line_vertex_b {
 	glm::vec2 position;
 	glm::vec2 previous_point;
 	glm::vec2 next_point;
-	float texture_coordinate = 0.f;
-	float distance = 0.f;
-};
-
-struct textured_line_vertex_b_enriched_with_province_index {
-	glm::vec2 position;
-	glm::vec2 previous_point;
-	glm::vec2 next_point;
-	uint16_t province_index;
 	float texture_coordinate = 0.f;
 	float distance = 0.f;
 };
@@ -123,8 +100,6 @@ public:
 	// Called to load the map. Will load the texture and shaders from disk
 	void load_map(sys::state& state);
 
-	bool texturesheet_is_dds = false;
-
 	void render(sys::state& state, glm::vec2 screen_size, glm::vec2 offset, float zoom, map_view map_view_mode, map_mode::mode active_map_mode,
 			glm::mat3 globe_rotation, float time_counter);
 	void update_borders(sys::state& state);
@@ -132,40 +107,27 @@ public:
 	void set_selected_province(sys::state& state, dcon::province_id province_id);
 	void set_province_color(std::vector<uint32_t> const& prov_color);
 	void set_drag_box(bool draw_box, glm::vec2 pos1, glm::vec2 pos2, glm::vec2 pixel_size);
-	void update_sprawl(sys::state& state);
+	void update_railroad_paths(sys::state& state);
 	void set_text_lines(sys::state& state, std::vector<text_line_generator_data> const& data);
 	void set_province_text_lines(sys::state& state, std::vector<text_line_generator_data> const& data);
 
 	std::vector<border> borders;
-	std::vector<textured_line_vertex_b_enriched_with_province_index> border_vertices;
-	//
+	std::vector<textured_line_vertex_b> border_vertices;
 	std::vector<textured_line_with_width_vertex> river_vertices;
 	std::vector<GLint> river_starts;
 	std::vector<GLsizei> river_counts;
-	// ROADS
 	std::vector<textured_line_vertex> railroad_vertices;
 	std::vector<GLint> railroad_starts;
 	std::vector<GLsizei> railroad_counts;
-	// CITY VERTICES
-	std::vector<vertex> city_vertices;
-	std::vector<GLint> city_starts;
-	std::vector<GLsizei> city_counts;
-	//
 	std::vector<textured_line_vertex_b> coastal_vertices;
 	std::vector<GLint> coastal_starts;
 	std::vector<GLsizei> coastal_counts;
-	//
 	std::vector<GLint> static_mesh_starts;
 	std::vector<GLsizei> static_mesh_counts;
 	//
 	std::vector<textured_line_with_width_vertex> trade_flow_vertices;
 	std::vector<GLint> trade_flow_arrow_starts;
 	std::vector<GLsizei> trade_flow_arrow_counts;
-	// trade particles
-	std::vector<trade_particle> trade_particles_positions;
-	ankerl::unordered_dense::map<int, ankerl::unordered_dense::map<int, float>> particle_next_node_probability;
-	ankerl::unordered_dense::map<int, float> particle_creation_probability;
-	ankerl::unordered_dense::map<int, glm::vec2> trade_node_position;
 	//
 	std::vector<curved_line_vertex> unit_arrow_vertices;
 	std::vector<GLint> unit_arrow_starts;
@@ -198,20 +160,18 @@ public:
 	std::vector<uint8_t> terrain_id_map;
 	std::vector<uint8_t> median_terrain_type;
 	std::vector<uint32_t> province_area;
-	std::vector<float> province_area_km2;
 	std::vector<uint8_t> diagonal_borders;
 
 	// map pixel -> province id
 	std::vector<uint16_t> province_id_map;
 	std::vector<uint16_t> map_indices;
 
-	// province id mask to detect seas
+	// province id mask to detect seas 
 	std::vector<uint32_t> province_id_sea_mask;
 
 	uint32_t size_x;
 	uint32_t size_y;
 	uint32_t land_vertex_count = 0;
-	float world_circumference;
 
 	// Meshes
 	static constexpr uint32_t vo_land = 0;
@@ -230,9 +190,7 @@ public:
 	static constexpr uint32_t vo_objective_unit_arrow = 13;
 	static constexpr uint32_t vo_other_objective_unit_arrow = 14;
 	static constexpr uint32_t vo_trade_flow = 15;
-	static constexpr uint32_t vo_square = 16;
-	static constexpr uint32_t vo_cities = 17;
-	static constexpr uint32_t vo_count = 18;
+	static constexpr uint32_t vo_count = 16;
 	GLuint vao_array[vo_count] = { 0 };
 	GLuint vbo_array[vo_count] = { 0 };
 	// Textures
@@ -263,8 +221,7 @@ public:
 	static constexpr uint32_t texture_hover_border = 24;
 	static constexpr uint32_t texture_sea_mask = 25;
 	static constexpr uint32_t texture_arrow = 26;
-	static constexpr uint32_t texture_city = 27;
-	static constexpr uint32_t texture_count = 28;
+	static constexpr uint32_t texture_count = 27;
 	GLuint textures[texture_count] = { 0 };
 	// Texture Array
 	static constexpr uint32_t texture_array_terrainsheet = 0;
@@ -283,11 +240,7 @@ public:
 	static constexpr uint32_t shader_map_standing_object = 8;
 	static constexpr uint32_t shader_textured_line_with_variable_width = 9;
 	static constexpr uint32_t shader_trade_flow = 10;
-	static constexpr uint32_t shader_provinces = 11;
-	static constexpr uint32_t shader_borders_provinces = 12;
-	static constexpr uint32_t shader_map_sprite = 13;
-	static constexpr uint32_t shader_textured_triangle = 14;
-	static constexpr uint32_t shader_count = 15;
+	static constexpr uint32_t shader_count = 11;
 	GLuint shaders[shader_count] = { 0 };
 
 	static constexpr uint32_t uniform_offset = 0;
@@ -324,20 +277,7 @@ public:
 	static constexpr uint32_t uniform_target_facing = 30;
 	static constexpr uint32_t uniform_target_topview_fixup = 31;
 	static constexpr uint32_t uniform_provinces_sea_mask = 32;
-	static constexpr uint32_t uniform_provinces_real_texture_sampler = 33;
-	static constexpr uint32_t uniform_screen_size = 34;
-	static constexpr uint32_t uniform_sprite_offsets = 35;
-	static constexpr uint32_t uniform_sprite_scale = 36;
-	static constexpr uint32_t uniform_sprite_texture_start = 37;
-	static constexpr uint32_t uniform_sprite_texture_size = 38;
-	static constexpr uint32_t uniform_is_national_border = 39;
-	static constexpr uint32_t uniform_graphics_mode = 40;
-	static constexpr uint32_t uniform_light_direction = 41;
-	static constexpr uint32_t uniform_ignore_light = 42;
-	static constexpr uint32_t uniform_terrainsheet_texture_sampler_array = 43;
-	static constexpr uint32_t uniform_terrain_is_array = 44;
-	static constexpr uint32_t uniform_map_mode_is_data = 45;
-	static constexpr uint32_t uniform_count = 46;
+	static constexpr uint32_t uniform_count = 33;
 	GLuint shader_uniforms[shader_count][uniform_count] = { };
 
 	// models: Textures for static meshes
@@ -356,7 +296,6 @@ public:
 	void make_borders(sys::state& state, std::vector<bool>& visited);
 
 	void load_shaders(simple_fs::directory& root);
-	void update_borders_mesh();
 	void create_meshes();
 	void gen_prov_color_texture(GLuint texture_handle, std::vector<uint32_t> const& prov_color, uint8_t layers = 1);
 

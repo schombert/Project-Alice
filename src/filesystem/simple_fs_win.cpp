@@ -257,13 +257,6 @@ native_string get_full_name(directory const& dir) {
 	return dir.relative_path;
 }
 
-native_string get_dir_name(directory const& dir) {
-	size_t found;
-	found = dir.relative_path.find_last_of(NATIVE("\\"));
-	return dir.relative_path.substr(found + 1);
-}
-
-
 std::optional<native_string> get_path_to_file(directory const& dir, native_string_view file_name) {
 	if(dir.parent_system) {
 		for(size_t i = dir.parent_system->ordered_roots.size(); i-- > 0;) {
@@ -298,35 +291,6 @@ std::optional<file> open_file(directory const& dir, native_string_view file_name
 				FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
 		if(file_handle != INVALID_HANDLE_VALUE) {
 			return std::optional<file>(file(file_handle, full_path));
-		}
-	}
-	return std::optional<file>{};
-}
-
-std::optional<file> open_file(directory const& dir, std::vector<native_string_view> file_names) {
-	if(dir.parent_system) {
-		for(size_t i = dir.parent_system->ordered_roots.size(); i-- > 0;) {
-			native_string dir_path = dir.parent_system->ordered_roots[i] + dir.relative_path;
-			for(auto file_name : file_names) {
-				native_string full_path = dir_path + NATIVE('\\') + native_string(file_name);
-				if(simple_fs::is_ignored_path(*dir.parent_system, full_path)) {
-					continue;
-				}
-				HANDLE file_handle = CreateFileW(full_path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-						FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
-				if(file_handle != INVALID_HANDLE_VALUE) {
-					return std::optional<file>(file(file_handle, full_path));
-				}
-			}
-		}
-	} else {
-		for(auto file_name : file_names) {
-			native_string full_path = dir.relative_path + NATIVE('\\') + native_string(file_name);
-			HANDLE file_handle = CreateFileW(full_path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-					FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
-			if(file_handle != INVALID_HANDLE_VALUE) {
-				return std::optional<file>(file(file_handle, full_path));
-			}
 		}
 	}
 	return std::optional<file>{};
@@ -475,22 +439,6 @@ directory get_or_create_templates_directory() {
 	return directory(nullptr, base_path);
 }
 
-directory get_or_create_gamerules_directory() {
-	native_char* local_path_out = nullptr;
-	native_string base_path;
-	if(SHGetKnownFolderPath(FOLDERID_Documents, 0, nullptr, &local_path_out) == S_OK) {
-		base_path = native_string(local_path_out) + NATIVE("\\Project Alice");
-	}
-	CoTaskMemFree(local_path_out);
-	if(base_path.length() > 0) {
-		CreateDirectoryW(base_path.c_str(), nullptr);
-		base_path += NATIVE("\\gamerules");
-		CreateDirectoryW(base_path.c_str(), nullptr);
-	}
-	return directory(nullptr, base_path);
-}
-
-
 directory get_or_create_oos_directory() {
 	native_char* local_path_out = nullptr;
 	native_string base_path;
@@ -536,40 +484,10 @@ directory get_or_create_data_dumps_directory() {
 	return directory(nullptr, base_path);
 }
 
-char16_t win1250toUTF16(char in) {
-	constexpr static char16_t converted[256] =
-		//		0		1		2		3		4		5		6		7		8		9		A		B		C		D		E		F
-		/*0*/{ u' ',		u'\u0001', u'\u0002', u'\u0003', u'\u0004', u' ', u' ', u' ', u' ', u'\t', u'\n', u' ', u' ', u' ', u' ', u' ',
-		/*1*/	u' ',		u' ',		u' ',		u' ',		u' ',		u' ',		u' ',		u' ',		u' ',		u' ',		u' ',		u' ',		u' ',		u' ',		u' ',		u' ',
-		/*2*/	u' ',		u'!',		u'\"',		u'#',		u'$',		u'%',	u'&',		u'\'',		u'(',		u')',		u'*',		u'+',		u',',		u'-',		u'.',		u'/',
-		/*3*/ u'0', u'1', u'2', u'3', u'4', u'5', u'6', u'7', u'8', u'9', u':', u';', u'<', u'=', u'>', u'?',
-		/*4*/ u'@', u'A', u'B', u'C', u'D', u'E', u'F', u'G', u'H', u'I', u'J', u'K', u'L', u'M', u'N', u'O',
-		/*5*/ u'P', u'Q', u'R', u'S', u'T', u'U', u'V', u'W', u'X', u'Y', u'Z', u'[', u'\\', u']', u'^', u'_',
-		/*6*/ u'`', u'a', u'b', u'c', u'd', u'e', u'f', u'g', u'h', u'i', u'j', u'k', u'l', u'm', u'n', u'o',
-		/*7*/ u'p', u'q', u'r', u's', u't', u'u', u'v', u'w', u'x', u'y', u'z', u'{', u'|', u'}', u'~', u' ',
-		/*8*/ u'\u20AC', u' ', u'\u201A', u' ', u'\u201E', u'\u2026', u'\u2020', u'\u2021', u' ', u'\u2030', u'\u0160', u'\u2039', u'\u015A', u'\u0164', u'\u017D', u'\u0179',
-		/*9*/ u' ', u'\u2018', u'\u2019', u'\u201C', u'\u201D', u'\u2022', u'\u2013', u'\u2014', u' ', u'\u2122', u'\u0161',
-				u'\u203A', u'\u015B', u'\u0165', u'\u017E', u'\u017A',
-		/*A*/ u'\u00A0', u'\u02C7', u'\u02D8', u'\u00A2', u'\u00A3', u'\u0104', u'\u00A6', u'\u00A7', u'\u00A8', u'\u00A9',
-				u'\u015E', u'\u00AB', u'\u00AC', u'-', u'\u00AE', u'\u017B',
-		/*B*/ u'\u00B0', u'\u00B1', u'\u02DB', u'\u0142', u'\u00B4', u'\u00B5', u'\u00B6', u'\u00B7', u'\u00B8', u'\u0105',
-				u'\u015F', u'\u00BB', u'\u013D', u'\u02DD', u'\u013E', u'\u017C',
-		/*C*/ u'\u0154', u'\u00C1', u'\u00C2', u'\u0102', u'\u00C4', u'\u0139', u'\u0106', u'\u00C7', u'\u010C', u'\u00C9',
-				u'\u0118', u'\u00CB', u'\u011A', u'\u00CD', u'\u00CE', u'\u010E',
-		/*D*/ u'\u0110', u'\u0143', u'\u0147', u'\u00D3', u'\u00D4', u'\u0150', u'\u00D6', u'\u00D7', u'\u0158', u'\u016E',
-				u'\u00DA', u'\u0170', u'\u00DC', u'\u00DD', u'\u0162', u'\u00DF',
-		/*E*/ u'\u0115', u'\u00E1', u'\u00E2', u'\u0103', u'\u00E4', u'\u013A', u'\u0107', u'\u00E7', u'\u00E8', u'\u00E9',
-				u'\u0119', u'\u00EB', u'\u011B', u'\u00ED', u'\u00EE', u'\u010F',
-		/*F*/ u'\u0111', u'\u0144', u'\u0148', u'\u00F3', u'\u00F4', u'\u0151', u'\u00F6', u'\u00F7', u'\u0159', u'\u016F',
-				u'\u00FA', u'\u0171', u'\u00FC', u'\u00FD', u'\u0163', u'\u02D9' };
-
-	return converted[(uint8_t)in];
-}
-
 native_string win1250_to_native(std::string_view data_in) {
 	native_string result;
 	for(auto ch : data_in) {
-		result += native_char(win1250toUTF16(ch));
+		result += native_char(text::win1250toUTF16(ch));
 	}
 	return result;
 }
@@ -583,28 +501,10 @@ native_string utf8_to_native(std::string_view str) {
 	return native_string(NATIVE(""));
 }
 
-std::u16string utf8_to_utf16(std::string_view str) {
-	if(str.size() > 0) {
-		auto buffer = std::unique_ptr<WCHAR[]>(new WCHAR[str.length() * 2]);
-		auto chars_written = MultiByteToWideChar(CP_UTF8, 0, str.data(), int32_t(str.length()), buffer.get(), int32_t(str.length() * 2));
-		return std::u16string((char16_t*)(buffer.get()), size_t(chars_written));
-	}
-	return std::u16string(u"");
-}
-
 std::string native_to_utf8(native_string_view str) {
 	if(str.size() > 0) {
 		auto buffer = std::unique_ptr<char[]>(new char[str.length() * 4]);
 		auto chars_written = WideCharToMultiByte(CP_UTF8, 0, str.data(), int32_t(str.length()), buffer.get(), int32_t(str.length() * 4), NULL, NULL);
-		return std::string(buffer.get(), size_t(chars_written));
-	}
-	return std::string("");
-}
-
-std::string utf16_to_utf8(std::u16string_view str) {
-	if(str.size() > 0) {
-		auto buffer = std::unique_ptr<char[]>(new char[str.length() * 4]);
-		auto chars_written = WideCharToMultiByte(CP_UTF8, 0, (wchar_t*)(const_cast<char16_t*>(str.data())), int32_t(str.length()), buffer.get(), int32_t(str.length() * 4), NULL, NULL);
 		return std::string(buffer.get(), size_t(chars_written));
 	}
 	return std::string("");

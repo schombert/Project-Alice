@@ -28,21 +28,10 @@ vec4 border_filter(vec2 tc) {
 		return vec4(vec3(1.0, 1.0, 1.0) - inner_color, sm_val);
 	}
 }
-// Smootherstep function
-// https://en.wikipedia.org/wiki/Smoothstep
-float smootherstep(float edge0, float edge1, float x) {
-	// Scale, and clamp x to 0..1 range
-	x = clamp((x - edge0) / (edge1 - edge0), 0.f, 1.f);
-	return x * x * x * (x * (6.0f * x - 15.0f) + 10.0f);
-}
 //layout(index = 1) subroutine(font_function_class)
 vec4 color_filter(vec2 tc) {
 	vec4 color_in = texture(texture_sampler, tc);
-	float sm_val = smootherstep(
-		0.5f - border_size * 0.5f,
-		0.5f + border_size * 0.5f,
-		color_in.r
-	);
+	float sm_val = smoothstep(0.5 - border_size / 2.0, 0.5 + border_size / 2.0, color_in.r);
 	return vec4(inner_color, sm_val);
 }
 //layout(index = 2) subroutine(font_function_class)
@@ -106,108 +95,10 @@ vec4 subsprite_b(vec2 tc) {
 vec4 linegraph_color(vec2 tc) {
 	return vec4(inner_color, 1.0);
 }
-//layout(index = 21) subroutine(font_function_class)
-vec4 subsprite_c(vec2 tc) {
-	//return vec4(1.f, 1.f, 1.f, 1.f);
-	vec4 cc = texture(texture_sampler, vec2(tc.x * subrect.y + subrect.x, tc.y * subrect.a + subrect.z));
-	return vec4(cc.r, cc.g, cc.b, 1.0f);
-}
-//layout(index = 22) subroutine(font_function_class)
-vec4 linegraph_acolor(vec2 tc) {
-	return vec4(inner_color, border_size);
-}
-//layout(index = 23) subroutine(font_function_class)
-vec4 stripchart(vec2 tc) {
-	return texture(texture_sampler, vec2(tc.x, 0.5));
-}
-//layout(index = 24) subroutine(font_function_class)
-vec4 triangle_strip(vec2 tc) {
-	float real_size = d_rect.z;
-	
-	vec4 cc = texture(texture_sampler, vec2(tc.x, 0.5));
-	vec4 cc_left = texture(texture_sampler, vec2(tc.x - 0.002f / real_size * 50.f, 0.5));
-	vec4 cc_right = texture(texture_sampler, vec2(tc.x + 0.002f / real_size * 50.f, 0.5));
-	cc = cc * 0.5f + cc_left * 0.25f + cc_right * 0.25f;
-
-	float distance_from_boundary = (0.5f - abs(tc.y - 0.5f)) * real_size / 50.f;
-
-	float gold_frame = max(0, 0.3f - distance_from_boundary) * 5.f;
-	float shadow = min(1.f, distance_from_boundary * 2.f + 0.1f);
-	float fade = distance_from_boundary * 6.f;
-	gold_frame = gold_frame * gold_frame * gold_frame;
-	return vec4(cc.xyz * shadow * (1.f - gold_frame) + vec3(1.f, 1.f, 0.f) * gold_frame, fade);
-}
-
-//layout(index = 25) subroutine(font_function_class)
-vec4 fixed_size_repeat_border(vec2 tc) {
-	float realx = tc.x * d_rect.z;
-	float realy = tc.y * d_rect.w;
-
-	vec4 result = vec4(1.0, 1.0, 1.0, 0.0);
-
-	if(realx <= border_size) {
-		vec4 color = texture(texture_sampler, vec2(mod(realy, border_size), mod(realx, border_size)) / border_size);
-		result.rgb *= color.rgb;
-		result.a = max(result.a, color.a);
-	}
-	if(realx >= (d_rect.z - border_size)){
-		vec4 color = texture(texture_sampler, vec2(mod(realy, border_size), mod(d_rect.z - realx, border_size)) / border_size);
-		result.rgb *= color.rgb;
-		result.a = max(result.a, color.a);
-	}
-	if(realy <= border_size){
-		vec4 color = texture(texture_sampler, vec2(mod(realx, border_size), mod(realy, border_size)) / border_size);
-		result.rgb *= color.rgb;
-		result.a = max(result.a, color.a);
-	}
-	if(realy >= (d_rect.w - border_size)){
-		vec4 color = texture(texture_sampler, vec2(mod(realx, border_size), mod(d_rect.w - realy, border_size)) / border_size);
-		result.rgb *= color.rgb;
-		result.a = max(result.a, color.a);
-	}
-
-	return result;
-}
-
-//layout(index = 26) subroutine(font_function_class)
-vec4 corners(vec2 tc) {
-	float xout = tc.x * d_rect.z;
-	float yout = tc.y * d_rect.w;
-
-	float flag_h = 0.f;
-	float flag_w = 0.f;
-
-	if(xout <= border_size) {
-		flag_w = 1.f;
-	}
-	if(xout >= d_rect.z - border_size) {
-		flag_w = 1.f;
-		xout = d_rect.z - xout;
-	}
-	if(yout <= border_size) {
-		flag_h = 1.f;
-	}
-	if(yout >= d_rect.w - border_size) {
-		flag_h = 1.f;
-		yout = d_rect.w - yout;
-	}
-
-	if (flag_h * flag_w < 0.5f) discard;
-
-	return texture(texture_sampler, vec2(xout, yout) / border_size);
-}
 
 //layout(index = 18) subroutine(font_function_class)
 vec4 transparent_color(vec2 tc) {
 	return vec4(inner_color, 0.5);
-}
-//layout(index = 19) subroutine(font_function_class)
-vec4 solid_color(vec2 tc) {
-	return vec4(inner_color, 1.0);
-}
-//layout(index = 20) subroutine(font_function_class)
-vec4 alpha_color(vec2 tc) {
-	return vec4(inner_color, border_size);
 }
 
 //layout(index = 3) subroutine(color_function_class)
@@ -252,14 +143,6 @@ case 11: return linegraph(tc);
 case 15: return subsprite_b(tc);
 case 17: return linegraph_color(tc);
 case 18: return transparent_color(tc);
-case 19: return solid_color(tc);
-case 20: return alpha_color(tc);
-case 21: return subsprite_c(tc);
-case 22: return linegraph_acolor(tc);
-case 23: return stripchart(tc);
-case 24: return triangle_strip(tc);
-case 25: return fixed_size_repeat_border(tc);
-case 26: return corners(tc);
 default: break;
 	}
 	return vec4(0.f, 0.f, 1.f, 1.f);

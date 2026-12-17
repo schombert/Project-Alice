@@ -1,4 +1,4 @@
-#Powered_by_ParaTranz;
+﻿#Powered_by_ParaTranz
 mapmode_1;地形地图
 mapmode_2;政治地图
 mapmode_3;叛乱地图
@@ -9,7 +9,7 @@ mapmode_7;殖民地图
 mapmode_8;行政地图
 mapmode_9;征兵地图
 mapmode_10;国家焦点
-mapmode_11;RGO地图
+mapmode_11;原料产地地图
 mapmode_12;人口密度地图
 mapmode_13;民族地图
 mapmode_14;势力范围地图
@@ -59,7 +59,7 @@ legend_min_mapmode_27;低觉醒度
 legend_min_mapmode_28;低斗争
 legend_min_mapmode_29;低识字率
 legend_min_mapmode_30;低就业率
-legend_min_mapmode_33;低人口增长
+legend_min_mapmode_33;低增长
 legend_min_mapmode_35;低需求
 legend_min_mapmode_36;低需求
 legend_min_mapmode_37;低需求
@@ -83,7 +83,7 @@ legend_max_mapmode_27;高觉醒度
 legend_max_mapmode_28;高斗争
 legend_max_mapmode_29;高识字率
 legend_max_mapmode_30;高就业率
-legend_max_mapmode_33;高人口增长
+legend_max_mapmode_33;高增长
 legend_max_mapmode_35;高满足
 legend_max_mapmode_36;高满足
 legend_max_mapmode_37;高满足
@@ -95,7 +95,6 @@ mapmode_tooltip_34;玩家：$x$
 mapmode_tooltip_34_you_sp;这是你！
 mapmode_tooltip_34_you;玩家：$x$（这是你！）
 mapmode_tooltip_34_ai;AI 控制
-mapmode_tooltip_34_no_ai;非AI控制
 mapmode_tooltip_35;必需品满足：$x$
 mapmode_tooltip_36;日用品满足：$x$
 mapmode_tooltip_37;奢侈品满足：$x$

@@ -56,8 +56,6 @@ public:
 			return text::produce_simple_string(state, "crisis_offer_di");
 		case diplomatic_message::type_t::state_transfer:
 			return text::produce_simple_string(state, "state_transfer_di");
-		case diplomatic_message::type_t::free_trade_agreement:
-			return text::produce_simple_string(state, "free_trade_di");
 		default:
 			return std::string("???");
 		}
@@ -141,16 +139,16 @@ class diplomacy_request_desc_text : public scrollable_text {
 		case diplomatic_message::type_t::take_crisis_side_offer:
 			text::add_line(state, contents, "alice_join_crisis_offer", text::variable_type::actor, diplomacy_request.from);
 			{
-				dcon::cb_type_id cbt = diplomacy_request.data.crisis_offer.cb;
+				dcon::cb_type_id cbt = diplomacy_request.data.crisis_offer.wargoal_type;
 
 				text::substitution_map sub;
-				text::add_to_substitution_map(sub, text::variable_type::recipient, diplomacy_request.data.crisis_offer.target_nation);
+				text::add_to_substitution_map(sub, text::variable_type::recipient, diplomacy_request.data.crisis_offer.target);
 				text::add_to_substitution_map(sub, text::variable_type::from, diplomacy_request.to);
-				if(diplomacy_request.data.crisis_offer.secondary_nation)
-					text::add_to_substitution_map(sub, text::variable_type::third, diplomacy_request.data.crisis_offer.secondary_nation);
-				else if(diplomacy_request.data.crisis_offer.wg_tag)
-					text::add_to_substitution_map(sub, text::variable_type::third, diplomacy_request.data.crisis_offer.wg_tag);
-				text::add_to_substitution_map(sub, text::variable_type::state, diplomacy_request.data.crisis_offer.state);
+				if(diplomacy_request.data.crisis_offer.wargoal_secondary_nation)
+					text::add_to_substitution_map(sub, text::variable_type::third, diplomacy_request.data.crisis_offer.wargoal_secondary_nation);
+				else if(diplomacy_request.data.crisis_offer.wargoal_tag)
+					text::add_to_substitution_map(sub, text::variable_type::third, diplomacy_request.data.crisis_offer.wargoal_tag);
+				text::add_to_substitution_map(sub, text::variable_type::state, diplomacy_request.data.crisis_offer.wargoal_state);
 
 				auto box = text::open_layout_box(contents);
 				text::add_to_layout_box(state, contents, box, state.world.cb_type_get_shortest_desc(cbt), sub);
@@ -198,12 +196,7 @@ class diplomacy_request_desc_text : public scrollable_text {
 			text::add_to_layout_box(state, contents, box, diplomacy_request.data.state);
 			text::close_layout_box(contents, box);
 		}
-		break;
-		case diplomatic_message::type_t::free_trade_agreement:
-		{
-			text::add_line(state, contents, "free_trade_offer", text::variable_type::actor, diplomacy_request.from, text::variable_type::years, std::to_string(state.defines.alice_free_trade_agreement_years));
-		}
-		break;
+			break;
 		default:
 			break;
 		}
@@ -350,7 +343,7 @@ public:
 
 	void on_update(sys::state& state) noexcept override {
 		auto it = std::remove_if(messages.begin(), messages.end(), [&](auto& m) {
-			return m.when + (int32_t) state.defines.alice_message_expiration_days <= state.current_date
+			return m.when + diplomatic_message::expiration_in_days <= state.current_date
 				|| !diplomatic_message::can_accept(state, m);
 		});
 		messages.erase(it, messages.end());

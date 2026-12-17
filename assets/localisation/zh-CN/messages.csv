@@ -1,5 +1,4 @@
-#Powered_by_ParaTranz;
-#CODE;ENGLISH;FRENCH;GERMAN;;SPANISH;;;;;;;;x
+﻿#Powered_by_ParaTranz
 message_notify_rebels_defeat_label;击败叛军时是否通知？
 message_settings_spectator;预设：仅观察
 msg_revolt_title;叛军起义
@@ -98,7 +97,7 @@ msg_decision_2;效果：
 msg_rebels_win_title;叛军胜利
 msg_rebels_win_1;$x$叛军得胜。
 msg_rebels_win_2;因?R$x$?!下降威望
-msg_rebels_win_3;政体变成$x$
+msg_rebels_win_3;政体改为$x$
 msg_rebels_win_4;政府意识形态改为$x$
 msg_rebels_win_5;废除所有外交关系
 msg_rebels_win_6;效果：
@@ -346,10 +345,3 @@ amsg_navy_built;建立海军
 amsg_bankruptcy;国家破产
 amsg_entered_automatic_alliance;自动结盟
 amsg_chat_message;聊天信息
-amsg_embargo;该国宣布了禁运
-msg_embargo_issued_title;宣布禁运
-msg_embargo_issued;?Y$y$?! 已对 ?Y$x$?! 宣布禁运。
-msg_embargo_lifted_title;禁运解除
-msg_embargo_lifted;?Y$y$?! 已解除 ?Y$x$?! 禁运。
-msg_free_trade_agreement_signed_title;签署自由贸易协定
-msg_free_trade_agreement_signed; 我们 $x$ 与 $y$ 签署了一项自由贸易协定，将取消相互关税。

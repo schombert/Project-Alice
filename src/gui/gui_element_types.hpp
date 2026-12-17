@@ -13,23 +13,11 @@
 #include <unordered_map>
 #include <variant>
 #include <vector>
-#include "color.hpp"
-#include "demographics.hpp"
 
 namespace ui {
 
-void render_text_chunk(
-	sys::state& state,
-	text::text_chunk t,
-	float x,
-	float baseline_y,
-	uint16_t font_id,
-	ogl::color3f text_color,
-	ogl::color_modification cmod
-);
-
 template<typename T, typename ...Params>
-std::unique_ptr<T> make_element_by_type(sys::state& state, std::string_view name, Params&&... params) { // also bypasses global creation hooks
+std::unique_ptr<element_base> make_element_by_type(sys::state& state, std::string_view name, Params&&... params) { // also bypasses global creation hooks
 	auto it = state.ui_state.defs_by_name.find(state.lookup_key(name));
 	if(it != state.ui_state.defs_by_name.end()) {
 		auto res = std::make_unique<T>(std::forward<Params>(params)...);
@@ -38,7 +26,7 @@ std::unique_ptr<T> make_element_by_type(sys::state& state, std::string_view name
 		res->on_create(state);
 		return res;
 	}
-	return std::unique_ptr<T>{};
+	return std::unique_ptr<element_base>{};
 }
 template<typename T, typename ...Params>
 std::unique_ptr<T> make_element_by_type(sys::state& state, dcon::gui_def_id id, Params&&... params) { // also bypasses global creation hooks
@@ -69,22 +57,6 @@ public:
 	void add_child_to_front(std::unique_ptr<element_base> child) noexcept final;
 	void add_child_to_back(std::unique_ptr<element_base> child) noexcept final;
 	element_base* get_child_by_name(sys::state const& state, std::string_view name) noexcept final;
-	element_base* get_child_by_index(sys::state const& state, int32_t index) noexcept final;
-};
-
-class non_owning_container_base : public element_base {
-public:
-	std::vector<element_base*> children;
-
-	mouse_probe impl_probe_mouse(sys::state& state, int32_t x, int32_t y, mouse_probe_type type) noexcept override;
-	message_result impl_on_key_down(sys::state& state, sys::virtual_key key, sys::key_modifiers mods) noexcept final;
-	void impl_on_update(sys::state& state) noexcept override;
-	message_result impl_set(sys::state& state, Cyto::Any& payload) noexcept final;
-	void impl_render(sys::state& state, int32_t x, int32_t y) noexcept override;
-	void impl_on_reset_text(sys::state& state) noexcept override;
-
-	void move_child_to_front(element_base* child) noexcept final;
-	void move_child_to_back(element_base* child) noexcept final;
 	element_base* get_child_by_index(sys::state const& state, int32_t index) noexcept final;
 };
 
@@ -135,6 +107,9 @@ public:
 	}
 	message_result on_rbutton_down(sys::state& state, int32_t x, int32_t y, sys::key_modifiers mods) noexcept override {
 		return message_result::consumed;
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::no_tooltip;
 	}
 };
 
@@ -386,6 +361,8 @@ protected:
 	text::layout internal_layout;
 public:
 	bool black_text = true;
+	int32_t data = 0;
+	int32_t casualties = 0;
 
 	void set_text(sys::state& state, std::string const& new_text);
 	void on_reset_text(sys::state& state) noexcept override;
@@ -394,28 +371,6 @@ public:
 	void format_text(sys::state& state);
 
 	std::string_view get_text(sys::state& state) const {
-		return cached_text;
-	}
-
-	message_result test_mouse(sys::state& state, int32_t x, int32_t y, mouse_probe_type type) noexcept override {
-		if(has_tooltip(state) == tooltip_behavior::no_tooltip)
-			return message_result::unseen;
-		return type == mouse_probe_type::tooltip ? message_result::consumed : message_result::unseen;
-	}
-};
-
-class u16_text_element_base : public element_base {
-protected:
-	std::u16string cached_text;
-	text::layout internal_layout;
-public:
-	bool black_text = true;
-
-	void set_text(sys::state& state, std::u16string const& new_text);
-	void render(sys::state& state, int32_t x, int32_t y) noexcept override;
-	void format_text(sys::state& state);
-
-	std::u16string_view get_text(sys::state& state) const {
 		return cached_text;
 	}
 
@@ -440,100 +395,22 @@ public:
 	void on_reset_text(sys::state& state) noexcept override;
 };
 
-class edit_box_element_base : public u16_text_element_base {
+class edit_box_element_base : public simple_text_element_base {
 protected:
+	int32_t edit_index = 0;
 
-	struct undo_item {
-		std::u16string contents;
-		int16_t anchor = 0;
-		int16_t cursor = 0;
-		bool valid = false;
-
-		bool operator==(undo_item const& o) const noexcept {
-			return contents == o.contents;
-		}
-		bool operator!=(undo_item const& o) const noexcept {
-			return !(*this == o);
-		}
-	};
-
-	struct undo_buffer {
-		constexpr static int32_t total_size = 16;
-
-		undo_item interal_buffer[total_size] = {};
-		int32_t buffer_position = 0;
-
-		std::optional<undo_item> undo(undo_item current_state) {
-			push_state(current_state);
-
-			auto temp_back = buffer_position - 1;
-			if(temp_back < 0) {
-				temp_back += total_size;
-			}
-
-			if(interal_buffer[temp_back].valid) {
-				buffer_position = temp_back;
-				return interal_buffer[temp_back];
-			}
-			return std::optional<undo_item>{};
-		}
-		std::optional<undo_item> redo(undo_item current_state) {
-			if(interal_buffer[buffer_position] == current_state) {
-				auto temp_back = buffer_position + 1;
-				if(temp_back >= total_size) {
-					temp_back -= total_size;
-				}
-				if(interal_buffer[temp_back].valid) {
-					buffer_position = temp_back;
-					return interal_buffer[buffer_position];
-				}
-			}
-			return std::optional<undo_item>{};
-		}
-		void push_state(undo_item state) {
-			if(interal_buffer[buffer_position].valid == false || interal_buffer[buffer_position] != state) {
-				++buffer_position;
-				if(buffer_position >= total_size) {
-					buffer_position -= total_size;
-				}
-				interal_buffer[buffer_position] = state;
-				interal_buffer[buffer_position].valid = true;
-
-				auto temp_next = buffer_position + 1;
-				if(temp_next >= total_size) {
-					temp_next -= total_size;
-				}
-				interal_buffer[temp_next].valid = false;
-			}
-		}
-	} edit_undo_buffer;
-
-	text::layout_details glyph_details;
-	std::chrono::time_point<std::chrono::steady_clock> activation_time;
-	window::text_services_object* ts_obj = nullptr;
-
-	int32_t cursor_position = 0;
-	int32_t anchor_position = 0;
-	int32_t mouse_entry_position = 0;
-	int32_t temp_selection_start = 0;
-	int32_t temp_selection_end = 0;
-	
-	bool multiline = false;
-	bool changes_made = false;
-
-	void insert_codepoint(sys::state& state, uint32_t codepoint, sys::key_modifiers mods);
-	void internal_on_text_changed(sys::state& state);
-	void internal_on_selection_changed(sys::state& state);
-	void internal_move_cursor_to_point(sys::state& state, int32_t x, int32_t y, bool extend_selection);
-	int32_t best_cursor_fit_on_line(int32_t line, int32_t xpos);
-	int32_t visually_left_on_line(int32_t line);
-	int32_t visually_right_on_line(int32_t line);
-	ui::urect get_edit_bounds(sys::state& state) const;
 public:
-	void set_text(sys::state& state, std::u16string const& new_text);
-
-	virtual void edit_box_update(sys::state& state, std::u16string_view s) noexcept { }
-	
+	virtual void edit_box_tab(sys::state& state, std::string_view s) noexcept { }
+	virtual void edit_box_enter(sys::state& state, std::string_view s) noexcept { }
+	virtual void edit_box_update(sys::state& state, std::string_view s) noexcept { }
+	virtual void edit_box_up(sys::state& state) noexcept { }
+	virtual void edit_box_down(sys::state& state) noexcept { }
+	virtual void edit_box_esc(sys::state& state) noexcept { }
+	virtual void edit_box_backtick(sys::state& state) noexcept { }
+	virtual void edit_box_back_slash(sys::state& state) noexcept { }
+	virtual void edit_index_position(sys::state& state, int32_t index) noexcept {
+		edit_index = index;
+	}
 	void on_reset_text(sys::state& state) noexcept override;
 	void on_create(sys::state& state) noexcept override;
 
@@ -543,28 +420,7 @@ public:
 	message_result on_lbutton_down(sys::state& state, int32_t x, int32_t y, sys::key_modifiers mods) noexcept override;
 	message_result on_key_down(sys::state& state, sys::virtual_key key, sys::key_modifiers mods) noexcept override;
 	void on_text(sys::state& state, char32_t ch) noexcept override;
-	void on_edit_command(sys::state& state, edit_command command, sys::key_modifiers mods) noexcept override;
-	bool edit_consume_mouse_event(sys::state& state, int32_t x, int32_t y, uint32_t buttons) noexcept override;
-	message_result on_scroll(sys::state& state, int32_t x, int32_t y, float amount, sys::key_modifiers mods) noexcept override;
 	void render(sys::state& state, int32_t x, int32_t y) noexcept override;
-	focus_result on_get_focus(sys::state& state) noexcept override;
-	void on_lose_focus(sys::state& state) noexcept override;
-	void set_cursor_visibility(sys::state& state, bool visible) noexcept override;
-	void edit_move_cursor_to_screen_point(sys::state& state, int32_t x, int32_t y, bool extend_selection) noexcept override;
-	sys::text_mouse_test_result detailed_text_mouse_test(sys::state& state, int32_t x, int32_t y) noexcept override;
-	void set_temporary_selection(sys::state& state, int32_t start, int32_t end) noexcept override;
-	void register_composition_result(sys::state& state) noexcept override;
-	std::u16string_view text_content() noexcept override { return cached_text; }
-	std::pair<int32_t, int32_t> text_selection() noexcept override;
-	std::pair<int32_t, int32_t> temporary_text_range() noexcept override;
-	void set_text_selection(sys::state& state, int32_t cursor, int32_t anchor) noexcept override;
-	void insert_text(sys::state& state, int32_t position_start, int32_t position_end, std::u16string_view content, insertion_source source) noexcept override;
-	bool position_is_ltr(int32_t position) noexcept override;
-	ui::urect text_bounds(sys::state& state, int32_t position_start, int32_t position_end) noexcept override;
-	void on_hover(sys::state& state) noexcept override;
-	void on_hover_end(sys::state& state) noexcept override;
-
-	~edit_box_element_base() override;
 };
 
 class tool_tip : public element_base {
@@ -664,39 +520,7 @@ protected:
 
 public:
 	std::vector<ItemConT> row_contents{};
-	void update(sys::state& state) {
-		auto spacing = int16_t(base_data.data.overlapping.spacing);
-		if(base_data.get_element_type() == element_type::overlapping) {
-			while(row_contents.size() > windows.size()) {
-				auto ptr = make_element_by_type<ItemWinT>(state, get_row_element_name());
-				if(subwindow_width <= 0) {
-					subwindow_width = ptr->base_data.size.x;
-				}
-				windows.push_back(static_cast<ItemWinT*>(ptr.get()));
-				add_child_to_front(std::move(ptr));
-			}
-
-			float size_ratio = float(row_contents.size() * (subwindow_width + spacing)) / float(base_data.size.x);
-			int16_t offset = spacing + subwindow_width;
-			if(size_ratio > 1.f) {
-				offset = int16_t(float(subwindow_width) / size_ratio);
-			}
-			int16_t current_x = 0;
-			if(base_data.data.overlapping.image_alignment == alignment::right) {
-				current_x = base_data.size.x - subwindow_width - offset * int16_t(row_contents.size() - 1);
-			}
-			for(size_t i = 0; i < windows.size(); i++) {
-				if(i < row_contents.size()) {
-					update_subwindow(state, *windows[i], row_contents[i]);
-					windows[i]->base_data.position.x = current_x;
-					current_x += offset;
-					windows[i]->set_visible(state, true);
-				} else {
-					windows[i]->set_visible(state, false);
-				}
-			}
-		}
-	}
+	void update(sys::state& state);
 };
 
 class province_script_button : public button_element_base {
@@ -886,7 +710,7 @@ public:
 
 	static constexpr int32_t resolution = 200;
 	static constexpr size_t channels = 3;
-
+	
 	struct entry {
 		float value;
 		T key;
@@ -929,41 +753,7 @@ public:
 template<class SrcT, class DemoT>
 class demographic_piechart : public piechart<DemoT> {
 public:
-	void on_update(sys::state& state) noexcept override {
-		this->distribution.clear();
-
-		Cyto::Any obj_id_payload = SrcT{};
-		size_t i = 0;
-		if(this->parent) {
-			this->parent->impl_get(state, obj_id_payload);
-			float total_pops = 0.f;
-
-			for_each_demo(state, [&](DemoT demo_id) {
-				float volume = 0.f;
-				if(obj_id_payload.holds_type<dcon::province_id>()) {
-					auto demo_key = demographics::to_key(state, demo_id);
-					auto prov_id = any_cast<dcon::province_id>(obj_id_payload);
-					volume = state.world.province_get_demographics(prov_id, demo_key);
-				} else if(obj_id_payload.holds_type<dcon::nation_id>()) {
-					auto demo_key = demographics::to_key(state, demo_id);
-					auto nat_id = any_cast<dcon::nation_id>(obj_id_payload);
-					volume = state.world.nation_get_demographics(nat_id, demo_key);
-				}
-
-				if constexpr(std::is_same_v<SrcT, dcon::pop_id>) {
-					if(obj_id_payload.holds_type<dcon::pop_id>()) {
-						auto demo_key = pop_demographics::to_key(state, demo_id);
-						auto pop_id = any_cast<dcon::pop_id>(obj_id_payload);
-						volume = pop_demographics::get_demo(state, pop_id, demo_key);
-					}
-				}
-				if(volume > 0)
-					this->distribution.emplace_back(demo_id, volume);
-			});
-		}
-
-		this->update_chart(state);
-	}
+	void on_update(sys::state& state) noexcept override;
 	virtual void for_each_demo(sys::state& state, std::function<void(DemoT)> fun) { }
 };
 
@@ -1284,272 +1074,5 @@ struct element_selection_wrapper {
 };
 
 void populate_shortcut_tooltip(sys::state& state, ui::element_base& elm, text::columnar_layout& contents) noexcept;
-
-void render_text_chunk(
-	sys::state& state,
-	text::text_chunk t,
-	float x,
-	float baseline_y,
-	uint16_t font_id,
-	ogl::color3f text_color,
-	ogl::color_modification cmod
-);
-
-
-template<class T>
-void piechart<T>::render(sys::state& state, int32_t x, int32_t y) noexcept {
-	if(distribution.size() > 0)
-		ogl::render_piechart(state, ogl::color_modification::none, float(x), float(y), float(base_data.size.x), data_texture);
-}
-
-template<class T>
-void piechart<T>::on_create(sys::state& state) noexcept {
-	base_data.position.x -= base_data.size.x;
-	radius = float(base_data.size.x);
-	base_data.size.x *= 2;
-	base_data.size.y *= 2;
-}
-
-template<class T>
-void piechart<T>::update_chart(sys::state& state) {
-	std::sort(distribution.begin(), distribution.end(), [](auto const& a, auto const& b) { return a.value > b.value; });
-	float total = 0.0f;
-	for(auto& e : distribution) {
-		total += e.value;
-	}
-	int32_t int_total = 0;
-
-	if(total != 0.0f) {
-		for(auto& e : distribution) {
-			auto ivalue = int32_t(e.value * float(resolution) / total);
-			e.slices = uint8_t(ivalue);
-			e.value /= total;
-			int_total += ivalue;
-		}
-	} else {
-		distribution.clear();
-	}
-
-	if(int_total < resolution && distribution.size() > 0) {
-		auto rem = resolution - int_total;
-		while(rem > 0) {
-			for(auto& e : distribution) {
-				e.slices += uint8_t(1);
-				rem -= 1;
-				if(rem == 0)
-					break;
-			}
-		}
-	} else if(int_total > resolution) {
-		assert(false);
-	}
-
-	size_t i = 0;
-	for(auto& e : distribution) {
-		uint32_t color = ogl::get_ui_color<T>(state, e.key);
-		auto slice_count = size_t(e.slices);
-
-		for(size_t j = 0; j < slice_count; j++) {
-			data_texture.data[(i + j) * channels] = uint8_t(color & 0xFF);
-			data_texture.data[(i + j) * channels + 1] = uint8_t(color >> 8 & 0xFF);
-			data_texture.data[(i + j) * channels + 2] = uint8_t(color >> 16 & 0xFF);
-		}
-
-		i += slice_count;
-	}
-	for(; i < resolution; i++) {
-		data_texture.data[i * channels] = uint8_t(0);
-		data_texture.data[i * channels + 1] = uint8_t(0);
-		data_texture.data[i * channels + 2] = uint8_t(0);
-	}
-
-	data_texture.data_updated = true;
-}
-
-template<class T>
-void piechart<T>::update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept {
-	float const PI = 3.141592653589793238463f;
-	float dx = float(x) - radius;
-	float dy = float(y) - radius;
-	size_t index = 0;
-	if(dx != 0.0f || dy != 0.0f) {
-		float dist = std::sqrt(dx * dx + dy * dy);
-		float angle = std::acos(-dx / dist);
-		if(dy > 0.f) {
-			angle = PI + (PI - angle);
-		}
-		index = size_t(angle / (2.f * PI) * float(resolution));
-	}
-	for(auto const& e : distribution) {
-		if(index < size_t(e.slices)) {
-			populate_tooltip(state, e.key, e.value, contents);
-			return;
-		}
-		index -= size_t(e.slices);
-	}
-}
-
-template<class T>
-void piechart<T>::populate_tooltip(sys::state& state, T t, float percentage, text::columnar_layout& contents) noexcept {
-		auto fat_t = dcon::fatten(state.world, t);
-		auto box = text::open_layout_box(contents, 0);
-		if constexpr(!std::is_same_v<dcon::nation_id, T>)
-			text::add_to_layout_box(state, contents, box, fat_t.get_name(), text::substitution_map{});
-		else
-			text::add_to_layout_box(state, contents, box, text::get_name(state, t), text::substitution_map{});
-		text::add_to_layout_box(state, contents, box, std::string(":"), text::text_color::white);
-		text::add_space_to_layout_box(state, contents, box);
-		text::add_to_layout_box(state, contents, box, text::format_percentage(percentage, 1), text::text_color::white);
-		text::close_layout_box(contents, box);
-}
-
-
-template<class RowWinT, class RowConT>
-void listbox_element_base<RowWinT, RowConT>::update(sys::state& state) {
-	auto content_off_screen = int32_t(row_contents.size() - row_windows.size());
-	int32_t scroll_pos = list_scrollbar->raw_value();
-	if(content_off_screen <= 0) {
-		list_scrollbar->set_visible(state, false);
-		scroll_pos = 0;
-	} else {
-		list_scrollbar->change_settings(state, mutable_scrollbar_settings{ 0, content_off_screen, 0, 0, false });
-		list_scrollbar->set_visible(state, true);
-		scroll_pos = std::min(scroll_pos, content_off_screen);
-	}
-
-	if(is_reversed()) {
-		auto i = int32_t(row_contents.size()) - scroll_pos - 1;
-		for(int32_t rw_i = int32_t(row_windows.size()) - 1; rw_i >= 0; rw_i--) {
-			RowWinT* row_window = row_windows[size_t(rw_i)];
-			if(i >= 0) {
-				row_window->set_visible(state, true);
-				auto prior_content = retrieve<RowConT>(state, row_window);
-				auto new_content = row_contents[i--];
-
-				if(prior_content != new_content) {
-					send(state, row_window, wrapped_listbox_row_content<RowConT>{ new_content });
-					if(!row_window->is_visible()) {
-						row_window->set_visible(state, true);
-					} else {
-						row_window->impl_on_update(state);
-					}
-				} else {
-					row_window->set_visible(state, true);
-				}
-			} else {
-				row_window->set_visible(state, false);
-			}
-		}
-	} else {
-		auto i = size_t(scroll_pos);
-		for(RowWinT* row_window : row_windows) {
-			if(i < row_contents.size()) {
-				auto prior_content = retrieve<RowConT>(state, row_window);
-				auto new_content = row_contents[i++];
-
-				if(prior_content != new_content) {
-					send(state, row_window, wrapped_listbox_row_content<RowConT>{ new_content });
-					if(!row_window->is_visible()) {
-						row_window->set_visible(state, true);
-					} else {
-						row_window->impl_on_update(state);
-					}
-				} else {
-					row_window->set_visible(state, true);
-				}
-			} else {
-				row_window->set_visible(state, false);
-			}
-		}
-	}
-}
-
-template<class RowWinT, class RowConT>
-message_result listbox_element_base<RowWinT, RowConT>::on_scroll(sys::state& state, int32_t x, int32_t y, float amount, sys::key_modifiers mods) noexcept {
-	if(row_contents.size() > row_windows.size()) {
-		amount = is_reversed() ? -amount : amount;
-		list_scrollbar->update_raw_value(state, list_scrollbar->raw_value() + (amount < 0 ? 1 : -1));
-		state.ui_state.last_tooltip = nullptr; //force update of tooltip
-		update(state);
-		return message_result::consumed;
-	}
-	return message_result::unseen;
-}
-
-template<class RowWinT, class RowConT>
-void listbox_element_base<RowWinT, RowConT>::scroll_to_bottom(sys::state& state) {
-	uint32_t list_size = 0;
-	for(auto rc : row_contents) {
-		list_size++;
-	}
-	list_scrollbar->update_raw_value(state, list_size);
-	state.ui_state.last_tooltip = nullptr; //force update of tooltip
-	update(state);
-}
-
-
-template<class RowWinT, class RowConT>
-void listbox_element_base<RowWinT, RowConT>::on_create(sys::state& state) noexcept {
-	int16_t current_y = 0;
-	int16_t subwindow_y_size = 0;
-	while(current_y + subwindow_y_size <= base_data.size.y) {
-		auto ptr = make_element_by_type<RowWinT>(state, get_row_element_name());
-		row_windows.push_back(static_cast<RowWinT*>(ptr.get()));
-		int16_t offset = ptr->base_data.position.y;
-		ptr->base_data.position.y += current_y;
-		subwindow_y_size = ptr->base_data.size.y;
-		current_y += ptr->base_data.size.y + offset;
-		add_child_to_front(std::move(ptr));
-	}
-	auto ptr = make_element_by_type<standard_listbox_scrollbar<RowWinT, RowConT>>(state, "standardlistbox_slider");
-	list_scrollbar = static_cast<standard_listbox_scrollbar<RowWinT, RowConT>*>(ptr.get());
-	add_child_to_front(std::move(ptr));
-	list_scrollbar->scale_to_parent();
-
-	update(state);
-}
-
-template<class RowWinT, class RowConT>
-void listbox_element_base<RowWinT, RowConT>::render(sys::state& state, int32_t x, int32_t y) noexcept {
-	dcon::gfx_object_id gid = base_data.data.list_box.background_image;
-	if(gid) {
-		auto const& gfx_def = state.ui_defs.gfx[gid];
-		if(gfx_def.primary_texture_handle) {
-			if(gfx_def.get_object_type() == ui::object_type::bordered_rect) {
-				ogl::render_bordered_rect(state, get_color_modification(false, false, true), gfx_def.type_dependent, float(x), float(y),
-					float(base_data.size.x), float(base_data.size.y),
-					ogl::get_texture_handle(state, gfx_def.primary_texture_handle, gfx_def.is_partially_transparent()),
-					base_data.get_rotation(), gfx_def.is_vertically_flipped(),
-					state.world.locale_get_native_rtl(state.font_collection.get_current_locale()));
-			} else {
-				ogl::render_textured_rect(state, get_color_modification(false, false, true), float(x), float(y), float(base_data.size.x),
-					float(base_data.size.y),
-					ogl::get_texture_handle(state, gfx_def.primary_texture_handle, gfx_def.is_partially_transparent()),
-					base_data.get_rotation(), gfx_def.is_vertically_flipped(),
-					state.world.locale_get_native_rtl(state.font_collection.get_current_locale()));
-			}
-		}
-	}
-	container_base::render(state, x, y);
-}
-
-
-template<class RowConT>
-message_result listbox_row_element_base<RowConT>::get(sys::state& state, Cyto::Any& payload) noexcept {
-	if(payload.holds_type<RowConT>()) {
-		payload.emplace<RowConT>(content);
-		return message_result::consumed;
-	} else if(payload.holds_type<wrapped_listbox_row_content<RowConT>>()) {
-		content = any_cast<wrapped_listbox_row_content<RowConT>>(payload).content;
-		impl_on_update(state);
-		return message_result::consumed;
-	}
-	return message_result::unseen;
-}
-
-template<class RowWinT, class RowConT>
-void standard_listbox_scrollbar<RowWinT, RowConT>::on_value_change(sys::state& state, int32_t v) noexcept {
-	static_cast<listbox_element_base<RowWinT, RowConT>*>(parent)->update(state);
-}
 
 } // namespace ui

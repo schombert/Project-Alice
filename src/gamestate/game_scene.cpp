@@ -32,31 +32,17 @@ void switch_scene(sys::state& state, scene_id ui_scene) {
 
 		state.stored_map_mode = state.map_state.active_map_mode;
 		map_mode::set_map_mode(state, map_mode::mode::state_select);
-		state.set_selected_province(dcon::province_id{});
-
-		return;
-	case scene_id::in_game_national_identity_selector:
-		state.current_scene = national_identity_selector();
-
-		if (state.current_scene.id != scene_id::in_game_state_selector)
-			state.stored_map_mode = state.map_state.active_map_mode;
-		map_mode::set_map_mode(state, map_mode::mode::nation_identity_select);
-		state.set_selected_province(dcon::province_id{});
+		state.map_state.set_selected_province(dcon::province_id{});
 
 		return;
 
 	case scene_id::in_game_basic:
-		// Bring back remembered map mode we had before the selector
-		if(state.current_scene.id == scene_id::in_game_state_selector || state.current_scene.id == scene_id::in_game_national_identity_selector) {
+		if(state.current_scene.id == scene_id::in_game_state_selector) {
+			state.state_selection.reset();
 			map_mode::set_map_mode(state, state.stored_map_mode);
 		}
 
 		state.current_scene = basic_game();
-
-		return;
-
-	case scene_id::in_game_economy_viewer:
-		state.current_scene = economy_viewer_scene();
 
 		return;
 
@@ -130,41 +116,21 @@ void selected_units_control(
 	bool army_play = false;
 	//as opposed to queueing
 	bool reset_orders = (uint8_t(mod) & uint8_t(sys::key_modifiers::modifiers_shift)) == 0;
-
 	float volume = get_effects_volume(state);
-	if(reset_orders) {
-		for(auto a : state.selected_armies) {
-			if(command::can_move_or_stop_army(state, state.local_player_nation, a, target)) {
-				command::move_or_stop_army(state, state.local_player_nation, a, target, state.ui_state.selected_army_order);
-				army_play = true;
-			}
-			else {
-				fail = true;
-			}
-		}
-		for(auto a : state.selected_navies) {
-			if(command::can_move_retreat_or_stop_navy(state, state.local_player_nation, a, target)) {
-				command::move_retreat_or_stop_navy(state, state.local_player_nation, a, target);
-			} else {
-				fail = true;
-			}
+
+	for(auto a : state.selected_armies) {
+		if(command::can_move_army(state, nation, a, target).empty()) {
+			fail = true;
+		} else {
+			command::move_army(state, nation, a, target, reset_orders);
+			army_play = true;
 		}
 	}
-	else {
-		for(auto a : state.selected_armies) {
-			if(command::can_move_army(state, state.local_player_nation, a, target, false).empty()) {
-				fail = true;
-			} else {
-				command::move_army(state, state.local_player_nation, a, target, false, state.ui_state.selected_army_order);
-				army_play = true;
-			}
-		}
-		for(auto a : state.selected_navies) {
-			if(command::can_move_navy(state, state.local_player_nation, a, target, false).empty()) {
-				fail = true;
-			} else {
-				command::move_navy(state, state.local_player_nation, a, target, false);
-			}
+	for(auto a : state.selected_navies) {
+		if(command::can_move_navy(state, nation, a, target).empty()) {
+			fail = true;
+		} else {
+			command::move_navy(state, nation, a, target, reset_orders);
 		}
 	}
 
@@ -196,8 +162,19 @@ void open_diplomacy(
 void select_player_nation_from_selected_province(sys::state& state) {
 	auto owner = state.world.province_get_nation_from_province_ownership(state.map_state.selected_province);
 	if(owner) {
-
-		if(command::can_notify_player_picks_nation(state, state.local_player_nation, owner, state.local_player_id)) {
+		// On single player we simply set the local player nation
+		// on multiplayer we wait until we get a confirmation that we are
+		// allowed to pick the specified nation as no two players can get on
+		// a nation, at the moment
+		// TODO: Allow Co-op
+		if(state.network_mode == sys::network_mode_type::single_player) {
+			state.world.nation_set_is_player_controlled(state.local_player_nation, false);
+			state.local_player_nation = owner;
+			state.world.nation_set_is_player_controlled(state.local_player_nation, true);
+			if(state.ui_state.nation_picker) {
+				state.ui_state.nation_picker->impl_on_update(state);
+			}
+		} else if(command::can_notify_player_picks_nation(state, state.local_player_nation, owner)) {
 			command::notify_player_picks_nation(state, state.local_player_nation, owner);
 		}
 	}
@@ -207,12 +184,6 @@ void select_wargoal_state_from_selected_province(sys::state& state) {
 	auto prov = state.map_state.selected_province;
 	auto sdef = state.world.province_get_state_from_abstract_state_membership(prov);
 	state.state_select(sdef);
-}
-
-
-void select_national_identity_from_selected_province(sys::state& state) {
-	auto prov = state.map_state.selected_province;
-	state.national_identity_select(prov);
 }
 
 void send_selected_province_to_province_window(sys::state& state) {
@@ -248,15 +219,12 @@ void ui_rbutton(sys::state& state, sys::key_modifiers mod) {
 	);
 }
 void ui_lbutton(sys::state& state, sys::key_modifiers mod) {
-	auto result = state.ui_state.under_mouse->impl_on_lbutton_down(
+	state.ui_state.under_mouse->impl_on_lbutton_down(
 		state,
 		state.ui_state.relative_mouse_location.x,
 		state.ui_state.relative_mouse_location.y,
 		mod
 	);
-	if(result != ui::message_result::unseen) {
-		state.ui_state.set_focus_target(state, state.ui_state.under_mouse);
-	}
 	state.ui_state.left_mouse_hold_target = state.ui_state.under_mouse;
 }
 
@@ -304,11 +272,7 @@ void handle_lbutton_down_map_interaction(sys::state& state, int32_t x, int32_t y
 
 void on_rbutton_down(sys::state& state, int32_t x, int32_t y, sys::key_modifiers mod) {
 	// Lose focus on text
-	state.ui_state.set_focus_target(state, nullptr);
-
-	if(state.iui_state.over_ui) {
-		return;
-	}
+	state.ui_state.edit_target = nullptr;
 
 	bool under_mouse_belongs_on_map = belongs_on_map(state, state.ui_state.under_mouse);
 
@@ -323,17 +287,13 @@ void on_rbutton_down(sys::state& state, int32_t x, int32_t y, sys::key_modifiers
 
 void on_lbutton_down(sys::state& state, int32_t x, int32_t y, sys::key_modifiers mod) {
 	// Lose focus on text
-
-	if(state.iui_state.over_ui) {
-		return;
-	}
+	state.ui_state.edit_target = nullptr;
 
 	if(state.ui_state.under_mouse != nullptr) {
 		ui_lbutton(state, mod);
 		return;
 	}
 
-	state.ui_state.set_focus_target(state, nullptr);
 	handle_lbutton_down_map_interaction(state, x, y, mod);
 }
 
@@ -366,7 +326,6 @@ void on_lbutton_up_ui_click_hold_and_release(sys::state& state, int32_t x, int32
 	}
 }
 
-// Should be called only from the UI thread
 void deselect_units(sys::state& state) {
 	state.selected_armies.clear();
 	state.selected_navies.clear();
@@ -377,7 +336,7 @@ bool province_mid_point_is_in_selection(sys::state& state, int32_t x, int32_t y,
 	auto map_pos = state.map_state.normalize_map_coord(mid_point);
 	auto screen_size = glm::vec2{ float(state.x_size), float(state.y_size) };
 	glm::vec2 screen_pos;
-	if(state.map_state.map_to_screen(state, map_pos, screen_size, screen_pos, { 5.f, 5.f })) {
+	if(state.map_state.map_to_screen(state, map_pos, screen_size, screen_pos)) {
 		if(state.x_drag_start <= int32_t(screen_pos.x) && int32_t(screen_pos.x) <= x
 			&& state.y_drag_start <= int32_t(screen_pos.y) && int32_t(screen_pos.y) <= y) {
 			return true;
@@ -392,7 +351,7 @@ bool province_port_is_in_selection(sys::state& state, int32_t x, int32_t y, dcon
 	if(adj) {
 		auto id = adj.index();
 		auto& border = state.map_state.map_data.borders[id];
-		auto& vertex = state.map_state.map_data.border_vertices[border.start_index + border.count / 4];
+		auto& vertex = state.map_state.map_data.border_vertices[border.start_index + border.count / 2];
 
 		auto map_x = vertex.position.x;
 		auto map_y = vertex.position.y;
@@ -400,7 +359,7 @@ bool province_port_is_in_selection(sys::state& state, int32_t x, int32_t y, dcon
 		glm::vec2 map_pos(map_x, 1.0f - map_y);
 		auto screen_size = glm::vec2{ float(state.x_size), float(state.y_size) };
 		glm::vec2 screen_pos;
-		if(state.map_state.map_to_screen(state, map_pos, screen_size, screen_pos, { 5.f, 5.f })) {
+		if(state.map_state.map_to_screen(state, map_pos, screen_size, screen_pos)) {
 			if(state.x_drag_start <= int32_t(screen_pos.x)
 				&& int32_t(screen_pos.x) <= x
 				&& state.y_drag_start <= int32_t(screen_pos.y)
@@ -436,35 +395,37 @@ void select_units(sys::state& state, int32_t x, int32_t y, sys::key_modifiers mo
 	if((int32_t(sys::key_modifiers::modifiers_shift) & int32_t(mod)) == 0) {
 		deselect_units(state);
 	}
-	// Hide selected province
-	if(state.ui_state.province_window) {
-		state.ui_state.province_window->set_visible(state, false);
-		state.set_selected_province(dcon::province_id{}); //ensure we deselect from map too
-	}
 	if((int32_t(sys::key_modifiers::modifiers_ctrl) & int32_t(mod)) == 0) {
-		for(auto a : state.world.in_army) {
-			if(a.is_valid() && !a.get_navy_from_army_transport() && military::get_effective_unit_commander(state, a) == state.local_player_nation) {
-				if(army_is_in_selection(state, x, y, a)) {
-					state.select(a);
+		for(auto a : state.world.nation_get_army_control(state.local_player_nation)) {
+			if(!a.get_army().get_navy_from_army_transport() && !a.get_army().get_battle_from_army_battle_participation() && !a.get_army().get_is_retreating()) {
+				if(army_is_in_selection(state, x, y, a.get_army())) {
+					state.select(a.get_army());
 				}
 			}
 		}
 	}
-	for(auto a : state.world.in_navy) {
-		if(a.is_valid() && military::get_effective_unit_commander(state, a) == state.local_player_nation) {
-			if(navy_is_in_selection(state, x, y, a)) {
-				state.select(a);
+	for(auto a : state.world.nation_get_navy_control(state.local_player_nation)) {
+		if(!a.get_navy().get_battle_from_navy_battle_participation() && !a.get_navy().get_is_retreating()) {
+			if(navy_is_in_selection(state, x, y, a.get_navy())) {
+				state.select(a.get_navy());
 			}
 		}
 	}
 	if(!state.selected_armies.empty() && !state.selected_navies.empty()) {
 		state.selected_navies.clear();
 	}
-	// Play selection sound effect
-	if(!state.selected_armies.empty()) {
-		sound::play_effect(state, sound::get_army_select_sound(state), get_effects_volume(state));
-	} else {
-		sound::play_effect(state, sound::get_navy_select_sound(state), get_effects_volume(state));
+	// Hide province upon selecting multiple armies / navies :)
+	if(!state.selected_armies.empty() || !state.selected_navies.empty()) {
+		if(state.ui_state.province_window) {
+			state.ui_state.province_window->set_visible(state, false);
+			state.map_state.set_selected_province(dcon::province_id{}); //ensure we deselect from map too
+		}
+		// Play selection sound effect
+		if(!state.selected_armies.empty()) {
+			sound::play_effect(state, sound::get_army_select_sound(state), get_effects_volume(state));
+		} else {
+			sound::play_effect(state, sound::get_navy_select_sound(state), get_effects_volume(state));
+		}
 	}
 	state.game_state_updated.store(true, std::memory_order_release);
 }
@@ -477,8 +438,7 @@ void handle_drag_stop(sys::state& state, int32_t x, int32_t y, sys::key_modifier
 	state.ui_state.scrollbar_timer = 0;
 	if(state.ui_state.under_mouse != nullptr || !state.drag_selecting) {
 		state.drag_selecting = false;
-		if(state.ui_state.edit_target_internal == nullptr)
-			window::change_cursor(state, window::cursor_type::normal);
+		window::change_cursor(state, window::cursor_type::normal);
 	} else if(insignificant_movement) {
 		// we assume that user wanted to click
 		state.drag_selecting = false;
@@ -507,7 +467,7 @@ void on_lbutton_up(sys::state& state, int32_t x, int32_t y, sys::key_modifiers m
 
 	on_lbutton_up_map(state, x, y, mod);
 
-	if(!state.ui_state.under_mouse && !state.iui_state.over_ui) {
+	if(!state.ui_state.under_mouse) {		
 		state.current_scene.lbutton_up(state);
 	}
 
@@ -525,7 +485,7 @@ void on_lbutton_up(sys::state& state, int32_t x, int32_t y, sys::key_modifiers m
 
 sys::virtual_key replace_keycodes_map_movement(sys::state& state, sys::virtual_key keycode, sys::key_modifiers mod) {
 	//Emulating autohotkey
-	if(!state.ui_state.edit_target_internal && state.user_settings.wasd_for_map_movement) {
+	if(!state.ui_state.edit_target && state.user_settings.wasd_for_map_movement) {
 		if(keycode == sys::virtual_key::W)
 			return sys::virtual_key::UP;
 		else if(keycode == sys::virtual_key::A)
@@ -567,22 +527,7 @@ void state_selector_hotkeys(sys::state& state, sys::virtual_key keycode, sys::ke
 	if(state.ui_state.select_states_legend->impl_on_key_down(state, keycode, mod) != ui::message_result::consumed) {
 		state.map_state.on_key_down(keycode, mod);
 		if(keycode == sys::virtual_key::ESCAPE) {
-			if(state.state_selection) {
-				state.state_selection->on_cancel(state);
-			}
-			switch_scene(state, scene_id::in_game_basic);
-			state.ui_state.root->impl_on_update(state);
-		}
-	}
-}
-
-void nation_identity_selector_hotkeys(sys::state& state, sys::virtual_key keycode, sys::key_modifiers mod) {
-	if(state.ui_state.select_national_identity_root->impl_on_key_down(state, keycode, mod) != ui::message_result::consumed) {
-		state.map_state.on_key_down(keycode, mod);
-		if(keycode == sys::virtual_key::ESCAPE) {
-			if(state.national_identity_selection) {
-				state.national_identity_selection->on_cancel(state);
-			}
+			state.state_selection->on_cancel(state);
 			switch_scene(state, scene_id::in_game_basic);
 			state.ui_state.root->impl_on_update(state);
 		}
@@ -644,17 +589,6 @@ void military_screen_hotkeys(sys::state& state, sys::virtual_key keycode, sys::k
 	}
 }
 
-void economy_screen_hotkeys(sys::state& state, sys::virtual_key keycode, sys::key_modifiers mod) {
-	if(state.ui_state.select_states_legend->impl_on_key_down(state, keycode, mod) != ui::message_result::consumed) {
-		state.map_state.on_key_down(keycode, mod);
-		if(keycode == sys::virtual_key::ESCAPE) {
-			state.iui_state.over_ui = false;
-			switch_scene(state, scene_id::in_game_basic);
-			state.ui_state.root->impl_on_update(state);
-		}
-	}
-}
-
 void handle_escape_basic(sys::state& state, sys::virtual_key keycode, sys::key_modifiers mod) {
 	if(state.ui_state.console_window->is_visible()) {
 		ui::console_window::show_toggle(state);
@@ -686,11 +620,7 @@ void in_game_hotkeys(sys::state& state, sys::virtual_key keycode, sys::key_modif
 		} else if(keycode == sys::virtual_key::TAB) {
 			ui::open_chat_window(state);
 		} else if(keycode == sys::virtual_key::Z && state.ui_state.ctrl_held_down) {
-			// Battleplanner scene hotkey
 			switch_scene(state, scene_id::in_game_military);
-		} else if(keycode == sys::virtual_key::N && state.ui_state.ctrl_held_down) {
-			// Economy scene hotkey
-			switch_scene(state, scene_id::in_game_economy_viewer);
 		} else if(keycode == sys::virtual_key::NUMPAD1 || keycode == sys::virtual_key::NUM_1) {
 			ctrl_group = 1;
 		} else if(keycode == sys::virtual_key::NUMPAD2 || keycode == sys::virtual_key::NUM_2) {
@@ -763,19 +693,17 @@ void do_nothing_hotkeys(sys::state& state, sys::virtual_key keycode, sys::key_mo
 
 
 void on_key_down(sys::state& state, sys::virtual_key keycode, sys::key_modifiers mod) {
-	if(state.ui_state.edit_target_internal && keycode != sys::virtual_key::ESCAPE) {
-		state.ui_state.edit_target_internal->impl_on_key_down(state, keycode, mod);
+	keycode = replace_keycodes(state, keycode, mod);
+	if(state.ui_state.edit_target) {
+		state.ui_state.edit_target->impl_on_key_down(state, keycode, mod);
 	} else {
-		keycode = replace_keycodes(state, keycode, mod);
 		state.current_scene.handle_hotkeys(state, keycode, mod);
 	}
 }
 
 void console_log_other(sys::state& state, std::string_view message) {
 	auto msg = std::string(message);
-	auto dt = state.current_date.to_ymd(state.start_date);
-	auto dtstr = std::to_string(dt.year) + "." + std::to_string(dt.month) + "." + std::to_string(dt.day);
-	msg = "" + std::string(state.network_state.nickname.to_string_view()) + "|" + dtstr + "| " + msg;
+	msg = "{" + std::string(state.network_state.nickname.to_string_view()) + "} " + msg;
 #ifdef _WIN32
 	OutputDebugStringA(msg.c_str());
 	OutputDebugStringA("\n");
@@ -824,79 +752,10 @@ void render_ui_selection_screen(sys::state& state) {
 }
 
 void render_ui_ingame(sys::state& state) {
-	state.iui_state.frame_start(state);
 	if(state.ui_state.tl_chat_list) {
-		state.ui_state.root->move_child_to_back(state.ui_state.tl_chat_list);
+		state.ui_state.root->move_child_to_front(state.ui_state.tl_chat_list);
 	}
 	if(state.map_state.get_zoom() > map::zoom_close) {
-		glEnable(GL_BLEND);
-		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-		glUseProgram(state.open_gl.ui_shader_program);
-		glUniform1i(state.open_gl.ui_shader_texture_sampler_uniform, 0);
-		glUniform1i(state.open_gl.ui_shader_secondary_texture_sampler_uniform, 1);
-		glUniform1f(state.open_gl.ui_shader_screen_width_uniform, float(state.x_size) / state.user_settings.ui_scale);
-		glUniform1f(state.open_gl.ui_shader_screen_height_uniform, float(state.y_size) / state.user_settings.ui_scale);
-		glUniform1f(state.open_gl.ui_shader_gamma_uniform, state.user_settings.gamma);
-		glViewport(0, 0, state.x_size, state.y_size);
-		glDepthRange(-1.0f, 1.0f);
-
-		iui::rect label_rect{ 0.f, 0.f, state.iui_state.map_label.w * 2.f, state.iui_state.map_label.h * 1.5f };
-		iui::rect label_text_rect = label_rect;
-		iui::shrink(label_text_rect, 2.f);
-		auto screen_size = glm::vec2(state.x_size, state.y_size) / state.user_settings.ui_scale;
-
-		if(state.map_state.active_map_mode == map_mode::mode::admin) {
-			state.world.for_each_nation([&](auto nid) {
-				auto capital = state.world.nation_get_capital(nid);
-				auto& midpoint = state.world.province_get_mid_point(capital);
-				auto map_pos = state.map_state.normalize_map_coord(midpoint);
-				glm::vec2 screen_pos{};
-				if(!state.map_state.map_to_screen(state, map_pos, screen_size, screen_pos, { 200.f, 200.f })) {
-					return;
-				}
-				screen_pos.y += 40.f;
-				iui::move_to(
-					label_rect,
-					screen_pos.x - label_rect.w / 2.f, screen_pos.y - label_rect.h / 2.f
-				);
-				iui::move_to(
-					label_text_rect,
-					screen_pos.x - label_text_rect.w / 2.f, screen_pos.y - label_text_rect.h / 2.f + 2.f
-				);
-				state.iui_state.panel_textured(state, label_rect, state.iui_state.map_label.texture_handle);
-				state.iui_state.localized_string(
-					state, capital.id.index(),
-					label_text_rect,
-					text::produce_simple_string(state, state.world.province_get_name(capital))
-				);
-			});
-
-			state.world.for_each_administration([&](auto aid) {
-				auto capital = state.world.administration_get_capital(aid);
-				auto& midpoint = state.world.province_get_mid_point(capital);
-				auto map_pos = state.map_state.normalize_map_coord(midpoint);
-				glm::vec2 screen_pos{};
-				if(!state.map_state.map_to_screen(state, map_pos, screen_size, screen_pos, { 200.f, 200.f })) {
-					return;
-				}
-				screen_pos.y += 40.f;
-				iui::move_to(
-					label_rect,
-					screen_pos.x - label_rect.w / 2.f, screen_pos.y - label_rect.h / 2.f
-				);
-				iui::move_to(
-					label_text_rect,
-					screen_pos.x - label_text_rect.w / 2.f, screen_pos.y - label_text_rect.h / 2.f + 2.f
-				);
-				state.iui_state.panel_textured(state, label_rect, state.iui_state.map_label.texture_handle);
-				state.iui_state.localized_string(
-					state, capital.id.index(),
-					label_text_rect,
-					text::produce_simple_string(state, state.world.province_get_name(capital))
-				);
-			});
-		}
-
 		if(!state.ui_state.ctrl_held_down) {
 			if(state.ui_state.rgos_root
 			&& (state.map_state.active_map_mode == map_mode::mode::rgo_output
@@ -911,8 +770,6 @@ void render_ui_ingame(sys::state& state) {
 			state.ui_state.province_details_root->impl_render(state, 0, 0);
 		}
 	}
-
-	state.iui_state.frame_end();
 }
 
 ui::mouse_probe recalculate_mouse_probe_identity(sys::state& state, ui::mouse_probe mouse_probe, ui::mouse_probe tooltip_probe) {
@@ -1038,13 +895,13 @@ void clean_up_selected_armies_and_navies(sys::state& state) {
 		}
 	} else {
 		for(auto i = state.selected_armies.size(); i-- > 0; ) {
-			if(!state.world.army_is_valid(state.selected_armies[i]) || military::get_effective_unit_commander(state, state.selected_armies[i]) != state.local_player_nation) {
+			if(!state.world.army_is_valid(state.selected_armies[i]) || state.world.army_get_controller_from_army_control(state.selected_armies[i]) != state.local_player_nation) {
 				state.selected_armies[i] = state.selected_armies.back();
 				state.selected_armies.pop_back();
 			}
 		}
 		for(auto i = state.selected_navies.size(); i-- > 0; ) {
-			if(!state.world.navy_is_valid(state.selected_navies[i]) || military::get_effective_unit_commander(state, state.selected_navies[i]) != state.local_player_nation) {
+			if(!state.world.navy_is_valid(state.selected_navies[i]) || state.world.navy_get_controller_from_navy_control(state.selected_navies[i]) != state.local_player_nation) {
 				state.selected_navies[i] = state.selected_navies.back();
 				state.selected_navies.pop_back();
 			}
@@ -1087,7 +944,6 @@ void update_army_group_selection_ui(sys::state& state) {
 }
 
 void update_unit_selection_ui(sys::state& state) {
-	// Change window visibility and pass unit ids down.
 	if(state.selected_armies.size() + state.selected_navies.size() > 1) {
 		state.ui_state.multi_unit_selection_window->set_visible(state, true);
 		state.ui_state.army_status_window->set_visible(state, false);
@@ -1166,11 +1022,6 @@ void generic_map_scene_update(sys::state& state) {
 	state.map_state.map_data.update_borders(state);
 }
 
-void economy_scene_update(sys::state& state) {
-	ui::close_expired_event_windows(state);
-	economy_viewer::update(state);
-}
-
 void open_chat_during_game(sys::state& state) {
 	ui::open_chat_during_game(state);
 }
@@ -1231,16 +1082,8 @@ ui::element_base* root_game_battleplanner_unit_selection(sys::state& state) {
 	return state.ui_state.army_group_selector_root.get();
 }
 
-ui::element_base* root_game_economy_viewer(sys::state& state) {
-	return state.ui_state.economy_viewer_root.get();
-}
-
 ui::element_base* root_game_wargoal_state_selection(sys::state& state) {
 	return state.ui_state.select_states_legend.get();
-}
-
-ui::element_base* root_game_national_identity_selection(sys::state& state) {
-	return state.ui_state.select_national_identity_root.get();
 }
 
 }

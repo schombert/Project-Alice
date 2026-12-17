@@ -261,17 +261,6 @@ void map_mouse_edge_scrolling::button_action(sys::state& state) noexcept {
 bool map_mouse_edge_scrolling::is_active(sys::state& state) noexcept {
 	return state.user_settings.mouse_edge_scrolling;
 }
-
-
-void disband_confirmation_checkbox::button_action(sys::state& state) noexcept {
-	state.user_settings.unit_disband_confirmation = !state.user_settings.unit_disband_confirmation;
-	send(state, parent, notify_setting_update{});
-
-}
-bool disband_confirmation_checkbox::is_active(sys::state& state) noexcept {
-	return state.user_settings.unit_disband_confirmation;
-}
-
 void tooltip_mode_checkbox::button_action(sys::state& state) noexcept {
 	state.user_settings.bind_tooltip_mouse = !state.user_settings.bind_tooltip_mouse;
 	send(state, parent, notify_setting_update{});
@@ -315,6 +304,19 @@ void zoom_speed_scrollbar::on_update(sys::state& state) noexcept {
 	update_raw_value(state, int32_t(state.user_settings.zoom_speed));
 }
 
+void fow_checkbox::on_create(sys::state& state) noexcept {
+	checkbox_button::on_create(state);
+	disabled = (state.network_mode != sys::network_mode_type::single_player);
+}
+bool fow_checkbox::is_active(sys::state& state) noexcept {
+	return state.user_settings.fow_enabled;
+}
+void fow_checkbox::button_action(sys::state& state) noexcept {
+	state.user_settings.fow_enabled = !state.user_settings.fow_enabled;
+	state.map_state.map_data.update_fog_of_war(state);
+	send(state, parent, notify_setting_update{});
+}
+
 bool render_models_checkbox::is_active(sys::state& state) noexcept {
 	return state.user_settings.render_models;
 }
@@ -337,7 +339,6 @@ bool railroad_checkbox::is_active(sys::state& state) noexcept {
 void railroad_checkbox::button_action(sys::state& state) noexcept {
 	state.user_settings.railroads_enabled = !state.user_settings.railroads_enabled;
 	state.railroad_built.store(true, std::memory_order::release);
-	state.sprawl_update_requested.store(true, std::memory_order::release);
 	send(state, parent, notify_setting_update{});
 }
 
@@ -547,37 +548,6 @@ void color_blind_display::on_update(sys::state& state) noexcept {
 		break;
 	case sys::color_blind_mode::achroma:
 		set_text(state, text::produce_simple_string(state, "color_blind_mode_achroma"));
-		break;
-	default:
-		set_text(state, "???");
-		break;
-	}
-}
-
-void graphics_left::button_action(sys::state& state) noexcept {
-	auto index = uint8_t(state.user_settings.graphics_mode);
-	if(index > 0) {
-		state.user_settings.graphics_mode = sys::graphics_mode(index - 1);
-		send(state, parent, notify_setting_update{});
-	}
-}
-void graphics_right::button_action(sys::state& state) noexcept {
-	auto index = uint8_t(state.user_settings.graphics_mode);
-	if(index + 1 < (uint8_t)sys::graphics_mode::total) {
-		state.user_settings.graphics_mode = sys::graphics_mode(index + 1);
-		send(state, parent, notify_setting_update{});
-	}
-}
-void graphics_display::on_update(sys::state& state) noexcept {
-	switch(state.user_settings.graphics_mode) {
-	case sys::graphics_mode::ugly:
-		set_text(state, text::produce_simple_string(state, "graphics_details_0"));
-		break;
-	case sys::graphics_mode::classic:
-		set_text(state, text::produce_simple_string(state, "graphics_details_1"));
-		break;
-	case sys::graphics_mode::modern:
-		set_text(state, text::produce_simple_string(state, "graphics_details_2"));
 		break;
 	default:
 		set_text(state, "???");

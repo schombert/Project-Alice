@@ -3,7 +3,6 @@
 #include "simple_fs.hpp"
 #include "fonts.hpp"
 #include "bmfont.hpp"
-#include "gui_element_base.hpp"
 
 namespace ogl {
 
@@ -125,13 +124,6 @@ void load_special_icons(sys::state& state) {
 		state.open_gl.cross_icon_tex = GLuint(ogl::SOIL_direct_load_DDS_from_memory(reinterpret_cast<uint8_t const*>(content.data),
 				content.file_size, size_x, size_y, ogl::SOIL_FLAG_TEXTURE_REPEATS));
 	}
-	auto cross_desat_dds = simple_fs::open_file(assets_dir, NATIVE("trigger_not_desaturated.dds"));
-	if(cross_desat_dds) {
-		auto content = simple_fs::view_contents(*cross_desat_dds);
-		uint32_t size_x, size_y;
-		state.open_gl.cross_desaturated_icon_tex = GLuint(ogl::SOIL_direct_load_DDS_from_memory(reinterpret_cast<uint8_t const*>(content.data),
-				content.file_size, size_x, size_y, ogl::SOIL_FLAG_TEXTURE_REPEATS));
-	}
 	auto cb_cross_dds = simple_fs::open_file(assets_dir, NATIVE("trigger_not_cb.dds"));
 	if(cb_cross_dds) {
 		auto content = simple_fs::view_contents(*cb_cross_dds);
@@ -144,13 +136,6 @@ void load_special_icons(sys::state& state) {
 		auto content = simple_fs::view_contents(*checkmark_dds);
 		uint32_t size_x, size_y;
 		state.open_gl.checkmark_icon_tex = GLuint(ogl::SOIL_direct_load_DDS_from_memory(
-				reinterpret_cast<uint8_t const*>(content.data), content.file_size, size_x, size_y, ogl::SOIL_FLAG_TEXTURE_REPEATS));
-	}
-	auto checkmark_desat_dds = simple_fs::open_file(assets_dir, NATIVE("trigger_yes_desaturated.dds"));
-	if(checkmark_desat_dds) {
-		auto content = simple_fs::view_contents(*checkmark_desat_dds);
-		uint32_t size_x, size_y;
-		state.open_gl.checkmark_desaturated_icon_tex = GLuint(ogl::SOIL_direct_load_DDS_from_memory(
 				reinterpret_cast<uint8_t const*>(content.data), content.file_size, size_x, size_y, ogl::SOIL_FLAG_TEXTURE_REPEATS));
 	}
 
@@ -192,49 +177,6 @@ std::string_view framebuffer_error(GLenum e) {
 		break;
 	}
 	return "???";
-}
-
-void initialize_framebuffer_for_province_indices(sys::state& state, int32_t size_x, int32_t size_y) {
-	if(!size_x || !size_y)
-		return;
-	// prepare textures for rendering
-	glGenTextures(1, &state.open_gl.province_map_rendertexture);
-	glBindTexture(GL_TEXTURE_2D, state.open_gl.province_map_rendertexture);
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, size_x, size_y, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-
-	glGenRenderbuffers(1, &state.open_gl.province_map_depthbuffer);
-	glBindRenderbuffer(GL_RENDERBUFFER, state.open_gl.province_map_depthbuffer);
-	glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, size_x, size_y);
-
-	// framebuffer
-	glGenFramebuffers(1, &state.open_gl.province_map_framebuffer);
-	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, state.open_gl.province_map_framebuffer);
-	glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, state.open_gl.province_map_rendertexture, 0);
-	glFramebufferRenderbuffer(GL_DRAW_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, state.open_gl.province_map_depthbuffer);
-
-	// drawbuffers
-	GLenum DrawBuffers[1] = { GL_COLOR_ATTACHMENT0 };
-	glDrawBuffers(1, DrawBuffers);
-
-	auto check = glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER);
-
-	if(check != GL_FRAMEBUFFER_COMPLETE) {
-		state.console_log(ogl::framebuffer_error(check));
-	} else {
-		state.console_log("provincial framebuffer is ready");
-	}
-}
-
-void deinitialize_framebuffer_for_province_indices(sys::state& state) {
-	if(state.open_gl.province_map_rendertexture)
-		glDeleteTextures(1, &state.open_gl.province_map_rendertexture);
-	if(state.open_gl.province_map_depthbuffer)
-		glDeleteRenderbuffers(1, &state.open_gl.province_map_depthbuffer);
-	if(state.open_gl.province_map_framebuffer)
-		glDeleteFramebuffers(1, &state.open_gl.province_map_framebuffer);
-	//state.console_log(ogl::opengl_get_error_name(glGetError()));
 }
 
 void initialize_msaa(sys::state& state, int32_t size_x, int32_t size_y) {
@@ -327,7 +269,7 @@ void deinitialize_msaa(sys::state& state) {
 	if(state.open_gl.msaa_texture)
 		glDeleteTextures(1, &state.open_gl.msaa_texture);
 	if(state.open_gl.msaa_interbuffer)
-		glDeleteFramebuffers(1, &state.open_gl.msaa_interbuffer);
+		glDeleteFramebuffers(1, &state.open_gl.msaa_framebuffer);
 	if(state.open_gl.msaa_rbo)
 		glDeleteRenderbuffers(1, &state.open_gl.msaa_rbo);
 	if(state.open_gl.msaa_texcolorbuffer)
@@ -352,20 +294,34 @@ void initialize_opengl(sys::state& state) {
 	load_shaders(state); // create shaders
 	load_global_squares(state); // create various squares to drive the shaders with
 
+	state.flag_type_map.resize(size_t(culture::flag_type::count), 0);
+	// Create the remapping for flags
+	state.world.for_each_national_identity([&](dcon::national_identity_id ident_id) {
+		auto fat_id = dcon::fatten(state.world, ident_id);
+		auto nat_id = fat_id.get_nation_from_identity_holder().id;
+		for(auto gov_id : state.world.in_government_type) {
+			state.flag_types.push_back(culture::flag_type(gov_id.get_flag()));
+		}
+	});
+	// Eliminate duplicates
+	std::sort(state.flag_types.begin(), state.flag_types.end());
+	state.flag_types.erase(std::unique(state.flag_types.begin(), state.flag_types.end()), state.flag_types.end());
+
+	// Automatically assign texture offsets to the flag_types
+	auto id = 0;
+	for(auto type : state.flag_types)
+		state.flag_type_map[uint32_t(type)] = uint8_t(id++);
+	assert(state.flag_type_map[0] == 0); // default_flag
+
 	// Allocate textures for the flags
 	state.open_gl.asset_textures.resize(
-		state.ui_defs.textures.size()
-		+ (state.world.national_identity_size() + 1)
-		* state.world.government_flag_size()
-	);
+			state.ui_defs.textures.size() + (state.world.national_identity_size() + 1) * state.flag_types.size());
 
 	state.map_state.load_map(state);
 
 	load_special_icons(state);
 
 	initialize_msaa(state, window::creation_parameters().size_x, window::creation_parameters().size_y);
-
-	initialize_framebuffer_for_province_indices(state, window::creation_parameters().size_x, window::creation_parameters().size_y);
 }
 
 static const GLfloat global_square_data[] = {
@@ -582,44 +538,16 @@ void bind_vertices_by_rotation(sys::state const& state, ui::rotation r, bool fli
 	}
 }
 
-void render_colored_rect(
-	sys::state const& state,
-	float x, float y, float width, float height,
-	float red, float green, float blue,
-	ui::rotation r, bool flipped, bool rtl
-) {
+void render_simple_rect(sys::state const& state, float x, float y, float width, float height, ui::rotation r, bool flipped, bool rtl) {
 	glBindVertexArray(state.open_gl.global_square_vao);
 	bind_vertices_by_rotation(state, r, flipped, rtl);
 	glUniform4f(state.open_gl.ui_shader_d_rect_uniform, x, y, width, height);
-	GLuint subroutines[2] = { map_color_modification_to_index(color_modification::none), parameters::solid_color };
+	GLuint subroutines[2] = { map_color_modification_to_index(color_modification::none), parameters::linegraph_color };
 	glUniform2ui(state.open_gl.ui_shader_subroutines_index_uniform, subroutines[0], subroutines[1]);
-	glUniform3f(state.open_gl.ui_shader_inner_color_uniform, red, green, blue);
 	//glUniformSubroutinesuiv(GL_FRAGMENT_SHADER, 2, subroutines); // must set all subroutines in one call
 	glLineWidth(2.0f);
-	glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
-}
-
-void render_alpha_colored_rect(
-	sys::state const& state,
-	float x, float y, float width, float height,
-	float red, float green, float blue, float alpha
-) {
-	glBindVertexArray(state.open_gl.global_square_vao);
-	glBindVertexBuffer(0, state.open_gl.global_square_buffer, 0, sizeof(GLfloat) * 4);
-	glUniform4f(state.open_gl.ui_shader_d_rect_uniform, x, y, width, height);
-	GLuint subroutines[2] = { map_color_modification_to_index(color_modification::none), parameters::alpha_color };
-	glUniform2ui(state.open_gl.ui_shader_subroutines_index_uniform, subroutines[0], subroutines[1]);
-	glUniform3f(state.open_gl.ui_shader_inner_color_uniform, red, green, blue);
-	glUniform1f(state.open_gl.ui_shader_border_size_uniform, alpha);
-	//glUniformSubroutinesuiv(GL_FRAGMENT_SHADER, 2, subroutines); // must set all subroutines in one call
-	glLineWidth(2.0f);
-	glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
-}
-
-void render_simple_rect(sys::state const& state, float x, float y, float width, float height, ui::rotation r, bool flipped, bool rtl) {
-	render_colored_rect(
-		state, x, y, width, height, 1.0f, 1.0f, 1.0f, r, flipped, rtl
-	);
+	glUniform3f(state.open_gl.ui_shader_inner_color_uniform, 1.f, 0.f, 0.f);
+	glDrawArrays(GL_LINE_STRIP, 0, 4);
 }
 
 void render_textured_rect(sys::state const& state, color_modification enabled, float x, float y, float width, float height,
@@ -656,28 +584,6 @@ void render_textured_rect_direct(sys::state const& state, float x, float y, floa
 	//glUniformSubroutinesuiv(GL_FRAGMENT_SHADER, 2, subroutines); // must set all subroutines in one call
 
 	glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
-}
-
-void render_ui_mesh(
-	sys::state const& state,
-	color_modification enabled,
-	float x, float y,
-	float width, float height,
-	generic_ui_mesh_triangle_strip& mesh,
-	data_texture& t
-) {
-	glBindVertexArray(state.open_gl.global_square_vao);
-
-	mesh.bind_buffer();
-
-	glActiveTexture(GL_TEXTURE0);
-	glBindTexture(GL_TEXTURE_2D, t.handle());
-
-	glUniform4f(state.open_gl.ui_shader_d_rect_uniform, x, y, width, height);
-	GLuint subroutines[2] = { map_color_modification_to_index(enabled), parameters::triangle_strip };
-	glUniform2ui(state.open_gl.ui_shader_subroutines_index_uniform, subroutines[0], subroutines[1]);
-
-	glDrawArrays(GL_TRIANGLE_STRIP, 0, static_cast<GLsizei>(mesh.count));
 }
 
 void render_linegraph(sys::state const& state, color_modification enabled, float x, float y, float width, float height,
@@ -732,29 +638,6 @@ void render_linegraph(sys::state const& state, color_modification enabled, float
 	glDrawArrays(GL_LINE_STRIP, 0, static_cast<GLsizei>(l.count));
 }
 
-void render_linegraph(sys::state const& state, color_modification enabled, float x, float y, float width, float height, float r, float g, float b, float a, lines& l) {
-	glBindVertexArray(state.open_gl.global_square_vao);
-
-	l.bind_buffer();
-
-	glUniform4f(state.open_gl.ui_shader_d_rect_uniform, x, y, width, height);
-	GLuint subroutines[2] = { map_color_modification_to_index(enabled), parameters::linegraph_acolor };
-	glUniform2ui(state.open_gl.ui_shader_subroutines_index_uniform, subroutines[0], subroutines[1]);
-	//glUniformSubroutinesuiv(GL_FRAGMENT_SHADER, 2, subroutines); // must set all subroutines in one call
-
-	glUniform1f(state.open_gl.ui_shader_border_size_uniform, a);
-
-	if(state.user_settings.color_blind_mode != sys::color_blind_mode::none
-	&& state.user_settings.color_blind_mode != sys::color_blind_mode::achroma) {
-		glLineWidth(2.0f + 2.0f * state.user_settings.ui_scale);
-		glUniform3f(state.open_gl.ui_shader_inner_color_uniform, 0.f, 0.f, 0.f);
-		glDrawArrays(GL_LINE_STRIP, 0, static_cast<GLsizei>(l.count));
-	}
-	glLineWidth(2.0f * state.user_settings.ui_scale);
-	glUniform3f(state.open_gl.ui_shader_inner_color_uniform, r, g, b);
-	glDrawArrays(GL_LINE_STRIP, 0, static_cast<GLsizei>(l.count));
-}
-
 void render_barchart(sys::state const& state, color_modification enabled, float x, float y, float width, float height,
 		data_texture& t, ui::rotation r, bool flipped, bool rtl) {
 	glBindVertexArray(state.open_gl.global_square_vao);
@@ -789,22 +672,7 @@ void render_piechart(sys::state const& state, color_modification enabled, float 
 
 	glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
 }
-void render_stripchart(sys::state const& state, color_modification enabled, float x, float y, float sizex, float sizey, data_texture& t) {
-	glBindVertexArray(state.open_gl.global_square_vao);
 
-	glBindVertexBuffer(0, state.open_gl.global_square_buffer, 0, sizeof(GLfloat) * 4);
-
-	glUniform4f(state.open_gl.ui_shader_d_rect_uniform, x, y, sizex, sizey);
-
-	glActiveTexture(GL_TEXTURE0);
-	glBindTexture(GL_TEXTURE_2D, t.handle());
-
-	GLuint subroutines[2] = { map_color_modification_to_index(enabled), parameters::stripchart };
-	glUniform2ui(state.open_gl.ui_shader_subroutines_index_uniform, subroutines[0], subroutines[1]);
-	//glUniformSubroutinesuiv(GL_FRAGMENT_SHADER, 2, subroutines); // must set all subroutines in one call
-
-	glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
-}
 void render_bordered_rect(sys::state const& state, color_modification enabled, float border_size, float x, float y, float width,
 		float height, GLuint texture_handle, ui::rotation r, bool flipped, bool rtl) {
 	glBindVertexArray(state.open_gl.global_square_vao);
@@ -821,33 +689,6 @@ void render_bordered_rect(sys::state const& state, color_modification enabled, f
 	glUniform2ui(state.open_gl.ui_shader_subroutines_index_uniform, subroutines[0], subroutines[1]);
 	//glUniformSubroutinesuiv(GL_FRAGMENT_SHADER, 2, subroutines); // must set all subroutines in one call
 
-	glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
-}
-
-
-void render_rect_with_repeated_border(sys::state const& state, color_modification enabled, float grid_size, float x, float y, float width,
-		float height, GLuint texture_handle, ui::rotation r, bool flipped, bool rtl) {
-	glBindVertexArray(state.open_gl.global_square_vao);
-	bind_vertices_by_rotation(state, r, flipped, rtl);
-	glUniform4f(state.open_gl.ui_shader_d_rect_uniform, x, y, width, height);
-	glUniform1f(state.open_gl.ui_shader_border_size_uniform, grid_size);
-	glActiveTexture(GL_TEXTURE0);
-	glBindTexture(GL_TEXTURE_2D, texture_handle);
-	GLuint subroutines[2] = { map_color_modification_to_index(enabled), parameters::border_repeat };
-	glUniform2ui(state.open_gl.ui_shader_subroutines_index_uniform, subroutines[0], subroutines[1]);
-	glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
-}
-
-void render_rect_with_repeated_corner(sys::state const& state, color_modification enabled, float grid_size, float x, float y, float width,
-		float height, GLuint texture_handle, ui::rotation r, bool flipped, bool rtl) {
-	glBindVertexArray(state.open_gl.global_square_vao);
-	bind_vertices_by_rotation(state, r, flipped, rtl);
-	glUniform4f(state.open_gl.ui_shader_d_rect_uniform, x, y, width, height);
-	glUniform1f(state.open_gl.ui_shader_border_size_uniform, grid_size);
-	glActiveTexture(GL_TEXTURE0);
-	glBindTexture(GL_TEXTURE_2D, texture_handle);
-	GLuint subroutines[2] = { map_color_modification_to_index(enabled), parameters::corner_repeat };
-	glUniform2ui(state.open_gl.ui_shader_subroutines_index_uniform, subroutines[0], subroutines[1]);
 	glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
 }
 
@@ -987,7 +828,7 @@ GLuint get_flag_texture_handle_from_tag(sys::state& state, const char tag[3]) {
 	}
 	auto fat_id = dcon::fatten(state.world, ident);
 	auto nation = fat_id.get_nation_from_identity_holder();
-	dcon::government_flag_id flag_type{};
+	culture::flag_type flag_type = culture::flag_type{};
 	if(bool(nation.id) && nation.get_owned_province_count() != 0) {
 		flag_type = culture::get_current_flag_type(state, nation.id);
 	} else {
@@ -1015,7 +856,7 @@ void render_text_icon(sys::state& state, text::embedded_icon ico, float x, float
 
 	bind_vertices_by_rotation(state, ui::rotation::upright, false, false);
 	glActiveTexture(GL_TEXTURE0);
-
+	
 	switch(ico) {
 	case text::embedded_icon::army:
 		scale = 1.3f;
@@ -1037,18 +878,6 @@ void render_text_icon(sys::state& state, text::embedded_icon ico, float x, float
 		glBindTexture(GL_TEXTURE_2D, false_icon);
 		icon_baseline += font_size * 0.1f;
 		break;
-	} case text::embedded_icon::xmark_desaturated:
-	{
-		GLuint false_icon = state.open_gl.cross_desaturated_icon_tex;
-		glBindTexture(GL_TEXTURE_2D, false_icon);
-		icon_baseline += font_size * 0.1f;
-		break;
-	} case text::embedded_icon::check_desaturated:
-	{
-		GLuint false_icon = state.open_gl.checkmark_desaturated_icon_tex;
-		glBindTexture(GL_TEXTURE_2D, false_icon);
-		icon_baseline += font_size * 0.1f;
-		break;
 	}
 	}
 
@@ -1065,7 +894,7 @@ void render_text_flag(sys::state& state, text::embedded_flag ico, float x, float
 
 	auto fat_id = dcon::fatten(state.world, ico.tag);
 	auto nation = fat_id.get_nation_from_identity_holder();
-	dcon::government_flag_id flag_type{ };
+	culture::flag_type flag_type = culture::flag_type{};
 	if(bool(nation.id) && nation.get_owned_province_count() != 0) {
 		flag_type = culture::get_current_flag_type(state, nation.id);
 	} else {
@@ -1085,10 +914,7 @@ void render_text_flag(sys::state& state, text::embedded_flag ico, float x, float
 }
 
 void render_text_unit_icon(sys::state& state, text::embedded_unit_icon ico, float x, float baseline_y, float font_size, text::font& f, ogl::color_modification cmod) {
-	auto ascender_size = f.ascender(int32_t(font_size));
-	auto top_adj = f.top_adjustment(int32_t(font_size));
-	float icon_baseline = baseline_y + top_adj + ascender_size;
-	//float icon_baseline = baseline_y + (f.internal_ascender / 64.f * font_size) - font_size;
+	float icon_baseline = baseline_y + (f.internal_ascender / 64.f * font_size) - font_size;
 
 	auto id = ico.unit_type;
 
@@ -1108,10 +934,10 @@ void render_text_unit_icon(sys::state& state, text::embedded_unit_icon ico, floa
 		cmod,
 		frame,
 		gfx_def.number_of_frames,
-		float(x) - ascender_size * 0.125f,
-		icon_baseline - ascender_size,
-		ascender_size * 1.25f,
-		ascender_size * 1.25f,
+		float(x),
+		baseline_y,
+		font_size,
+		font_size,
 		ogl::get_texture_handle(state, gfx_def.primary_texture_handle, gfx_def.is_partially_transparent()),
 		ui::rotation::upright,
 		gfx_def.is_vertically_flipped(),
@@ -1119,10 +945,11 @@ void render_text_unit_icon(sys::state& state, text::embedded_unit_icon ico, floa
 	);
 }
 
-void render_commodity_icon(
-	sys::state& state, dcon::commodity_id cid,
-	float x, float y, float w, float h
-) {
+void render_text_commodity_icon(sys::state& state, text::embedded_commodity_icon ico, float x, float baseline_y, float font_size, text::font& f, ogl::color_modification cmod) {
+	float icon_baseline = baseline_y + (f.internal_ascender / 64.f * font_size) - font_size;
+
+	auto id = ico.commodity;
+
 	auto gfx_id =
 		state.ui_defs.gui[
 			state.ui_state.defs_by_name.find(
@@ -1132,35 +959,21 @@ void render_commodity_icon(
 
 	auto& gfx_def = state.ui_defs.gfx[gfx_id];
 
-	auto frame = state.world.commodity_get_icon(cid);
+	auto frame = state.world.commodity_get_icon(id);
 
 	render_subsprite(
 		state,
-		ogl::color_modification::none,
+		cmod,
 		frame,
 		gfx_def.number_of_frames,
-		x,
-		y,
-		w,
-		h,
+		float(x),
+		baseline_y,
+		font_size,
+		font_size,
 		ogl::get_texture_handle(state, gfx_def.primary_texture_handle, gfx_def.is_partially_transparent()),
 		ui::rotation::upright,
 		gfx_def.is_vertically_flipped(),
 		false
-	);
-}
-
-void render_text_commodity_icon(
-	sys::state& state, text::embedded_commodity_icon ico,
-	float x, float baseline_y,
-	float font_size, text::font& f
-) {
-	float icon_baseline = baseline_y + (f.internal_ascender / 64.f * font_size) - font_size;
-
-	render_commodity_icon(
-		state, ico.commodity,
-		x, baseline_y,
-		font_size, font_size
 	);
 }
 
@@ -1290,65 +1103,6 @@ void lines::bind_buffer() {
 	glBindVertexBuffer(0, buffer_handle, 0, sizeof(GLfloat) * 4);
 }
 
-void generic_ui_mesh_triangle_strip::set_coords(float* v) {
-	for(int32_t i = 0; i < static_cast<int32_t>(count); ++i) {
-		// coords
-		buffer[i * 4 + 0]	= 0.5f + v[2 * i] * 0.5f;
-		buffer[i * 4 + 1]	= 0.5f + v[2 * i + 1] * 0.5f;
-
-		// texcoords
-		buffer[i * 4 + 2]	= static_cast<float>(i) / static_cast<float>(count - 1);
-		buffer[i * 4 + 3]	= 0.5f;
-	}
-	pending_data_update = true;
-}
-
-void generic_ui_mesh_triangle_strip::set_default() {
-	// set circle by default
-
-	for(int32_t i = 0; i < static_cast<int32_t>(count); ++i) {
-		float frac = static_cast<float>(i / 2) / static_cast<float>((count - 1) / 2);
-		float t = frac * std::numbers::pi_v<float> * 2.f;
-
-		if(i % 2 == 0) {
-			// inner
-
-			// coords
-			buffer[i * 4 + 0]	= 0.5f + std::cos(t) * 0.3f;
-			buffer[i * 4 + 1]	= 0.5f + std::sin(t) * 0.3f;
-			// texcoords
-			buffer[i * 4 + 2]	= frac;
-			buffer[i * 4 + 3]	= 0.f;
-		} else {
-			// outer
-
-			// coords
-			buffer[i * 4 + 0]	= 0.5f + std::cos(t) * 0.5f;
-			buffer[i * 4 + 1]	= 0.5f + std::sin(t) * 0.5f;
-			// texcoords
-			buffer[i * 4 + 2]	= frac;
-			buffer[i * 4 + 3]	= 1.f;
-		}
-	}
-	pending_data_update = true;
-}
-
-void generic_ui_mesh_triangle_strip::bind_buffer() {
-	if(buffer_handle == 0) {
-		glGenBuffers(1, &buffer_handle);
-
-		glBindBuffer(GL_ARRAY_BUFFER, buffer_handle);
-		glBufferData(GL_ARRAY_BUFFER, sizeof(GLfloat) * count * 4, nullptr, GL_DYNAMIC_DRAW);
-	}
-	if(buffer && pending_data_update) {
-		glBindBuffer(GL_ARRAY_BUFFER, buffer_handle);
-		glBufferSubData(GL_ARRAY_BUFFER, 0, sizeof(GLfloat) * count * 4, buffer);
-		pending_data_update = false;
-	}
-
-	glBindVertexBuffer(0, buffer_handle, 0, sizeof(GLfloat) * 4);
-}
-
 bool msaa_enabled(sys::state const& state) {
 	return state.open_gl.msaa_enabled;
 }
@@ -1386,30 +1140,16 @@ GLuint make_gl_texture(simple_fs::directory const& dir, native_string_view file_
 
 void set_gltex_parameters(GLuint texture_handle, GLuint texture_type, GLuint filter, GLuint wrap) {
 	glBindTexture(texture_type, texture_handle);
+	if(filter == GL_LINEAR_MIPMAP_NEAREST || filter == GL_LINEAR_MIPMAP_LINEAR) {
+		glTexParameteri(texture_type, GL_TEXTURE_MIN_FILTER, filter);
+		glTexParameteri(texture_type, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+		glGenerateMipmap(texture_type);
+	} else {
+		glTexParameteri(texture_type, GL_TEXTURE_MAG_FILTER, filter);
+		glTexParameteri(texture_type, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	}
 	glTexParameteri(texture_type, GL_TEXTURE_WRAP_S, wrap);
 	glTexParameteri(texture_type, GL_TEXTURE_WRAP_T, wrap);
-	if(filter == GL_LINEAR_MIPMAP_NEAREST || filter == GL_LINEAR_MIPMAP_LINEAR) {
-		glTexParameteri(texture_type, GL_TEXTURE_MIN_FILTER, filter);
-		glTexParameteri(texture_type, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-		glGenerateMipmap(texture_type);
-	} else {
-		glTexParameteri(texture_type, GL_TEXTURE_MAG_FILTER, filter);
-		glTexParameteri(texture_type, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-	}
-	glBindTexture(texture_type, 0);
-}
-void set_gltex_parameters(GLuint texture_handle, GLuint texture_type, GLuint filter, GLuint wrap_a, GLuint wrap_b) {
-	glBindTexture(texture_type, texture_handle);
-	glTexParameteri(texture_type, GL_TEXTURE_WRAP_S, wrap_a);
-	glTexParameteri(texture_type, GL_TEXTURE_WRAP_T, wrap_b);
-	if(filter == GL_LINEAR_MIPMAP_NEAREST || filter == GL_LINEAR_MIPMAP_LINEAR) {
-		glTexParameteri(texture_type, GL_TEXTURE_MIN_FILTER, filter);
-		glTexParameteri(texture_type, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-		glGenerateMipmap(texture_type);
-	} else {
-		glTexParameteri(texture_type, GL_TEXTURE_MAG_FILTER, filter);
-		glTexParameteri(texture_type, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-	}
 	glBindTexture(texture_type, 0);
 }
 
@@ -1437,228 +1177,6 @@ GLuint load_texture_array_from_file(simple_fs::file& file, int32_t tiles_x, int3
 		glPixelStorei(GL_UNPACK_IMAGE_HEIGHT, 0);
 	}
 	return texture_handle;
-}
-
-void render_capture::ready(sys::state& state) {
-	if(state.x_size > max_x || state.y_size > max_y) {
-		max_x = std::max(max_x, state.x_size);
-		max_y = std::max(max_y, state.y_size);
-
-		if(texture_handle)
-			glDeleteTextures(1, &texture_handle);
-		if(framebuffer)
-			glDeleteFramebuffers(1, &framebuffer);
-
-		glGenFramebuffers(1, &framebuffer);
-		glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-
-		glGenTextures(1, &texture_handle);
-		glBindTexture(GL_TEXTURE_2D, texture_handle);
-		glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, max_x, max_y, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-
-		glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, texture_handle, 0);
-
-		GLenum DrawBuffers[1] = { GL_COLOR_ATTACHMENT0 };
-		glDrawBuffers(1, DrawBuffers);
-
-		glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-		glClear(GL_COLOR_BUFFER_BIT);
-		glEnable(GL_BLEND);
-		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-		glUseProgram(state.open_gl.ui_shader_program);
-		glUniform1i(state.open_gl.ui_shader_texture_sampler_uniform, 0);
-		glUniform1i(state.open_gl.ui_shader_secondary_texture_sampler_uniform, 1);
-		glUniform1f(state.open_gl.ui_shader_screen_width_uniform, float(max_x) / state.user_settings.ui_scale);
-		glUniform1f(state.open_gl.ui_shader_screen_height_uniform, float(max_y) / state.user_settings.ui_scale);
-		glUniform1f(state.open_gl.ui_shader_gamma_uniform, state.user_settings.gamma);
-		glViewport(0, 0, max_x, max_y);
-		glDepthRange(-1.0f, 1.0f);
-	} else {
-		glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-
-		glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-		glClear(GL_COLOR_BUFFER_BIT);
-		glEnable(GL_BLEND);
-		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-		glUseProgram(state.open_gl.ui_shader_program);
-		glUniform1i(state.open_gl.ui_shader_texture_sampler_uniform, 0);
-		glUniform1i(state.open_gl.ui_shader_secondary_texture_sampler_uniform, 1);
-		glUniform1f(state.open_gl.ui_shader_screen_width_uniform, float(max_x) / state.user_settings.ui_scale);
-		glUniform1f(state.open_gl.ui_shader_screen_height_uniform, float(max_y) / state.user_settings.ui_scale);
-		glUniform1f(state.open_gl.ui_shader_gamma_uniform, state.user_settings.gamma);
-		glViewport(0, 0, max_x, max_y);
-		glDepthRange(-1.0f, 1.0f);
-	}
-}
-void render_capture::finish(sys::state& state) {
-	glBindFramebuffer(GL_FRAMEBUFFER, 0);
-}
-GLuint render_capture::get() {
-	return texture_handle;
-}
-render_capture::~render_capture() {
-	if(texture_handle)
-		glDeleteTextures(1, &texture_handle);
-	if(framebuffer)
-		glDeleteFramebuffers(1, &framebuffer);
-}
-void render_subrect(sys::state const& state, float target_x, float target_y, float target_width, float target_height, float source_x, float source_y, float source_width, float source_height, GLuint texture_handle) {
-	bind_vertices_by_rotation(state, ui::rotation::upright, false, false);
-	GLuint subroutines[2] = { parameters::enabled, parameters::subsprite_c };
-	glUniform2ui(state.open_gl.ui_shader_subroutines_index_uniform, subroutines[0], subroutines[1]);
-
-	glActiveTexture(GL_TEXTURE0);
-	glBindTexture(GL_TEXTURE_2D, texture_handle);
-
-	glUniform4f(state.open_gl.ui_shader_d_rect_uniform, target_x, target_y, target_width, target_height);
-	glUniform4f(state.open_gl.ui_shader_subrect_uniform, source_x /* x offset */, source_width /* x width */, source_y /* y offset */, source_height /* y height */);
-	glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
-}
-
-void animation::start_animation(sys::state& state, int32_t x, int32_t y, int32_t w, int32_t h, type t, int32_t runtime) {
-	start_state.ready(state);
-	state.current_scene.get_root(state)->impl_render(state, 0, 0);
-	start_state.finish(state);
-	ani_type = t;
-	x_pos = x;
-	y_pos = y;
-	x_size = w;
-	y_size = h;
-	ms_run_time = runtime;
-	start_time = std::chrono::steady_clock::now();
-	running = true;
-}
-void animation::post_update_frame(sys::state& state) {
-	if(running) {
-		bool needs_new_state = (ani_type == type::page_flip_left_rev || ani_type == type::page_flip_right_rev || ani_type == type::page_flip_up_rev || ani_type == type::page_flip_mid || ani_type == type::page_flip_mid_rev);
-		if(needs_new_state) {
-			end_state.ready(state);
-			state.current_scene.get_root(state)->impl_render(state, 0, 0);
-			end_state.finish(state);
-		}
-	}
-}
-void animation::render(sys::state& state) {
-	if(!running)
-		return;
-	auto entry_time = std::chrono::steady_clock::now();
-	auto ms_count = std::chrono::duration_cast<std::chrono::milliseconds>(entry_time - start_time).count();
-	if(ms_count > ms_run_time) {
-		running = false;
-	} else {
-		float percent = float(ms_count) / float(ms_run_time);
-		switch(ani_type) {
-		case type::page_flip_left:
-		{
-			float extent = cos((percent) * 3.14159f / 2.0f);
-			render_subrect(state, float(x_pos), float(y_pos), float(x_size * extent), float(y_size),
-				float(x_pos) * state.user_settings.ui_scale / float(start_state.max_x), float(start_state.max_y - y_pos) * state.user_settings.ui_scale / float(start_state.max_y), float(x_size) * state.user_settings.ui_scale / float(start_state.max_x), float(-y_size) * state.user_settings.ui_scale / float(start_state.max_y),
-				start_state.get());
-		}
-			break;
-		case type::page_flip_right:
-		{
-			float extent = cos((percent) * 3.14159f / 2.0f);
-			render_subrect(state, float(x_pos + (x_size * (1.0f - extent))), float(y_pos), float(x_size * extent), float(y_size),
-				float(x_pos) * state.user_settings.ui_scale / float(start_state.max_x), float(start_state.max_y - y_pos) * state.user_settings.ui_scale / float(start_state.max_y), float(x_size) * state.user_settings.ui_scale / float(start_state.max_x), float(-y_size) * state.user_settings.ui_scale / float(start_state.max_y),
-				start_state.get());
-		}
-			break;
-		case type::page_flip_up:
-		{
-			float extent = cos((percent) * 3.14159f / 2.0f);
-			render_subrect(state, float(x_pos), float(y_pos), float(x_size), float(y_size * extent),
-				float(x_pos) * state.user_settings.ui_scale / float(start_state.max_x), float(start_state.max_y - y_pos) * state.user_settings.ui_scale / float(start_state.max_y), float(x_size) * state.user_settings.ui_scale / float(start_state.max_x), float(-y_size) * state.user_settings.ui_scale / float(start_state.max_y),
-				start_state.get());
-		}
-			break;
-		case type::page_flip_mid:
-		{
-			if(percent < 0.5f) {
-				float extent = cos((percent * 2.0f) * 3.14159f / 2.0f);
-				render_subrect(state, float(x_size / 2 + x_pos), float(y_pos), float(x_size * extent / 2.0f), float(y_size),
-					float(x_size / 2 + x_pos) * state.user_settings.ui_scale / float(start_state.max_x), float(start_state.max_y - y_pos) * state.user_settings.ui_scale / float(start_state.max_y), float(x_size / 2.0f) * state.user_settings.ui_scale / float(start_state.max_x), float(-y_size) * state.user_settings.ui_scale / float(start_state.max_y),
-					start_state.get());
-				render_subrect(state, float(x_pos), float(y_pos), float(x_size / 2.0f), float(y_size),
-					float(x_pos) * state.user_settings.ui_scale / float(start_state.max_x), float(start_state.max_y - y_pos) * state.user_settings.ui_scale / float(start_state.max_y), float(x_size / 2.0f) * state.user_settings.ui_scale / float(start_state.max_x), float(-y_size) * state.user_settings.ui_scale / float(start_state.max_y),
-					start_state.get());
-			} else {
-				float extent = cos((percent - 0.5f) * 2.0f * 3.14159f / 2.0f);
-				render_subrect(state, float(x_pos), float(y_pos), float(x_size / 2.0f), float(y_size),
-					float(x_pos) * state.user_settings.ui_scale / float(start_state.max_x), float(start_state.max_y - y_pos) * state.user_settings.ui_scale / float(start_state.max_y), float(x_size / 2.0f) * state.user_settings.ui_scale / float(start_state.max_x), float(-y_size) * state.user_settings.ui_scale / float(start_state.max_y),
-					start_state.get());
-				render_subrect(state, float(extent * x_size / 2.0f + x_pos), float(y_pos), float(x_size / 2.0f - extent * x_size / 2.0f), float(y_size),
-					float(x_pos) * state.user_settings.ui_scale / float(start_state.max_x), float(start_state.max_y - y_pos) * state.user_settings.ui_scale / float(start_state.max_y), float(x_size / 2.0f) * state.user_settings.ui_scale / float(start_state.max_x), float(-y_size) * state.user_settings.ui_scale / float(start_state.max_y),
-					end_state.get());
-
-			}
-		} break;
-		case type::page_flip_mid_rev:
-		{
-			if(percent < 0.5f) {
-				float extent = sin((percent * 2.0f) * 3.14159f / 2.0f);
-				render_subrect(state, float(x_pos + x_size * extent / 2.0f), float(y_pos), float(x_size * (1.0f - extent) / 2.0f), float(y_size),
-					float(x_pos) * state.user_settings.ui_scale / float(start_state.max_x), float(start_state.max_y - y_pos) * state.user_settings.ui_scale / float(start_state.max_y), float(x_size / 2.0f) * state.user_settings.ui_scale / float(start_state.max_x), float(-y_size) * state.user_settings.ui_scale / float(start_state.max_y),
-					start_state.get());
-				render_subrect(state, float(x_pos + x_size / 2.0f), float(y_pos), float(x_size / 2.0f), float(y_size),
-					float(x_pos + x_size / 2.0f) * state.user_settings.ui_scale / float(start_state.max_x), float(start_state.max_y - y_pos) * state.user_settings.ui_scale / float(start_state.max_y), float(x_size / 2.0f) * state.user_settings.ui_scale / float(start_state.max_x), float(-y_size) * state.user_settings.ui_scale / float(start_state.max_y),
-					start_state.get());
-			} else {
-				float extent = sin((percent - 0.5f) * 2.0f * 3.14159f / 2.0f);
-				render_subrect(state, float(x_pos + x_size / 2.0f), float(y_pos), float(x_size / 2.0f), float(y_size),
-					float(x_pos + x_size / 2.0f) * state.user_settings.ui_scale / float(start_state.max_x), float(start_state.max_y - y_pos) * state.user_settings.ui_scale / float(start_state.max_y), float(x_size / 2.0f) * state.user_settings.ui_scale / float(start_state.max_x), float(-y_size) * state.user_settings.ui_scale / float(start_state.max_y),
-					start_state.get());
-				render_subrect(state, float(x_pos + x_size / 2.0f), float(y_pos), float(extent * x_size / 2.0f), float(y_size),
-					float(x_pos + x_size / 2.0f) * state.user_settings.ui_scale / float(start_state.max_x), float(start_state.max_y - y_pos) * state.user_settings.ui_scale / float(start_state.max_y), float(x_size / 2.0f) * state.user_settings.ui_scale / float(start_state.max_x), float(-y_size) * state.user_settings.ui_scale / float(start_state.max_y),
-					end_state.get());
-
-			}
-		} break;
-		case type::page_flip_left_rev:
-		{
-			float extent = cos((1.0f - percent) * 3.14159f / 2.0f);
-			render_subrect(state, float(x_pos), float(y_pos), float(x_size), float(y_size),
-				float(x_pos) * state.user_settings.ui_scale / float(start_state.max_x), float(start_state.max_y - y_pos) * state.user_settings.ui_scale / float(start_state.max_y), float(x_size) * state.user_settings.ui_scale / float(start_state.max_x), float(-y_size) * state.user_settings.ui_scale / float(start_state.max_y),
-				start_state.get());
-			render_subrect(state, float(x_pos), float(y_pos), float(x_size * extent), float(y_size),
-				float(x_pos) * state.user_settings.ui_scale / float(end_state.max_x), float(start_state.max_y - y_pos) * state.user_settings.ui_scale / float(end_state.max_y), float(x_size) * state.user_settings.ui_scale / float(end_state.max_x), float(-y_size) * state.user_settings.ui_scale / float(end_state.max_y),
-				end_state.get());
-		}
-			break;
-		case type::page_flip_right_rev:
-		{
-			float extent = cos((1.0f - percent) * 3.14159f / 2.0f);
-			render_subrect(state, float(x_pos), float(y_pos), float(x_size), float(y_size),
-				float(x_pos) * state.user_settings.ui_scale / float(start_state.max_x), float(start_state.max_y - y_pos) * state.user_settings.ui_scale / float(start_state.max_y), float(x_size) * state.user_settings.ui_scale / float(start_state.max_x), float(-y_size) * state.user_settings.ui_scale / float(start_state.max_y),
-				start_state.get());
-			render_subrect(state, float(x_pos + (x_size * (1.0f - extent))), float(y_pos), float(x_size * extent), float(y_size),
-				float(x_pos) * state.user_settings.ui_scale / float(end_state.max_x), float(end_state.max_y - y_pos) * state.user_settings.ui_scale / float(end_state.max_y), float(x_size) * state.user_settings.ui_scale / float(end_state.max_x), float(-y_size) * state.user_settings.ui_scale / float(end_state.max_y),
-				end_state.get());
-		}
-			break;
-		case type::page_flip_up_rev:
-		{
-			float extent = cos((1.0f - percent) * 3.14159f / 2.0f);
-			render_subrect(state, float(x_pos), float(y_pos), float(x_size), float(y_size),
-				float(x_pos) * state.user_settings.ui_scale / float(start_state.max_x), float(start_state.max_y - y_pos) * state.user_settings.ui_scale / float(start_state.max_y), float(x_size) * state.user_settings.ui_scale / float(start_state.max_x), float(-y_size) * state.user_settings.ui_scale / float(start_state.max_y),
-				start_state.get());
-			render_subrect(state, float(x_pos), float(y_pos), float(x_size), float(y_size * extent),
-				float(x_pos) * state.user_settings.ui_scale / float(end_state.max_x), float(end_state.max_y - y_pos) * state.user_settings.ui_scale / float(end_state.max_y), float(x_size) * state.user_settings.ui_scale / float(end_state.max_x), float(-y_size) * state.user_settings.ui_scale / float(end_state.max_y),
-				end_state.get());
-		}
-			break;
-		}
-	}
-}
-
-scissor_box::scissor_box(sys::state const& state, int32_t x, int32_t y, int32_t w, int32_t h) : x(x), y(y), w(w), h(h) {
-	glEnable(GL_SCISSOR_TEST);
-	glScissor(int32_t(x * state.user_settings.ui_scale), int32_t((state.ui_state.root->base_data.size.y - h - y) * state.user_settings.ui_scale), int32_t(w * state.user_settings.ui_scale), int32_t(h * state.user_settings.ui_scale));
-}
-scissor_box::~scissor_box() {
-	glDisable(GL_SCISSOR_TEST);
 }
 
 } // namespace ogl

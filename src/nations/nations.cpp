@@ -5,7 +5,6 @@
 #include "modifiers.hpp"
 #include "politics.hpp"
 #include "system_state.hpp"
-#include "container_types.hpp"
 #include "ve_scalar_extensions.hpp"
 #include "triggers.hpp"
 #include "politics.hpp"
@@ -15,11 +14,6 @@
 #include "province_templates.hpp"
 #include "rebels.hpp"
 #include "set"
-#include "economy_government.hpp"
-#include "economy_production.hpp"
-#include "economy_stats.hpp"
-#include "gui_effect_tooltips.hpp"
-#include "adaptive_ve.hpp"
 
 namespace nations {
 
@@ -41,22 +35,6 @@ template auto central_blockaded_fraction<ve::tagged_vector<dcon::nation_id>>(sys
 template auto central_reb_controlled_fraction<ve::tagged_vector<dcon::nation_id>>(sys::state const&, ve::tagged_vector<dcon::nation_id>);
 template auto central_has_crime_fraction<ve::tagged_vector<dcon::nation_id>>(sys::state const&, ve::tagged_vector<dcon::nation_id>);
 template auto occupied_provinces_fraction<ve::tagged_vector<dcon::nation_id>>(sys::state const&, ve::tagged_vector<dcon::nation_id>);
-
-std::vector<dcon::nation_id> nation_get_subjects(sys::state& state, dcon::nation_id n) {
-	std::vector<dcon::nation_id> subjects;
-	for(auto s : state.world.in_nation) {
-		auto rel = state.world.nation_get_overlord_as_subject(s);
-		auto overlord = state.world.overlord_get_ruler(rel);
-
-		if(overlord != n) {
-			continue;
-		}
-
-		subjects.push_back(s);
-	}
-
-	return subjects;
-}
 
 int64_t get_monthly_pop_increase_of_nation(sys::state& state, dcon::nation_id n) {
 	/* TODO -
@@ -111,13 +89,8 @@ void restore_cached_values(sys::state& state) {
 	state.world.execute_serial_over_nation([&](auto ids) { state.world.nation_set_allies_count(ids, ve::int_vector()); });
 	state.world.for_each_diplomatic_relation([&](dcon::diplomatic_relation_id id) {
 		if(state.world.diplomatic_relation_get_are_allied(id)) {
-			auto related_nation_0 = state.world.diplomatic_relation_get_related_nations(id, 0);
-			auto& allies_count_0 = state.world.nation_get_allies_count(related_nation_0);
-			state.world.nation_set_allies_count(related_nation_0, uint16_t(allies_count_0 + uint16_t(1)));
-
-			auto related_nation_1 = state.world.diplomatic_relation_get_related_nations(id, 1);
-			auto& allies_count_1 = state.world.nation_get_allies_count(related_nation_1);
-			state.world.nation_set_allies_count(related_nation_1, uint16_t(allies_count_1 + uint16_t(1)));
+			state.world.nation_get_allies_count(state.world.diplomatic_relation_get_related_nations(id, 0)) += uint16_t(1);
+			state.world.nation_get_allies_count(state.world.diplomatic_relation_get_related_nations(id, 1)) += uint16_t(1);
 		}
 	});
 
@@ -143,7 +116,6 @@ void update_cached_values(sys::state& state) {
 
 void restore_unsaved_values(sys::state& state) {
 	state.world.market_resize_demand_satisfaction(state.world.commodity_size());
-	state.world.market_resize_supply_sold_ratio(state.world.commodity_size());
 	state.world.market_resize_direct_demand_satisfaction(state.world.commodity_size());
 
 	for(auto n : state.world.in_nation)
@@ -158,7 +130,6 @@ void restore_unsaved_values(sys::state& state) {
 			auto t = state.world.gp_relationship_get_influence_target(rel);
 			auto gp = state.world.gp_relationship_get_great_power(rel);
 			state.world.nation_set_in_sphere_of(t, gp);
-			state.trade_route_cached_values_out_of_date = true;
 		}
 	});
 
@@ -171,6 +142,19 @@ void restore_unsaved_values(sys::state& state) {
 }
 
 void recalculate_markets_distance(sys::state& state) {
+	float total_transport_speed = 0.f;
+	float total_amount_of_transports = 0.f;
+
+	for(uint32_t i = 2; i < state.military_definitions.unit_base_definitions.size(); ++i) {
+		dcon::unit_type_id j{ dcon::unit_type_id::value_base_t(i) };
+		if(state.military_definitions.unit_base_definitions[j].type == military::unit_type::transport) {
+			total_transport_speed += state.military_definitions.unit_base_definitions[j].maximum_speed;
+			total_amount_of_transports += 1.f;
+		}
+	}
+
+	auto base_speed = total_transport_speed / total_amount_of_transports;
+	
 	state.world.execute_parallel_over_market([&](auto markets) {
 		auto sids = state.world.market_get_zone_from_local_market(markets);
 		auto population = ve::apply([&](auto sid) {
@@ -181,13 +165,8 @@ void recalculate_markets_distance(sys::state& state) {
 				return military::state_naval_base_level(state, sid);
 			}, sids
 		));
-
-		auto railroads = ve::to_float(ve::apply([&](auto sid) {
-			return military::state_railroad_level(state, sid);
-			}, sids
-		));
-
-		auto throughput = 100.f + 8000.f * naval_base + 1000.f * railroads + population / 50.f;
+		auto civilian_port = population / 200'000.f;
+		auto throughput = 100.f + 100.f * naval_base + 50.f * civilian_port;
 
 		state.world.market_set_max_throughput(markets, throughput);
 	});
@@ -203,20 +182,12 @@ void recalculate_markets_distance(sys::state& state) {
 		ve::apply([&](auto sid_0, auto sid_1, auto route) {
 			if (state.world.trade_route_get_is_sea_route(route)) {
 				std::vector<dcon::province_id> path{ };
+				auto speed = base_speed;
 				dcon::province_id p_prev{ };
 
 				auto coast_0 = province::state_get_coastal_capital(state, sid_0);
 				auto coast_1 = province::state_get_coastal_capital(state, sid_1);
-				auto owner_0 = state.world.province_get_nation_from_province_ownership(coast_0);
-				auto owner_1 = state.world.province_get_nation_from_province_ownership( coast_1);
-				auto transport_0 = military::get_best_transport(state, owner_0, false, false);
-				auto transport_1 = military::get_best_transport(state, owner_1, false, false);
-				auto stats_0 = state.world.nation_get_unit_stats(owner_0, transport_0);
-				auto stats_1 = state.world.nation_get_unit_stats(owner_1, transport_1);
-
-				auto speed = std::max(1.f, std::max(stats_0.maximum_speed, stats_1.maximum_speed));
-
-				path = province::make_unowned_naval_path(state, coast_0, coast_1);
+				path = province::make_naval_path(state, coast_0, coast_1);
 				p_prev = coast_0;
 
 				auto ps = path.size();
@@ -236,35 +207,20 @@ void recalculate_markets_distance(sys::state& state) {
 
 					p_prev = p_current;
 				}
-
-				if(effective_distance == 0.f) {
-					// no path, remove sea connection
-					state.world.trade_route_set_sea_distance(route, 99999.f);
-				} else {
-					assert(speed > 0.f);
-					state.world.trade_route_set_sea_distance(route, effective_distance / speed);
-				}
-
+				state.world.trade_route_set_sea_distance(route, effective_distance / speed);
 			} else {
 				state.world.trade_route_set_sea_distance(route, 99999.f);
 			}
 
 			if(state.world.trade_route_get_is_land_route(route)) {
 				std::vector<dcon::province_id> path{ };
+				auto speed = base_speed;
 				dcon::province_id p_prev{ };
 
 				auto market_0_center = state.world.state_instance_get_capital(sid_0);
 				auto market_1_center = state.world.state_instance_get_capital(sid_1);
 				path = province::make_unowned_path(state, market_0_center, market_1_center);
-
-				auto owner_0 = state.world.province_get_nation_from_province_ownership(market_0_center);
-				auto owner_1 = state.world.province_get_nation_from_province_ownership(market_1_center);
-				auto cav_0 = military::get_best_cavalry(state, owner_0, false, false);
-				auto cav_1 = military::get_best_cavalry(state, owner_1, false, false);
-				auto stats_0 = state.world.nation_get_unit_stats(owner_0, cav_0);
-				auto stats_1 = state.world.nation_get_unit_stats(owner_1, cav_1);
-
-				auto speed = std::max(1.f, std::max(stats_0.maximum_speed, stats_1.maximum_speed));
+				speed *= 0.2f;
 				p_prev = market_0_center;
 
 				auto ps = path.size();
@@ -292,15 +248,6 @@ void recalculate_markets_distance(sys::state& state) {
 
 					p_prev = p_current;
 				}
-
-				if(effective_distance == 0.f) {
-					// no path, remove sea connection
-					state.world.trade_route_set_land_distance(route, 99999.f);
-				} else {
-					assert(speed > 0.f);
-					state.world.trade_route_set_land_distance(route, effective_distance / speed);
-				}
-
 				state.world.trade_route_set_land_distance(route, effective_distance / speed);
 			} else {
 				state.world.trade_route_set_land_distance(route, 99999.f);
@@ -308,12 +255,6 @@ void recalculate_markets_distance(sys::state& state) {
 		}, sids_0, sids_1, routes);
 	});
 }
-
-struct parent_link {
-	dcon::market_id leaf;
-	dcon::market_id parent;
-	float dist;
-};
 
 void generate_sea_trade_routes(sys::state& state) {
 	float total_transport_speed = 0.f;
@@ -330,48 +271,26 @@ void generate_sea_trade_routes(sys::state& state) {
 	auto base_speed = total_transport_speed / total_amount_of_transports;
 
 	// buffer for "capitals" of connected regions:
-	std::array<dcon::state_instance_id, 4000> capital_of_region = {};
-	std::array<float, 10000> population_of_region = { };
-	std::vector<float> nation_to_max_population = { };
-	nation_to_max_population.resize(state.world.nation_size());
+	std::array<dcon::state_instance_id, 2000> capital_of_region = {};
 
 	state.world.for_each_state_instance([&](auto candidate) {
-		// auto capital = state.world.state_instance_get_capital(candidate);
-		auto capital = province::state_get_coastal_capital(state, candidate);
-		if(capital) {
-			auto connected_region = state.world.province_get_connected_coast_id(capital);
-			auto size = state.world.state_instance_get_demographics(
+		auto capital = state.world.state_instance_get_capital(candidate);
+		auto connected_region = state.world.province_get_connected_region_id(capital);
+
+		if(!capital_of_region[connected_region]) {
+			capital_of_region[connected_region] = candidate;
+		} else {
+			auto candidate_population = state.world.state_instance_get_demographics(
 				candidate, demographics::total
 			);
-
-			population_of_region[connected_region] += size;
-
-			if(!capital_of_region[connected_region]) {
+			auto current_population = state.world.state_instance_get_demographics(
+				capital_of_region[connected_region], demographics::total
+			);
+			if(candidate_population > current_population) {
 				capital_of_region[connected_region] = candidate;
-			} else {
-				auto current_population = state.world.state_instance_get_demographics(
-					capital_of_region[connected_region], demographics::total
-				);
-				if(size > current_population) {
-					capital_of_region[connected_region] = candidate;
-				}
 			}
 		}
 	});
-
-	state.world.for_each_state_instance([&](auto candidate) {
-		auto capital = province::state_get_coastal_capital(state, candidate);
-		if(capital) {
-			auto connected_region = state.world.province_get_connected_coast_id(capital);
-			auto owner = state.world.province_get_nation_from_province_ownership(capital);
-			auto size = population_of_region[connected_region];
-			nation_to_max_population[owner.index()] = std::max(nation_to_max_population[owner.index()], size);
-		}
-	});
-
-	// baseline: connection between new york and london
-
-	constexpr float M = 0.17f * 0.000'000'1f;
 
 	float world_population = 0.f;
 	state.world.for_each_nation([&](auto nation) {
@@ -391,8 +310,7 @@ void generate_sea_trade_routes(sys::state& state) {
 
 		auto naval_base_origin = military::state_naval_base_level(state, origin);
 		auto population_origin = state.world.state_instance_get_demographics(origin, demographics::total);
-		auto coast_0 = province::state_get_coastal_capital(state, origin);
-		auto connected_region = state.world.province_get_connected_coast_id(coast_0);
+		auto connected_region = state.world.province_get_connected_region_id(capital);
 		auto connected_region_size = 0.f;
 
 		state.world.for_each_state_instance([&](auto sid) {
@@ -400,8 +318,6 @@ void generate_sea_trade_routes(sys::state& state) {
 				return;
 			if(!province::state_is_coastal(state, sid))
 				return;
-
-			auto coast_1 = province::state_get_coastal_capital(state, sid);
 
 			auto target_market = state.world.state_instance_get_market_from_local_market(sid);
 			auto route = state.world.get_trade_route_by_province_pair(market, target_market);
@@ -412,7 +328,7 @@ void generate_sea_trade_routes(sys::state& state) {
 
 			bool same_owner = false;
 			bool different_region = false;
-			bool capital_and_connected_region = false;
+			bool capitals_of_regions = false;
 
 			auto target_owner = state.world.state_instance_get_nation_from_state_ownership(sid);
 			if(target_owner == owner) {
@@ -420,51 +336,60 @@ void generate_sea_trade_routes(sys::state& state) {
 			}
 
 			auto capital_target = state.world.state_instance_get_capital(sid);
-			auto connected_region_target = state.world.province_get_connected_coast_id(coast_1);
+			auto connected_region_target = state.world.province_get_connected_region_id(capital_target);
 			if(connected_region != connected_region_target) {
 				different_region = true;
 			}
 
 			if(
-				(
-					capital_of_region[connected_region_target] == sid
-					&&
-					state_owner_capital_state == origin
-				)
-				||
-				(
-					state_owner_capital_state == sid
-					&&
-					capital_of_region[connected_region] == origin
-				)
+				capital_of_region[connected_region_target] == sid
+				&& capital_of_region[connected_region] == origin
 			) {
-				capital_and_connected_region = true;
+				capitals_of_regions = true;
 			}
+
+			float score = 0.f;
 
 			auto naval_base_target = military::state_naval_base_level(state, sid);
-			auto state_target_owner_capital = state.world.nation_get_capital(target_owner);
-			auto state_target_owner_capital_state = state.world.province_get_state_membership(state_target_owner_capital);
-			auto continent_target = state.world.province_get_continent(coast_1);
-			auto continent_origin = state.world.province_get_continent(state_owner_capital);
+			score += std::min(naval_base_origin, naval_base_target) * 0.25f;
 
-			float mult = 1.f;
-			mult += std::min(naval_base_origin, naval_base_target) * naval_base_level_to_market_attractiveness;
-			bool must_connect = same_owner && different_region && capital_and_connected_region;
-
-			auto distance_approximation = province::direct_distance(state, coast_0, coast_1) / base_speed;
-
-
-			float score_origin = population_origin;
-			float score_target = state.world.state_instance_get_demographics(sid, demographics::total);
-			if(capital_of_region[connected_region_target] == sid && capital_of_region[connected_region] == origin) {
-				score_origin = population_of_region[connected_region];
-				score_target = population_of_region[connected_region_target];
-				mult *= 20.f;
+			if(naval_base_origin > 0 && naval_base_target > 0) {
+				score = score + 1.f;
 			}
 
-			float score_approximation = mult * M * score_origin * score_target / distance_approximation / distance_approximation / distance_approximation;
+			auto population_target = state.world.state_instance_get_demographics(sid, demographics::total);
+			score += std::min(population_origin, population_target) / (400'000.f + world_population * 0.000'500f);
 
-			if(!(score_approximation >= 1.f || must_connect)) {
+			auto state_target_owner_capital = state.world.nation_get_capital(target_owner);
+			auto state_target_owner_capital_state = state.world.province_get_state_membership(state_target_owner_capital);
+
+			auto continent_target = state.world.province_get_continent(state_target_owner_capital);
+			auto continent_origin = state.world.province_get_continent(state_owner_capital);
+
+			float mod = 1.f;
+			if(continent_origin == continent_target) {
+				mod = 2.f;
+			}
+
+			if(state_target_owner_capital_state == sid)
+				if(state_owner_capital_state == origin)
+					score = score + (
+						state.world.nation_get_demographics(owner, demographics::total)
+						+ state.world.nation_get_demographics(target_owner, demographics::total)
+					) / (2'000'000.f * mod + world_population * 0.000'500f);
+
+			bool must_connect = same_owner && different_region && capitals_of_regions;
+
+			if(score < 3.f && !must_connect) {
+				return;
+			}
+
+			auto coast_0 = province::state_get_coastal_capital(state, origin);
+			auto coast_1 = province::state_get_coastal_capital(state, sid);
+
+			auto distance_approximation = province::direct_distance(state, coast_0, coast_1);
+
+			if(!((score / (2.f * distance_approximation / 200.f) >= 4.f) || must_connect)) {
 				return;
 			}
 
@@ -473,7 +398,7 @@ void generate_sea_trade_routes(sys::state& state) {
 				std::vector<dcon::province_id> path{ };
 				auto speed = base_speed;
 				dcon::province_id p_prev{ };
-				path = province::make_unowned_naval_path(state, coast_0, coast_1);
+				path = province::make_naval_path(state, coast_0, coast_1);
 				p_prev = coast_0;
 
 				auto ps = path.size();
@@ -496,115 +421,12 @@ void generate_sea_trade_routes(sys::state& state) {
 				distance = effective_distance / speed;
 			}
 
-			float score = mult * M * score_origin * score_target / distance / distance / distance;
-
-			if(score >= 1.f || must_connect) {
+			if((score / (distance / 200.f) >= 4.f) || must_connect) {
 				auto new_route = state.world.force_create_trade_route(market, target_market);
 				state.world.trade_route_set_is_sea_route(new_route, true);
 			}
 		});
 	});
-
-	// connect to each other coastal connectivity components:
-	std::vector<parent_link> best_parent;
-	std::vector<bool> parent_found;
-	parent_found.resize(state.world.market_size());
-
-	state.world.for_each_state_instance([&](auto origin) {
-		if(!province::state_is_coastal(state, origin))
-			return;
-		auto origin_market = state.world.state_instance_get_market_from_local_market(origin);
-		auto origin_capital = state.world.state_instance_get_capital(origin);
-		auto origin_owner = state.world.state_instance_get_nation_from_state_ownership(origin);
-		auto origin_connected_region = state.world.province_get_connected_coast_id(origin_capital);
-		auto origin_connected_region_population = population_of_region[origin_connected_region];
-		if(origin != capital_of_region[origin_connected_region]) {
-			return;
-		}
-
-		auto origin_coast = province::state_get_coastal_capital(state, origin);
-
-		parent_found[origin_market.index()] = false;
-
-		bool origin_is_major_node = origin_connected_region_population > 0.7f * nation_to_max_population[origin_owner.index()];
-
-		state.world.for_each_state_instance([&](auto target) {
-			if(origin == target) {
-				return;
-			}
-			if(!province::state_is_coastal(state, target))
-				return;
-			auto target_market = state.world.state_instance_get_market_from_local_market(target);
-			auto target_capital = state.world.state_instance_get_capital(target);
-			auto target_owner = state.world.state_instance_get_nation_from_state_ownership(target);
-			auto target_coast = province::state_get_coastal_capital(state, target);
-			auto target_connected_region = state.world.province_get_connected_coast_id(target_coast);
-			auto target_connected_region_population = population_of_region[target_connected_region];
-
-			if(target != capital_of_region[target_connected_region]) {
-				return;
-			}
-
-			if(target_owner != origin_owner) {
-				return;
-			}
-
-
-			auto route = state.world.get_trade_route_by_province_pair(origin_market, target_market);
-			if(route) {
-				state.world.trade_route_set_is_sea_route(route, true);
-				return;
-			}
-
-			bool target_is_major_node = target_connected_region_population > 0.7f * nation_to_max_population[target_owner.index()];
-
-			if(origin_is_major_node && target_is_major_node) {
-				auto new_route = state.world.force_create_trade_route(origin_market, target_market);
-				state.world.trade_route_set_is_sea_route(new_route, true);
-				return;
-			}
-
-			if(origin_is_major_node) {
-				best_parent.push_back({
-					target_market,
-					origin_market,
-					province::direct_distance(state, target_capital, origin_capital)
-				});
-				return;
-			}
-
-			if(target_is_major_node) {
-				best_parent.push_back({
-					origin_market,
-					target_market,
-					province::direct_distance(state, target_capital, origin_capital)
-				});
-				return;
-			}
-		});
-	});
-
-	std::sort(best_parent.begin(), best_parent.end(), [&](parent_link& a, parent_link& b) {
-		if(a.dist < b.dist) {
-			return true;
-		}
-		if(a.dist > b.dist) {
-			return false;
-		}
-
-		return (a.leaf.index() < b.leaf.index());
-	});
-
-	for(unsigned i = 0; i < best_parent.size(); i++) {
-		if(parent_found[best_parent[i].leaf.index()]) {
-			continue;
-		}
-
-		parent_found[best_parent[i].leaf.index()] = true;
-
-		auto new_route = state.world.force_create_trade_route(best_parent[i].leaf, best_parent[i].parent);
-		state.world.trade_route_set_is_sea_route(new_route, true);
-	}
 }
 
 void generate_initial_trade_routes(sys::state& state) {
@@ -689,13 +511,6 @@ void generate_initial_state_instances(sys::state& state) {
 	}
 }
 
-bool is_commanding_subject_units(sys::state& state, dcon::nation_id subject, dcon::nation_id overlord) {
-	if(nations::is_nation_subject_of(state, subject, overlord)) {
-		return state.world.nation_get_overlord_commanding_units(subject);
-	}
-	return false;
-}
-
 bool can_release_as_vassal(sys::state const& state, dcon::nation_id n, dcon::national_identity_id releasable) {
 	auto target_nation = state.world.national_identity_get_nation_from_identity_holder(releasable);
 	if(!state.world.national_identity_get_is_not_releasable(releasable) &&
@@ -751,236 +566,26 @@ dcon::text_key name_from_tag(sys::state& state, dcon::national_identity_id tag) 
 		return state.world.national_identity_get_name(tag);
 }
 
-// updates ONLY national admin
-void update_national_administrative_efficiency(sys::state& state) {
+void update_administrative_efficiency(sys::state& state) {
 	/*
 	- national administrative efficiency: = (the-nation's-national-administrative-efficiency-modifier +
 	efficiency-modifier-from-technologies + 1) x number-of-non-colonial-bureaucrat-population / (total-non-colonial-population x
 	(sum-of-the-administrative_multiplier-for-social-issues-marked-as-being-administrative x
 	define:BUREAUCRACY_PERCENTAGE_INCREMENT + define:MAX_BUREAUCRACY_PERCENTAGE) )
 	*/
-
 	state.world.execute_serial_over_nation([&](auto ids) {
 		auto admin_mod = state.world.nation_get_modifier_values(ids, sys::national_mod_offsets::administrative_efficiency_modifier);
-		state.world.nation_set_administrative_efficiency(ids, ve::max(0.05f, ve::min(1.f, 0.05f + admin_mod)));
-	});
-}
-
-void update_administrative_efficiency(sys::state& state) {
-
-
-	// replaced with control ratio at capital which is doing the same thing but better
-	// prepare buffers
-	auto control_buffer = state.world.province_make_vectorizable_float_buffer();
-	state.world.execute_serial_over_province([&](auto ids) {
-		control_buffer.set(ids, state.world.province_get_control_scale(ids));
-	});
-	auto coastal_capital_buffer = ve::vectorizable_buffer<dcon::province_id, dcon::state_instance_id>(state.world.state_instance_size());
-	state.world.execute_parallel_over_state_instance([&](auto ids) {
-		ve::apply([&](auto sid) {
-			coastal_capital_buffer.set(sid, province::state_get_coastal_capital(state, sid));
-		}, ids);
-	});
-
-	// propagate control better for state capitals via market connections
-	state.world.for_each_trade_route([&](dcon::trade_route_id trid) {
-		auto distance = state.world.trade_route_get_distance(trid);
-		auto A_market = state.world.trade_route_get_connected_markets(trid, 0);
-		auto B_market = state.world.trade_route_get_connected_markets(trid, 1);
-		auto A_state_instance = state.world.market_get_zone_from_local_market(A_market);
-		auto B_state_instance = state.world.market_get_zone_from_local_market(B_market);
-		auto A_owner = state.world.state_instance_get_nation_from_state_ownership(A_state_instance);
-		auto B_owner = state.world.state_instance_get_nation_from_state_ownership(B_state_instance);
-		float propagation_multiplier = 0.05f;
-		auto sphere_A = state.world.nation_get_in_sphere_of(A_owner);
-		auto sphere_B = state.world.nation_get_in_sphere_of(B_owner);
-		auto overlord_A = state.world.overlord_get_ruler(
-			state.world.nation_get_overlord_as_subject(A_owner)
-		);
-		auto overlord_B = state.world.overlord_get_ruler(
-			state.world.nation_get_overlord_as_subject(B_owner)
-		);
-		auto leader_A = (overlord_A) ? overlord_A : ((sphere_A) ? sphere_A : A_owner);
-		auto leader_B = (overlord_B) ? overlord_B : ((sphere_B) ? sphere_B : B_owner);
-		if(leader_A != leader_B) {
-			return;
+		ve::fp_vector issue_sum;
+		for(auto i : state.culture_definitions.social_issues) {
+			issue_sum = issue_sum + state.world.issue_option_get_administrative_multiplier(state.world.nation_get_issues(ids, i));
 		}
-		if(A_owner != B_owner) {
-			propagation_multiplier /= 2.f;
-		}
-		// propagate control between ports
-		if(state.world.trade_route_get_is_sea_route(trid)) {
-			auto port_A = coastal_capital_buffer.get(A_state_instance);
-			auto port_B = coastal_capital_buffer.get(B_state_instance);
+		auto from_issues = issue_sum * state.defines.bureaucracy_percentage_increment + state.defines.max_bureaucracy_percentage;
 
-			// check that ports are not occupied
-			bool interrupted = false;
-			if(
-				state.world.province_get_nation_from_province_control(port_A)
-				!=
-				state.world.province_get_nation_from_province_ownership(port_A)
-			) {
-				interrupted = true;
-			}
-			if(
-				state.world.province_get_nation_from_province_control(port_B)
-				!=
-				state.world.province_get_nation_from_province_ownership(port_B)
-			) {
-				interrupted = true;
-			}
+		auto non_colonial = state.world.nation_get_non_colonial_population(ids);
+		auto total = ve::select(non_colonial > 0.0f,
+				(admin_mod + 1.0f) * state.world.nation_get_non_colonial_bureaucrats(ids) / (non_colonial * from_issues), 0.0f);
 
-			if(!interrupted) {
-				auto port_A_control = control_buffer.get(port_A);
-				auto port_B_control = control_buffer.get(port_B);
-
-				auto naval_base_level_A = military::state_naval_base_level(state, A_state_instance);
-				auto naval_base_level_B = military::state_naval_base_level(state, B_state_instance);
-
-				auto naval_base_multiplier = (1.f + naval_base_level_A * 2.f + naval_base_level_B * 2.f);
-
-				auto naval_shift_of_control =
-					(port_B_control - port_A_control)
-					* std::min(0.1f, propagation_multiplier / (distance + 1.f) * naval_base_multiplier);
-				state.world.province_set_control_scale(port_A, state.world.province_get_control_scale(port_A) + naval_shift_of_control);
-				state.world.province_set_control_scale(port_B, state.world.province_get_control_scale(port_B) - naval_shift_of_control);
-			}
-		}
-		// propagate along land trade routes
-		{
-			auto capital_A = state.world.state_instance_get_capital(A_state_instance);
-			auto capital_B = state.world.state_instance_get_capital(B_state_instance);
-
-			// check that capitals are not occupied
-			bool interrupted = false;
-			if(
-				state.world.province_get_nation_from_province_control(capital_A)
-				!=
-				state.world.province_get_nation_from_province_ownership(capital_A)
-			) {
-				interrupted = true;
-			}
-			if(
-				state.world.province_get_nation_from_province_control(capital_B)
-				!=
-				state.world.province_get_nation_from_province_ownership(capital_B)
-			) {
-				interrupted = true;
-			}
-
-			if(!interrupted) {
-				auto capital_A_control = control_buffer.get(capital_A);
-				auto capital_B_control = control_buffer.get(capital_B);
-
-				auto land_shift_of_control =
-					(capital_B_control - capital_A_control)
-					* std::min(0.1f, propagation_multiplier / (distance + 1.f) / 2.f);
-				state.world.province_set_control_scale(capital_A, state.world.province_get_control_scale(capital_A) + land_shift_of_control);
-				state.world.province_set_control_scale(capital_B, state.world.province_get_control_scale(capital_B) - land_shift_of_control);
-			}
-		}
-	});
-
-	// propagate control inside states
-	// sadly a lot of states have separate "islands" inside which require us to do it
-	state.world.for_each_state_instance([&](auto sid) {
-		auto capital = state.world.state_instance_get_capital(sid);
-		province::for_each_province_in_state_instance(state, sid, [&](auto pid) {
-			auto change = control_buffer.get(capital) - control_buffer.get(pid);
-			state.world.province_set_control_scale(capital, state.world.province_get_control_scale(capital) - change * 0.01f);
-			state.world.province_set_control_scale(pid, state.world.province_get_control_scale(pid) + change * 0.01f);
-		});
-	});
-
-	// propagate control for provinces
-	state.world.for_each_province_adjacency([&](auto paid) {
-		auto A = state.world.province_adjacency_get_connected_provinces(paid, 0);
-		auto B = state.world.province_adjacency_get_connected_provinces(paid, 1);
-		bool interrupted = false;
-		if(
-			state.world.province_get_nation_from_province_control(A)
-			!=
-			state.world.province_get_nation_from_province_ownership(A)
-		) {
-			interrupted = true;
-		}
-		if(
-			state.world.province_get_nation_from_province_control(B)
-			!=
-			state.world.province_get_nation_from_province_ownership(B)
-		) {
-			interrupted = true;
-		}
-		if(interrupted) {
-			return;
-		}
-		auto movement_A = 1.f + std::max(0.f, (
-			state.world.province_get_modifier_values(A, sys::provincial_mod_offsets::movement_cost) + 1.f
-		));
-		auto movement_B = 1.f + std::max(0.f, (
-			state.world.province_get_modifier_values(B, sys::provincial_mod_offsets::movement_cost) + 1.f
-		));
-		auto distance = state.world.province_adjacency_get_distance(paid) * (movement_A * movement_B);
-		auto A_owner = state.world.province_get_nation_from_province_ownership(A);
-		auto B_owner = state.world.province_get_nation_from_province_ownership(B);
-		float propagation_multiplier = 0.05f;
-		auto sphere_A = state.world.nation_get_in_sphere_of(A_owner);
-		auto sphere_B = state.world.nation_get_in_sphere_of(B_owner);
-		auto overlord_A = state.world.overlord_get_ruler(
-			state.world.nation_get_overlord_as_subject(A_owner)
-		);
-		auto overlord_B = state.world.overlord_get_ruler(
-			state.world.nation_get_overlord_as_subject(B_owner)
-		);
-		auto leader_A = (overlord_A) ? overlord_A : ((sphere_A) ? sphere_A : A_owner);
-		auto leader_B = (overlord_B) ? overlord_B : ((sphere_B) ? sphere_B : B_owner);
-		if(leader_A != leader_B) {
-			return;
-		}
-		if(A_owner != B_owner) {
-			propagation_multiplier /= 2.f;
-		}
-
-		auto A_control = control_buffer.get(A);
-		auto B_control = control_buffer.get(B);
-
-		auto railroad_A = state.world.province_get_building_level(A, uint8_t(economy::province_building_type::railroad));
-		auto railroad_B = state.world.province_get_building_level(B, uint8_t(economy::province_building_type::railroad));
-
-		auto rail_multiplier = 1.f + railroad_A + railroad_B;
-
-		auto land_shift_of_control = (B_control - A_control) * std::min(0.1f, propagation_multiplier / (distance + 1.f) * rail_multiplier);
-		state.world.province_set_control_scale(A, state.world.province_get_control_scale(A) + land_shift_of_control);
-		state.world.province_set_control_scale(B, state.world.province_get_control_scale(B) - land_shift_of_control);
-	});
-
-	// add friction to control expansion:
-	state.world.execute_serial_over_province([&](auto pids) {
-		auto population = state.world.province_get_demographics(pids, demographics::total);
-		auto control = ve::max(0.f, state.world.province_get_control_scale(pids));
-
-		auto available_control = control * 0.1f;
-		auto consumed_control = ve::min(available_control, population);
-		// slow down to avoid sudden drops in taxes
-		state.world.province_set_control_ratio(
-			pids,
-			0.99f * state.world.province_get_control_ratio(pids)
-			+ 0.01f * ve::select(population == 0.f, 0.f, consumed_control / population)
-		);
-		auto supply = ve::max(
-			0.f,
-			state.world.province_get_modifier_values(pids, sys::provincial_mod_offsets::supply_limit) + 1.f
-		);
-		auto movement = ve::max(
-			0.f,
-			state.world.province_get_modifier_values(pids, sys::provincial_mod_offsets::movement_cost) + 1.f
-		);
-		auto attrition = ve::max(
-			0.f,
-			state.world.province_get_modifier_values(pids, sys::provincial_mod_offsets::max_attrition) + 1.f
-		);
-		auto decay = 0.01f / (1.f + supply) * (1.f + movement) * (1.f + attrition);
-		state.world.province_set_control_scale(pids, ve::max(control * (1.f - decay) - consumed_control, 0.f));
+		state.world.nation_set_administrative_efficiency(ids, ve::min(total, 1.0f));
 	});
 }
 
@@ -1009,36 +614,6 @@ float daily_research_points(sys::state& state, dcon::nation_id n) {
 	return std::max(0.0f, (sum_from_pops + rp_mod) * (rp_mod_mod + 1.0f));
 }
 
-float priority_national(sys::state& state, dcon::nation_id n, dcon::factory_type_id ftid) {
-	float total_priority = 0.f;
-	state.world.for_each_factory_type([&](auto factory_type_id) {
-		total_priority =
-			total_priority
-			+ state.world.nation_get_factory_type_experience_priority_national(n, factory_type_id);
-	});
-
-	if(total_priority == 0.f) {
-		return 0.f;
-	} else {
-		return state.world.nation_get_factory_type_experience_priority_national(n, ftid) / total_priority;
-	}
-}
-
-float priority_private(sys::state& state, dcon::nation_id n, dcon::factory_type_id ftid) {
-	float total_priority = 0.f;
-	state.world.for_each_factory_type([&](auto factory_type_id) {
-		total_priority =
-			total_priority
-			+ state.world.nation_get_factory_type_experience_priority_private(n, factory_type_id);
-	});
-
-	if(total_priority == 0.f) {
-		return 0.f;
-	} else {
-		return state.world.nation_get_factory_type_experience_priority_private(n, ftid) / total_priority;
-	}
-}
-
 void update_research_points(sys::state& state) {
 	/*
 	Let pop-sum = for each pop type (research-points-from-type x 1^(fraction of population / optimal fraction))
@@ -1055,75 +630,22 @@ void update_research_points(sys::state& state) {
 		state.world.for_each_pop_type([&](dcon::pop_type_id t) {
 			auto rp = state.world.pop_type_get_research_points(t);
 			if(rp > 0) {
-				sum_from_pops = ve::multiply_and_add(
-					rp,
-					ve::min(
-						1.0f,
-						state.world.nation_get_demographics(
-							ids, demographics::to_key(state, t)
-						)
-						/
-						(total_pop * state.world.pop_type_get_research_optimum(t))
-					),
-					sum_from_pops
-				);
+				sum_from_pops = ve::multiply_and_add(rp,
+						ve::min(1.0f, state.world.nation_get_demographics(ids, demographics::to_key(state, t)) /
+															(total_pop * state.world.pop_type_get_research_optimum(t))),
+						sum_from_pops);
 			}
 		});
-		auto amount =
-			ve::select(
-				total_pop > 0.0f
-				&&
-				state.world.nation_get_owned_province_count(ids) != 0,
-				ve::max(
-					(sum_from_pops + rp_mod) * (rp_mod_mod + 1.0f),
-					0.0f
-				),
-				0.0f
-			);
+		auto amount = ve::select(total_pop > 0.0f && state.world.nation_get_owned_province_count(ids) != 0,
+				ve::max((sum_from_pops + rp_mod) * (rp_mod_mod + 1.0f), 0.0f), 0.0f);
 		/*
-		If a nation is not currently researching a tech (or is an unciv),
-		research points will be banked, up to a total of 365 x
+		If a nation is not currently researching a tech (or is an unciv), research points will be banked, up to a total of 365 x
 		daily research points, for civs, or define:MAX_RESEARCH_POINTS for uncivs.
 		*/
 		auto current_points = state.world.nation_get_research_points(ids);
-		auto capped_value = ve::min(
-			amount + current_points,
-			ve::select(
-				state.world.nation_get_is_civilized(ids),
-				ve::select(
-					state.world.nation_get_current_research(ids) == dcon::technology_id{},
-					amount * 365.0f,
-					amount + current_points
-				),
-				state.defines.max_research_points
-			)
-		);
+		auto capped_value = ve::min(amount + current_points,
+				ve::select(state.world.nation_get_is_civilized(ids), ve::select(state.world.nation_get_current_research(ids) == dcon::technology_id{}, amount * 365.0f, amount + current_points), state.defines.max_research_points));
 		state.world.nation_set_research_points(ids, capped_value);
-
-		ve::fp_vector total_priority_national { };
-		ve::fp_vector total_priority_private { };
-
-		state.world.for_each_factory_type([&](auto factory_type_id) {
-			total_priority_national =
-				total_priority_national
-				+ state.world.nation_get_factory_type_experience_priority_national(ids, factory_type_id);
-			total_priority_private =
-				total_priority_private
-				+ state.world.nation_get_factory_type_experience_priority_private(ids, factory_type_id);
-		});
-
-		state.world.for_each_factory_type([&](auto factory_type_id) {
-			auto national_p = state.world.nation_get_factory_type_experience_priority_national(ids, factory_type_id);
-			auto private_p = state.world.nation_get_factory_type_experience_priority_private(ids, factory_type_id);
-			auto priority =
-				ve::select(total_priority_national > 0.f, national_p / total_priority_national, 0.f)
-				+
-				ve::select(total_priority_private > 0.f, private_p / total_priority_private, 0.f);
-
-			auto exp = state.world.nation_get_factory_type_experience(ids, factory_type_id);
-
-			state.world.nation_set_factory_type_experience(ids, factory_type_id, (exp * 0.999f) + (priority * amount));
-		});
 	});
 }
 
@@ -1155,16 +677,31 @@ void update_industrial_scores(sys::state& state) {
 		float sum = 0;
 		if(state.world.nation_get_owned_province_count(n) != 0) {
 			for(auto si : state.world.nation_get_state_ownership(n)) {
+				float total_level = 0;
+				float worker_total =
+					si.get_state().get_demographics(demographics::to_employment_key(state, state.culture_definitions.primary_factory_worker)) +
+					si.get_state().get_demographics(demographics::to_employment_key(state, state.culture_definitions.secondary_factory_worker));
+
+				float total_factory_capacity = 0;
 				province::for_each_province_in_state_instance(state, si.get_state(), [&](dcon::province_id p) {
 					for(auto f : state.world.province_get_factory_location(p)) {
-						sum += 4.f * economy::get_factory_level(state, f.get_factory()) * economy::factory_total_employment_score(state, f.get_factory());
+						total_factory_capacity +=
+								float(f.get_factory().get_level() * f.get_factory().get_building_type().get_base_workforce());
+						total_level += float(f.get_factory().get_level());
 					}
 				});
+				if(total_factory_capacity > 0)
+					sum += 4.0f * total_level * std::max(std::min(1.0f, worker_total / total_factory_capacity), 0.05f);
 			}
 			sum += nations::get_foreign_investment_as_gp(state, n) * iweight; /* investment factor is already multiplied by 0.05f on scenario creation */
+	
 		}
-
-		state.world.nation_set_industrial_score(n, uint16_t(sum));
+		float old_score = state.world.nation_get_industrial_score(n);
+		if(old_score == 0) {
+			state.world.nation_set_industrial_score(n, uint16_t(sum));
+		} else {
+			state.world.nation_set_industrial_score(n, uint16_t(0.1f * sum + 0.9f * old_score));
+		}
 	});
 }
 
@@ -1314,7 +851,6 @@ void update_great_powers(sys::state& state) {
 			state.great_nations[i].last_greatness = state.current_date;
 		} else if(state.great_nations[i].last_greatness + int32_t(state.defines.greatness_days) < state.current_date ||
 							state.world.nation_get_owned_province_count(state.great_nations[i].nation) == 0) {
-			state.trade_route_cached_values_out_of_date = true;
 
 			auto n = state.great_nations[i].nation;
 			state.great_nations[i] = state.great_nations.back();
@@ -1341,8 +877,7 @@ void update_great_powers(sys::state& state) {
 				},
 				"msg_lost_gp_title",
 				n, dcon::nation_id{}, dcon::nation_id{},
-				sys::message_base_type::lose_great_power,
-				dcon::province_id{ }
+				sys::message_base_type::lose_great_power
 			});
 		}
 	}
@@ -1356,7 +891,6 @@ void update_great_powers(sys::state& state) {
 			state.world.nation_set_state_from_flashpoint_focus(n, dcon::state_instance_id{});
 
 			state.world.nation_set_in_sphere_of(n, dcon::nation_id{});
-			state.trade_route_cached_values_out_of_date = true;
 			auto rng = state.world.nation_get_gp_relationship_as_influence_target(n);
 			while(rng.begin() != rng.end()) {
 				state.world.delete_gp_relationship(*(rng.begin()));
@@ -1370,8 +904,7 @@ void update_great_powers(sys::state& state) {
 				},
 				"msg_new_gp_title",
 				n, dcon::nation_id{}, dcon::nation_id{},
-				sys::message_base_type::become_great_power,
-				dcon::province_id{ }
+				sys::message_base_type::become_great_power
 			});
 		}
 	}
@@ -1403,16 +936,9 @@ status get_status(sys::state& state, dcon::nation_id n) {
 
 sys::date get_research_end_date(sys::state& state, dcon::technology_id tech_id, dcon::nation_id n) {
 	sys::date curr = state.current_date;
-	if(state.world.technology_get_leadership_cost(tech_id)) {
-		auto monthly = military::calculate_monthly_leadership_points(state, n);
-		auto total = int32_t((culture::effective_technology_lp_cost(state, curr.to_ymd(state.start_date).year, n, tech_id) - state.world.nation_get_research_points(n)) / (monthly / 30.f));
-		return curr + total;
-	}
-	else {
-		auto daily = nations::daily_research_points(state, n);
-		auto total = int32_t((culture::effective_technology_rp_cost(state, curr.to_ymd(state.start_date).year, n, tech_id) - state.world.nation_get_research_points(n)) / daily);
-		return curr + total;
-	}
+	auto daily = nations::daily_research_points(state, n);
+	auto total = int32_t((culture::effective_technology_cost(state, curr.to_ymd(state.start_date).year, n, tech_id) - state.world.nation_get_research_points(n)) / daily);
+	return curr + total;
 }
 
 dcon::technology_id current_research(sys::state const& state, dcon::nation_id n) {
@@ -1721,7 +1247,7 @@ void monthly_adjust_relationship(sys::state& state, dcon::nation_id a, dcon::nat
 		rel = state.world.force_create_diplomatic_relation(a, b);
 	}
 	auto& val = state.world.diplomatic_relation_get_value(rel);
-	state.world.diplomatic_relation_set_value(rel, std::clamp(val + delta, -200.0f, std::max(val, 100.0f)));
+	val = std::clamp(val + delta, -200.0f, std::max(val, 100.0f));
 }
 
 void update_revanchism(sys::state& state) {
@@ -1763,7 +1289,7 @@ void update_monthly_points(sys::state& state) {
 	// while the other prestige modifiers are supposed to add monthly prestige
 	// they need to be separated out from each other (even though they have the same name)
 	// until we do that, removing ticking prestige is the easier fix
-
+	
 	//state.world.execute_serial_over_nation([&](auto ids) {
 	//	auto pmod = state.world.nation_get_modifier_values(ids, sys::national_mod_offsets::prestige);
 	//	state.world.nation_set_prestige(ids, state.world.nation_get_prestige(ids) + pmod);
@@ -1866,89 +1392,44 @@ float get_debt(sys::state& state, dcon::nation_id n) {
 	return v < 0.0f ? -v : 0.0f;
 }
 
-// estimates rate of tariffs collected in a market
-float tariff_efficiency(sys::state& state, dcon::nation_id n, dcon::market_id m) {
-	auto sid = state.world.market_get_zone_from_local_market(m);
-	auto pid = state.world.state_instance_get_capital(sid);
+float tariff_efficiency(sys::state& state, dcon::nation_id n) {
 	auto eff_mod = state.world.nation_get_modifier_values(n, sys::national_mod_offsets::tariff_efficiency_modifier);
-	auto adm_eff = state.world.province_get_control_scale(pid);
-	return std::clamp((state.defines.base_tariff_efficiency + eff_mod) * adm_eff, 0.f, 1.f);
+	auto adm_eff = state.world.nation_get_administrative_efficiency(n);
+	return std::clamp(state.defines.base_tariff_efficiency + eff_mod + adm_eff, 0.01f, 1.f);
 }
 
 float tax_efficiency(sys::state& state, dcon::nation_id n) {
 	auto eff_mod = state.world.nation_get_modifier_values(n, sys::national_mod_offsets::tax_efficiency);
-	return std::clamp(state.defines.base_country_tax_efficiency + eff_mod, 0.01f, 1.f);
-}
-
-crisis_role involved_in_crisis_state(sys::state const& state, dcon::nation_id n) {
-	if(n == state.primary_crisis_attacker)
-		return crisis_role::attacker;
-	if(n == state.primary_crisis_defender)
-		return crisis_role::defender;
-	for(auto& par : state.crisis_participants) {
-		if(!par.id)
-			return crisis_role::not_involved;
-		if(par.id == n)
-			return (par.supports_attacker) ? crisis_role::attacker : crisis_role::defender;
-	}
-	return crisis_role::not_involved;
-}
-crisis_role committed_in_crisis_state(sys::state const& state, dcon::nation_id n) {
-	if(n == state.primary_crisis_attacker)
-		return crisis_role::attacker;
-	if(n == state.primary_crisis_defender)
-		return crisis_role::defender;
-	for(auto& par : state.crisis_participants) {
-		if(!par.id)
-			return crisis_role::not_involved;
-		if(par.id == n && !par.merely_interested)
-			return (par.supports_attacker) ? crisis_role::attacker : crisis_role::defender;
-	}
-	return crisis_role::not_involved;
-}
-
-bool is_committed_in_crisis(sys::state const& state, dcon::nation_id n) {
-	return committed_in_crisis_state(state, n) != crisis_role::not_involved;
+	return std::clamp(state.defines.base_country_tax_efficiency + eff_mod, 0.1f, 1.f);
 }
 
 bool is_involved_in_crisis(sys::state const& state, dcon::nation_id n) {
-	return involved_in_crisis_state(state, n) != crisis_role::not_involved;
+	if(n == state.primary_crisis_attacker)
+		return true;
+	if(n == state.primary_crisis_defender)
+		return true;
+	for(auto& par : state.crisis_participants) {
+		if(!par.id)
+			return false;
+		if(par.id == n)
+			return true;
+	}
+
+	return false;
 }
-
-void switch_all_players(sys::state& state, dcon::nation_id new_n, dcon::nation_id old_n) {
-
-	auto p = network::find_country_players(state, old_n);
-	// move ALL players which are on the current nation, to the new nation
-	for(auto player : p) {
-		state.world.force_create_player_nation(new_n, player);
+bool is_committed_in_crisis(sys::state const& state, dcon::nation_id n) {
+	if(n == state.primary_crisis_attacker)
+		return true;
+	if(n == state.primary_crisis_defender)
+		return true;
+	for(auto& par : state.crisis_participants) {
+		if(!par.id)
+			return false;
+		if(par.id == n)
+			return !par.merely_interested;
 	}
-	if(!p.empty()) {
-		state.world.nation_set_is_player_controlled(new_n, true);
-		state.world.nation_set_is_player_controlled(old_n, false);
-	}
-
-	if(state.network_mode == sys::network_mode_type::host) {
-		network::write_player_nations(state);
-	}
-	if(state.local_player_nation == old_n) {
-		state.local_player_nation = new_n;
-	}
-	// We will also re-assign all chat messages from this nation to the new one
-	for(auto& msg : state.ui_state.chat_messages)
-		if(bool(msg.source) && msg.source == old_n)
-			msg.source = new_n;
-	
-	if(state.current_scene.game_in_progress) {
-		// give back units if puppet becomes player controlled. This is also done when the game starts and goes from lobby to game in progress
-		if(bool(state.world.nation_get_overlord_as_subject(new_n)) && state.world.nation_get_overlord_commanding_units(new_n)) {
-			military::give_back_units(state, new_n);
-		}
-	}
-
+	return false;
 }
-
-
-
 
 void adjust_relationship(sys::state& state, dcon::nation_id a, dcon::nation_id b, float delta) {
 	if(state.world.nation_get_owned_province_count(a) == 0 || state.world.nation_get_owned_province_count(a) == 0)
@@ -1959,7 +1440,7 @@ void adjust_relationship(sys::state& state, dcon::nation_id a, dcon::nation_id b
 		rel = state.world.force_create_diplomatic_relation(a, b);
 	}
 	auto& val = state.world.diplomatic_relation_get_value(rel);
-	state.world.diplomatic_relation_set_value(rel, std::clamp(val + delta, -200.0f, 200.0f));
+	val = std::clamp(val + delta, -200.0f, 200.0f);
 }
 
 void create_nation_based_on_template(sys::state& state, dcon::nation_id n, dcon::nation_id base) {
@@ -2016,9 +1497,6 @@ void create_nation_based_on_template(sys::state& state, dcon::nation_id n, dcon:
 	state.world.for_each_factory_type([&](dcon::factory_type_id t) {
 		state.world.nation_set_active_building(n, t, state.world.nation_get_active_building(base, t));
 	});
-	state.world.for_each_commodity([&](dcon::commodity_id t) {
-		state.world.nation_set_unlocked_commodities(n, t, state.world.nation_get_unlocked_commodities(base, t));
-	});
 	state.world.nation_set_has_gas_attack(n, state.world.nation_get_has_gas_attack(base));
 	state.world.nation_set_has_gas_defense(n, state.world.nation_get_has_gas_defense(base));
 	for(auto t = economy::province_building_type::railroad; t != economy::province_building_type::last; t = economy::province_building_type(uint8_t(t) + 1)) {
@@ -2039,8 +1517,7 @@ void create_nation_based_on_template(sys::state& state, dcon::nation_id n, dcon:
 	state.world.nation_set_poor_tax(n, int8_t(50));
 	state.world.nation_set_middle_tax(n, int8_t(50));
 	state.world.nation_set_rich_tax(n, int8_t(50));
-	state.world.nation_set_tariffs_import(n, int8_t(5));
-	state.world.nation_set_tariffs_export(n, int8_t(5));
+	state.world.nation_set_tariffs(n, int8_t(5));
 
 	auto base_ruling_ideology = state.world.political_party_get_ideology(state.world.nation_get_ruling_party(base));
 
@@ -2080,22 +1557,12 @@ void create_nation_based_on_template(sys::state& state, dcon::nation_id n, dcon:
 	politics::update_displayed_identity(state, n);
 }
 
-bool exists_or_is_utility_tag(sys::state& state, dcon::nation_id nation) {
-	return state.world.nation_get_owned_province_count(nation) > 0 || state.world.nation_get_utility_tag(nation);
-}
-
-ve::mask_vector exists_or_is_utility_tag(sys::state& state, ve::contiguous_tags<dcon::nation_id> nations) {
-	return (state.world.nation_get_owned_province_count(nations) != 0) || state.world.nation_get_utility_tag(nations);
-}
-
-
-
 void run_gc(sys::state& state) {
 	//cleanup (will set gc pending)
 	for(const auto n : state.world.in_nation) {
 		if(n.get_marked_for_gc()) {
 			n.set_marked_for_gc(false);
-			if(!nations::exists_or_is_utility_tag(state, n)) {
+			if(auto lprovs = n.get_province_ownership(); lprovs.begin() == lprovs.end()) {
 				nations::cleanup_nation(state, n);
 			}
 		}
@@ -2176,8 +1643,6 @@ void cleanup_nation(sys::state& state, dcon::nation_id n) {
 	auto new_ident_holder = state.world.create_nation();
 	state.world.try_create_identity_holder(new_ident_holder, old_ident);
 
-	state.trade_route_cached_values_out_of_date = true;
-
 	for(auto o : state.world.in_nation) {
 		if(o.get_in_sphere_of() == n) {
 			notification::post(state, notification::message{
@@ -2186,8 +1651,7 @@ void cleanup_nation(sys::state& state, dcon::nation_id n) {
 				},
 				"msg_rem_sphere_title",
 				n, o, dcon::nation_id{},
-				sys::message_base_type::rem_sphere,
-				dcon::province_id{ }
+				sys::message_base_type::rem_sphere
 			});
 			o.set_in_sphere_of(dcon::nation_id{});
 		}
@@ -2221,196 +1685,7 @@ bool destroy_vassal_relationships(sys::state& state, dcon::nation_id n) {
 	return false;
 }
 
-dcon::nation_id get_market_leader(sys::state& state, dcon::nation_id nation) {
-	auto overlord = state.world.nation_get_overlord_as_subject(nation);
-	if(state.world.overlord_get_ruler(overlord)) {
-		return state.world.overlord_get_ruler(overlord);
-	}
-	auto sphere = state.world.nation_get_in_sphere_of(nation);
-	if(bool(sphere)) {
-		return sphere;
-	}
-	return nation;
-}
-
-ve::tagged_vector<dcon::nation_id> get_market_leader(sys::state& state, ve::tagged_vector<dcon::nation_id> nations) {
-	auto sphere = state.world.nation_get_in_sphere_of(nations);
-
-	auto overlord = state.world.overlord_get_ruler(state.world.nation_get_overlord_as_subject(nations));
-
-	auto has_overlord_mask = overlord != dcon::nation_id{};;
-	auto has_sphere_mask = sphere != dcon::nation_id{};
-
-	return ve::select(has_overlord_mask, overlord, ve::select(has_sphere_mask, sphere, nations));
-}
-template<war_initiation check_alliance>
-bool would_war_conflict_with_sphere_leader(sys::state& state, dcon::nation_id sphereling, dcon::nation_id target) {
-	// check gamerule if sphereling always can declare on spherelord
-	if(gamerule::check_gamerule(state, state.hardcoded_gamerules.sphereling_can_declare_spherelord, uint8_t(gamerule::sphereling_declare_war_settings::yes))) {
-		return false;
-	}
-	auto source_sphere = state.world.nation_get_in_sphere_of(sphereling);
-	if(!source_sphere) {
-		return false;
-	}
-	auto target_sphere = state.world.nation_get_in_sphere_of(target);
-
-	if(source_sphere == target) {
-		return true; // cannot go to war against sphere leader
-	}
-	if constexpr(check_alliance == war_initiation::declare_war) {
-		if(source_sphere && target_sphere && target_sphere == source_sphere) {
-			return true; // cannot go to war against sphereling if source is in the same sphere as target
-		}
-
-		if(are_allied(state, target, source_sphere)) {
-			return true; // cannot go to war against someone who is directly allied to the sphere leader
-		}
-	}
-
-	return false;
-}
-
-template bool would_war_conflict_with_sphere_leader<war_initiation::join_war>(sys::state& state, dcon::nation_id sphereling, dcon::nation_id target);
-template bool would_war_conflict_with_sphere_leader<war_initiation::declare_war>(sys::state& state, dcon::nation_id sphereling, dcon::nation_id target);
-
-void create_free_trade_agreement_both_ways(sys::state& state, dcon::nation_id to, dcon::nation_id from) {
-	auto enddt = state.current_date + (int32_t)(365 * state.defines.alice_free_trade_agreement_years);
-
-	state.trade_route_cached_values_out_of_date = true;
-
-	// One way tariff removal
-	auto rel_1 = state.world.get_unilateral_relationship_by_unilateral_pair(to, from);
-	if(!rel_1) {
-		rel_1 = state.world.force_create_unilateral_relationship(to, from);
-	}
-	state.world.unilateral_relationship_set_no_tariffs_until(rel_1, enddt);
-
-	// Another way tariff removal
-	auto rel_2 = state.world.get_unilateral_relationship_by_unilateral_pair(from, to);
-	if(!rel_2) {
-		rel_2 = state.world.force_create_unilateral_relationship(from, to);
-	}
-	state.world.unilateral_relationship_set_no_tariffs_until(rel_2, enddt);
-
-	notification::post(state, notification::message{
-		[source = from, target = to](sys::state& state, text::layout_base& contents) {
-			text::add_line(state, contents, "msg_free_trade_agreement_signed", text::variable_type::x, target, text::variable_type::y, source);
-		},
-		"msg_free_trade_agreement_signed_title",
-		to, from, dcon::nation_id{},
-		sys::message_base_type::free_trade_agreement
-	});
-}
-
-void revoke_free_trade_agreement_one_way(sys::state& state, dcon::nation_id to, dcon::nation_id from) {
-	auto our_rights = economy::nation_gives_direct_free_trade_rights(state, from, to);
-
-	if(!our_rights) {
-		return; // Nation doesn't give trade rights
-	}
-
-	state.world.unilateral_relationship_set_no_tariffs_until(our_rights, sys::date{}); // Reset trade rights
-	state.trade_route_cached_values_out_of_date = true;
-
-	notification::post(state, notification::message{
-		[source = from, target = to](sys::state& state, text::layout_base& contents) {
-			text::add_line(state, contents, "msg_trade_rights_revoked", text::variable_type::x, target, text::variable_type::y, source);
-			},
-			"msg_trade_rights_revoked_title",
-			from, to, dcon::nation_id{},
-			sys::message_base_type::trade_rights_revoked
-		});
-}
-
-void remove_embargo(sys::state& state, dcon::unilateral_relationship_id rel, bool notify) {
-	assert(rel);
-	auto to = state.world.unilateral_relationship_get_target(rel);
-	auto from = state.world.unilateral_relationship_get_source(rel);
-	if(state.world.unilateral_relationship_get_embargo(rel)) {
-		state.world.unilateral_relationship_set_embargo(rel, false);
-		state.trade_route_cached_values_out_of_date = true;
-		if(notify) {
-			// Notify the person from whom we lifted embargo
-			notification::post(state, notification::message{
-			[source = from, target = to](sys::state& state, text::layout_base& contents) {
-				text::add_line(state, contents, "msg_embargo_lifted", text::variable_type::x, target, text::variable_type::y, source);
-				},
-				"msg_embargo_lifted_title",
-				from, to, dcon::nation_id{},
-				sys::message_base_type::embargo
-			});
-		}
-
-	}
-}
-
-void do_embargo(sys::state& state, dcon::unilateral_relationship_id rel, bool notify) {
-	assert(rel);
-	auto to = state.world.unilateral_relationship_get_target(rel);
-	auto from = state.world.unilateral_relationship_get_source(rel);
-	if(!state.world.unilateral_relationship_get_embargo(rel)) {
-		state.world.unilateral_relationship_set_embargo(rel, true);
-		state.trade_route_cached_values_out_of_date = true;
-		if(notify) {
-			// Notify the person who got embargoed
-			notification::post(state, notification::message{
-					[source = from, target = to](sys::state& state, text::layout_base& contents) {
-						text::add_line(state, contents, "msg_embargo_issued", text::variable_type::x, target, text::variable_type::y, source);
-					},
-					"msg_embargo_issued_title",
-					from, to, dcon::nation_id{},
-					sys::message_base_type::embargo
-			});
-		}
-
-	}
-}
-// removes all embargoes issued by the source nation
-void clear_embargoes_by(sys::state& state, dcon::nation_id source) {
-	for(auto rel : state.world.nation_get_unilateral_relationship_as_source(source)) {
-		remove_embargo(state, rel);
-	}
-}
-
-// removes all embargoes issued to the target nation
-void clear_embargoes_to(sys::state& state, dcon::nation_id target) {
-	for(auto rel : state.world.nation_get_unilateral_relationship_as_source(target)) {
-		remove_embargo(state, rel);
-	}
-}
-
-// removes both embagoes to AND from the nation
-void clear_all_embargoes(sys::state& state, dcon::nation_id nation) {
-	for(auto rel : state.world.nation_get_unilateral_relationship_as_source(nation)) {
-		remove_embargo(state, rel);
-	}
-	for(auto rel : state.world.nation_get_unilateral_relationship_as_target(nation)) {
-		remove_embargo(state, rel);
-	}
-}
-
-void clear_alliances(sys::state& state, dcon::nation_id nation) {
-	for(auto rel : state.world.nation_get_diplomatic_relation(nation)) {
-		break_alliance(state, rel);
-	}
-}
-
-void clear_trade_agreements(sys::state& state, dcon::nation_id nation) {
-	for(auto rel : state.world.nation_get_unilateral_relationship_as_source(nation)) {
-		if(bool(rel.get_no_tariffs_until())) {
-			revoke_free_trade_agreement_one_way(state, rel.get_target(), rel.get_source());
-		}
-	}
-	for(auto rel : state.world.nation_get_unilateral_relationship_as_target(nation)) {
-		if(bool(rel.get_no_tariffs_until())) {
-			revoke_free_trade_agreement_one_way(state, rel.get_target(), rel.get_source());
-		}
-	}
-}
-
 void destroy_diplomatic_relationships(sys::state& state, dcon::nation_id n) {
-	state.trade_route_cached_values_out_of_date = true;
 	{
 		auto gp_relationships = state.world.nation_get_gp_relationship_as_great_power(n);
 		while(gp_relationships.begin() != gp_relationships.end()) {
@@ -2428,7 +1703,9 @@ void destroy_diplomatic_relationships(sys::state& state, dcon::nation_id n) {
 		state.world.nation_set_in_sphere_of(n, dcon::nation_id{});
 	}
 	{
-		clear_alliances(state, n);
+		for(auto rel : state.world.nation_get_diplomatic_relation(n)) {
+			break_alliance(state, rel);
+		}
 	}
 	{
 		auto ov_rel = state.world.nation_get_overlord_as_ruler(n);
@@ -2438,13 +1715,6 @@ void destroy_diplomatic_relationships(sys::state& state, dcon::nation_id n) {
 		}
 	}
 }
-
-bool is_vassal(sys::state& state, dcon::nation_id nation) {
-	auto overlord = state.world.nation_get_overlord_as_subject(nation);
-	return bool(state.world.overlord_get_ruler(overlord));
-}
-
-
 void release_vassal(sys::state& state, dcon::overlord_id rel) {
 	auto vas = state.world.overlord_get_subject(rel);
 	auto ol = state.world.overlord_get_ruler(rel);
@@ -2454,13 +1724,11 @@ void release_vassal(sys::state& state, dcon::overlord_id rel) {
 			state.world.nation_get_substates_count(ol)--;
 		}
 		state.world.nation_get_vassals_count(ol)--;
-		military::give_back_units(state, vas);
 		state.world.delete_overlord(rel);
 		politics::update_displayed_identity(state, vas);
 		// TODO: notify player
 	}
 }
-
 
 void make_vassal(sys::state& state, dcon::nation_id subject, dcon::nation_id overlord) {
 	if(subject == overlord)
@@ -2481,12 +1749,7 @@ void make_vassal(sys::state& state, dcon::nation_id subject, dcon::nation_id ove
 		}
 	} else {
 		state.world.force_create_overlord(subject, overlord);
-		state.trade_route_cached_values_out_of_date = true;
 		state.world.nation_get_vassals_count(overlord)++;
-		// clear alliances of subject to prevent potential tomfoolery by the subject
-		clear_alliances(state, subject);
-		clear_all_embargoes(state, subject);
-		clear_trade_agreements(state, subject);
 		politics::update_displayed_identity(state, subject);
 	}
 }
@@ -2509,14 +1772,9 @@ void make_substate(sys::state& state, dcon::nation_id subject, dcon::nation_id o
 		}
 	} else {
 		state.world.force_create_overlord(subject, overlord);
-		state.trade_route_cached_values_out_of_date = true;
 		state.world.nation_set_is_substate(subject, true);
 		state.world.nation_get_vassals_count(overlord)++;
 		state.world.nation_get_substates_count(current_ruler)++;
-		// clear alliances of subject to prevent potential tomfoolery by the subject
-		clear_alliances(state, subject);
-		clear_all_embargoes(state, subject);
-		clear_trade_agreements(state, subject);
 		politics::update_displayed_identity(state, subject);
 	}
 }
@@ -2540,8 +1798,7 @@ void break_alliance(sys::state& state, dcon::nation_id a, dcon::nation_id b) {
 					},
 					"msg_alliance_ends_title",
 					a, b, dcon::nation_id{},
-					sys::message_base_type::alliance_ends,
-					dcon::province_id{ }
+					sys::message_base_type::alliance_ends
 				});
 			}
 		}
@@ -2567,8 +1824,7 @@ void make_alliance(sys::state& state, dcon::nation_id a, dcon::nation_id b) {
 			},
 			"msg_alliance_starts_title",
 			a, b, dcon::nation_id{},
-			sys::message_base_type::alliance_starts,
-			dcon::province_id{ }
+			sys::message_base_type::alliance_starts
 		});
 	}
 }
@@ -2584,7 +1840,7 @@ bool other_nation_is_influencing(sys::state& state, dcon::nation_id target, dcon
 bool can_accumulate_influence_with(sys::state& state, dcon::nation_id gp, dcon::nation_id target, dcon::gp_relationship_id rel) {
 	if((state.world.gp_relationship_get_status(rel) & influence::is_banned) != 0)
 		return false;
-	if(military::has_truce_with(state, gp, target) && state.world.nation_get_in_sphere_of(target) != gp )
+	if(military::has_truce_with(state, gp, target))
 		return false;
 	if(military::are_at_war(state, gp, target))
 		return false;
@@ -2618,18 +1874,6 @@ bool has_sphere_neighbour(sys::state& state, dcon::nation_id n, dcon::nation_id 
 			return true;
 	}
 	return false;
-}
-
-float get_avg_non_colonial_literacy(sys::state& state, dcon::nation_id n) {
-	auto literacy = state.world.nation_get_demographics(n, demographics::non_colonial_literacy);
-	auto total_pop = state.world.nation_get_demographics(n, demographics::non_colonial_total);
-	return total_pop > 0.0f ? literacy / total_pop : 0.0f;;
-}
-
-float get_avg_total_literacy(sys::state& state, dcon::nation_id n) {
-	auto literacy = state.world.nation_get_demographics(n, demographics::literacy);
-	auto total_pop = std::max(1.0f, state.world.nation_get_demographics(n, demographics::total));
-	return total_pop > 0.0f ? literacy / total_pop : 0.0f;;
 }
 
 void update_influence(sys::state& state) {
@@ -2735,10 +1979,11 @@ void update_influence(sys::state& state) {
 					the great power with the most influence (other than the influencing nation).
 					*/
 
-					rel.set_influence(rel.get_influence() + std::max(0.0f, gain_amount));
+					rel.get_influence() += std::max(0.0f, gain_amount);
 					if(rel.get_influence() > state.defines.max_influence) {
 						auto overflow = rel.get_influence() - state.defines.max_influence;
-						rel.set_influence(state.defines.max_influence);
+						rel.get_influence() = state.defines.max_influence;
+
 						dcon::gp_relationship_id other_rel;
 						for(auto orel : rel.get_influence_target().get_gp_relationship_as_influence_target()) {
 							if(orel != rel) {
@@ -2750,42 +1995,13 @@ void update_influence(sys::state& state) {
 
 						if(other_rel) {
 							auto& orl_i = state.world.gp_relationship_get_influence(other_rel);
-							state.world.gp_relationship_set_influence(other_rel, std::max(0.0f, orl_i - overflow));
+							orl_i = std::max(0.0f, orl_i - overflow);
 						}
 					}
 				}
 			}
 		}
 	}
-}
-
-bool has_units_inside_other_nation(sys::state& state, dcon::nation_id nation_a, dcon::nation_id nation_b) {
-	assert(nation_a);
-	assert(nation_b);
-	for(auto a : state.world.nation_get_army_control(nation_a)) {
-		auto army = a.get_army();
-		auto army_location = army.get_location_from_army_location();
-		if(army_location.get_nation_from_province_control() == nation_b) {
-			return true;
-		}
-	}
-	for(auto n : state.world.nation_get_navy_control(nation_a)) {
-		auto navy = n.get_navy();
-		auto navy_location = navy.get_location_from_navy_location();
-		if(navy_location.get_nation_from_province_control() == nation_b) {
-			return true;
-		}
-	}
-	return false;
-}
-
-bool nation_is_in_war(sys::state& state, dcon::nation_id nation, dcon::war_id war) {
-	for(auto war_part : state.world.nation_get_war_participant(nation)) {
-		if(war_part.get_war() == war) {
-			return true;
-		}
-	}
-	return false;
 }
 
 bool can_put_flashpoint_focus_in_state(sys::state& state, dcon::state_instance_id s, dcon::nation_id fp_nation) {
@@ -2816,15 +2032,22 @@ bool can_put_flashpoint_focus_in_state(sys::state& state, dcon::state_instance_i
 
 	return false;
 }
-// updates the flashpoint tags for state instances, which is saved data, so should be run on update, and not in fill_unsaved_data
-void update_flashpoint_tags(sys::state& state) {
+
+void monthly_flashpoint_update(sys::state& state) {
+	// determine which states have flashpoints
+	/*
+	Whether a state contains a flashpoint depends on: whether a province in the state contains a core other than that of its owner
+	and of a tag that is marked as releasable (i.e. not a cultural union core), and which has a primary culture that is not the
+	primary culture or an accepted culture of its owner. If any core qualifies, the state is considered to be a flashpoint, and
+	its default flashpoint tag will be the qualifying core whose culture has the greatest population in the state.
+	*/
 	for(auto si : state.world.in_state_instance) {
 		auto owner = si.get_nation_from_state_ownership();
 		auto owner_tag = owner.get_identity_from_identity_holder();
 
 		auto owner_accepts_culture = [&](dcon::culture_id c) {
 			return owner.get_primary_culture() == c || nations::nation_accepts_culture(state, owner, c);
-			};
+		};
 
 		if(auto fp_focus_nation = si.get_nation_from_flashpoint_focus(); fp_focus_nation) {
 			if(can_put_flashpoint_focus_in_state(state, si, fp_focus_nation)) {
@@ -2857,16 +2080,6 @@ void update_flashpoint_tags(sys::state& state) {
 		si.set_flashpoint_tag(qualifying_tag);
 
 	}
-}
-
-void monthly_flashpoint_update(sys::state& state) {
-	/*
-	Whether a state contains a flashpoint depends on: whether a province in the state contains a core other than that of its owner
-	and of a tag that is marked as releasable (i.e. not a cultural union core), and which has a primary culture that is not the
-	primary culture or an accepted culture of its owner. If any core qualifies, the state is considered to be a flashpoint, and
-	its default flashpoint tag will be the qualifying core whose culture has the greatest population in the state.
-	*/
-
 
 	// set which nations contain such states
 	state.world.execute_serial_over_nation(
@@ -2941,7 +2154,7 @@ void daily_update_flashpoint_tension(sys::state& state) {
 			/*
 			- Tension increased by define:TENSION_WHILE_CRISIS per day while a crisis is ongoing.
 			*/
-			if(state.current_crisis_state == sys::crisis_state::inactive) {
+			if(state.current_crisis != sys::crisis_type::none) {
 				total_increase += state.defines.tension_while_crisis;
 			}
 
@@ -2977,54 +2190,29 @@ void daily_update_flashpoint_tension(sys::state& state) {
 			/*
 			- Tension ranges between 0 and 100
 			*/
-			si.set_flashpoint_tension(std::clamp(si.get_flashpoint_tension() + total_increase, 0.0f, 100.0f));
+			si.get_flashpoint_tension() = std::clamp(si.get_flashpoint_tension() + total_increase, 0.0f, 100.0f);
 		} else {
 			si.set_flashpoint_tension(0.0f);
 		}
 	}
 }
 
-void crisis_add_wargoal(std::vector<sys::full_wg>& list, sys::full_wg wg) {
-	assert(wg.cb /* && wg.added_by*/ && wg.target_nation);
-	for(unsigned i = 0; i < list.size(); i++) {
-		if(!list[i].cb) {
-			list[i] = wg;
-			break;
-		}
-	}
-}
-
 void cleanup_crisis(sys::state& state) {
-	for(unsigned i = 0; i < state.crisis_attacker_wargoals.size(); i++) {
-		if(state.crisis_attacker_wargoals[i].cb) {
-			state.crisis_attacker_wargoals[i] = sys::full_wg{};
-		}
-		else {
-			break;
-		}
-	}
-	for(unsigned i = 0; i < state.crisis_defender_wargoals.size(); i++) {
-		if(state.crisis_defender_wargoals[i].cb) {
-			state.crisis_defender_wargoals[i] = sys::full_wg{};
-		}
-		else {
-			break;
-		}
-	}
-
-	state.current_crisis = sys::crisis_type::none;
-	state.crisis_state_instance = dcon::state_instance_id{};
 	state.last_crisis_end_date = state.current_date;
-	state.current_crisis_state = sys::crisis_state::inactive;
+	state.current_crisis = sys::crisis_type::none;
+	state.current_crisis_mode = sys::crisis_mode::inactive;
 	state.crisis_last_checked_gp = 0;
-	state.crisis_attacker = dcon::nation_id{};
-	state.crisis_defender = dcon::nation_id{};
 
 	for(auto& par : state.crisis_participants) {
 		if(par.id) {
 			par.id = dcon::nation_id{};
 			par.merely_interested = false;
 			par.supports_attacker = false;
+			par.joined_with_offer.target = dcon::nation_id{};
+			par.joined_with_offer.wargoal_secondary_nation = dcon::nation_id{};
+			par.joined_with_offer.wargoal_state = dcon::state_definition_id{};
+			par.joined_with_offer.wargoal_tag = dcon::national_identity_id{};
+			par.joined_with_offer.wargoal_type = dcon::cb_type_id{};
 		} else {
 			break;
 		}
@@ -3034,6 +2222,9 @@ void cleanup_crisis(sys::state& state) {
 	state.crisis_war = dcon::war_id{};
 	state.primary_crisis_attacker = dcon::nation_id{};
 	state.primary_crisis_defender = dcon::nation_id{};
+	state.crisis_state = dcon::state_instance_id{};
+	state.crisis_colony = dcon::state_definition_id{};
+	state.crisis_liberation_tag = dcon::national_identity_id{};
 }
 
 void add_as_primary_crisis_defender(sys::state& state, dcon::nation_id n) {
@@ -3046,17 +2237,12 @@ void add_as_primary_crisis_defender(sys::state& state, dcon::nation_id n) {
 		},
 		"msg_crisis_defender_title",
 		n, dcon::nation_id{}, dcon::nation_id{},
-		sys::message_base_type::crisis_defender_backer,
-		dcon::province_id{ }
+		sys::message_base_type::crisis_defender_backer
 	});
 }
 
 void add_as_primary_crisis_attacker(sys::state& state, dcon::nation_id n) {
 	state.primary_crisis_attacker = n;
-	// if it is liberation crisis and the attacker dosen't exist, add the new primary attacker as the owner of the currently added liberation wargoal. Else, if the nation is liberated by agreement, it will not be properly created from a template as no one will own the wargoal
-	if(state.current_crisis == sys::crisis_type::liberation && !state.crisis_attacker) {
-		state.crisis_attacker_wargoals.at(0).added_by = n;
-	}
 
 	notification::post(state, notification::message{
 		[n](sys::state& state, text::layout_base& contents) {
@@ -3065,14 +2251,8 @@ void add_as_primary_crisis_attacker(sys::state& state, dcon::nation_id n) {
 		},
 		"msg_crisis_attacker_title",
 		n, dcon::nation_id{}, dcon::nation_id{},
-		sys::message_base_type::crisis_attacker_backer,
-		dcon::province_id{ }
+		sys::message_base_type::crisis_attacker_backer
 	});
-}
-
-bool is_nation_subject_of(sys::state& state, dcon::nation_id subject, dcon::nation_id overlord) {
-	auto target_ol_rel = state.world.nation_get_overlord_as_subject(subject);
-	return state.world.overlord_get_ruler(target_ol_rel) == overlord;
 }
 
 void ask_to_defend_in_crisis(sys::state& state, dcon::nation_id n) {
@@ -3083,7 +2263,9 @@ void ask_to_defend_in_crisis(sys::state& state, dcon::nation_id n) {
 		memset(&m, 0, sizeof(diplomatic_message::message));
 		m.type = diplomatic_message::type::be_crisis_primary_defender;
 		m.to = n;
-		m.from = state.crisis_defender;
+		if(state.crisis_state) {
+			m.from = state.world.state_instance_get_nation_from_state_ownership(state.crisis_state);
+		}
 		diplomatic_message::post(state, m);
 	}
 }
@@ -3096,10 +2278,8 @@ void ask_to_attack_in_crisis(sys::state& state, dcon::nation_id n) {
 		memset(&m, 0, sizeof(diplomatic_message::message));
 		m.type = diplomatic_message::type::be_crisis_primary_attacker;
 		m.to = n;
-		m.from = state.crisis_attacker;
-		if(state.current_crisis == sys::crisis_type::liberation) {
-			auto from = state.world.state_instance_get_flashpoint_tag(state.crisis_state_instance);
-			m.from = from.get_nation_from_identity_holder();
+		if(state.crisis_liberation_tag) {
+			m.from = state.world.national_identity_get_nation_from_identity_holder(state.crisis_liberation_tag);
 		}
 		diplomatic_message::post(state, m);
 	}
@@ -3112,56 +2292,54 @@ void reject_crisis_participation(sys::state& state) {
 					state.great_nations[state.crisis_last_checked_gp].nation == state.primary_crisis_defender)) {
 		++state.crisis_last_checked_gp;
 	}
-	if(state.current_crisis_state == sys::crisis_state::finding_attacker && !state.primary_crisis_attacker) {
+	if(state.current_crisis_mode == sys::crisis_mode::finding_attacker) {
 		if(state.crisis_last_checked_gp >= state.great_nations.size()) {
-			// If initiated by some non-GP country and no GP backer - let the initiator run the crisis
-			if(state.crisis_attacker) {
-				state.primary_crisis_attacker = state.crisis_attacker;
-			}
-			// else - fizzle
-			else {
-				notification::post(state, notification::message{
-					[](sys::state& state, text::layout_base& contents) {
-						text::add_line(state, contents, "msg_crisis_fizzle_1");
-					},
-					"msg_crisis_fizzle_title",
-					state.local_player_nation,dcon::nation_id{}, dcon::nation_id{},
-					sys::message_base_type::crisis_fizzle,
-					dcon::province_id{ }
-				});
+			// no attacker -- fizzle
 
-				cleanup_crisis(state);
-			}
+			notification::post(state, notification::message{
+				[](sys::state& state, text::layout_base& contents) {
+					text::add_line(state, contents, "msg_crisis_fizzle_1");
+				},
+				"msg_crisis_fizzle_title",
+				state.local_player_nation,dcon::nation_id{}, dcon::nation_id{},
+				sys::message_base_type::crisis_fizzle
+			});
+
+			cleanup_crisis(state);
 		} else {
 			ask_to_attack_in_crisis(state, state.great_nations[state.crisis_last_checked_gp].nation);
 		}
-	} else if(state.current_crisis_state == sys::crisis_state::finding_defender && !state.primary_crisis_defender) {
+	} else if(state.current_crisis_mode == sys::crisis_mode::finding_defender) {
 		if(state.crisis_last_checked_gp >= state.great_nations.size()) {
+			// no defender -- attacker wins
 			// TODO: notify resolution
 
-			// If initiated against some non-GP country and no GP backer - let the target run the crisis
-			if(state.crisis_defender) {
-				state.primary_crisis_defender = state.crisis_defender;
-			}
-			// else - fizzle
-			else {
-				notification::post(state, notification::message{
-					[](sys::state& state, text::layout_base& contents) {
-						text::add_line(state, contents, "msg_crisis_fizzle_2");
-					},
-					"msg_crisis_fizzle_title",
-					state.local_player_nation, dcon::nation_id{}, dcon::nation_id{},
-					sys::message_base_type::crisis_fizzle,
-					dcon::province_id{ }
-				});
+			notification::post(state, notification::message{
+				[](sys::state& state, text::layout_base& contents) {
+					text::add_line(state, contents, "msg_crisis_fizzle_2");
+				},
+				"msg_crisis_fizzle_title",
+				state.local_player_nation, dcon::nation_id{}, dcon::nation_id{},
+				sys::message_base_type::crisis_fizzle
+			});
 
-				auto first_wg = state.crisis_attacker_wargoals.at(0);
-				military::implement_war_goal(state, dcon::war_id{}, first_wg.cb, first_wg.added_by,
-							first_wg.target_nation, first_wg.secondary_nation, first_wg.state,
-							first_wg.wg_tag);
+			if(state.current_crisis == sys::crisis_type::liberation) {
+				military::implement_war_goal(state, dcon::war_id{}, state.military_definitions.crisis_liberate,
+						state.primary_crisis_attacker, state.world.state_instance_get_nation_from_state_ownership(state.crisis_state),
+						dcon::nation_id{}, state.world.state_instance_get_definition(state.crisis_state), state.crisis_liberation_tag);
+			} else { // colonial
+				auto colonizers = state.world.state_definition_get_colonization(state.crisis_colony);
 
-				cleanup_crisis(state);
+				if((colonizers.end() - colonizers.begin()) >= 2) {
+					auto attacking_colonizer = (*colonizers.begin()).get_colonizer();
+					auto defending_colonizer = (*(colonizers.begin() + 1)).get_colonizer();
+
+					military::implement_war_goal(state, dcon::war_id{}, state.military_definitions.crisis_colony, attacking_colonizer,
+							defending_colonizer, dcon::nation_id{}, state.crisis_colony, dcon::national_identity_id{});
+				}
 			}
+
+			cleanup_crisis(state);
 		} else {
 			ask_to_defend_in_crisis(state, state.great_nations[state.crisis_last_checked_gp].nation);
 		}
@@ -3184,133 +2362,6 @@ void accept_crisis_peace_offer(sys::state& state, dcon::nation_id from, dcon::na
 	cleanup_crisis(state);
 }
 
-void crisis_state_transition(sys::state& state, sys::crisis_state new_state) {
-	state.current_crisis_state = new_state;
-
-	if(new_state == sys::crisis_state::finding_attacker) {
-		if(!state.primary_crisis_attacker) {
-			state.crisis_last_checked_gp = state.great_nations[0].nation != state.primary_crisis_defender ? 0 : 1;
-			ask_to_attack_in_crisis(state, state.great_nations[state.crisis_last_checked_gp].nation);
-		}
-	}
-	else if(new_state == sys::crisis_state::finding_defender) {
-		if(!state.primary_crisis_defender) {
-			state.crisis_last_checked_gp = state.great_nations[0].nation != state.primary_crisis_attacker ? 0 : 1;
-			ask_to_defend_in_crisis(state, state.great_nations[state.crisis_last_checked_gp].nation);
-		}
-	}
-	else if(new_state == sys::crisis_state::heating_up) {
-		state.crisis_last_checked_gp = 0;
-
-		/*
-		A GP that is not disarmed and not at war with war exhaustion less than define:CRISIS_INTEREST_WAR_EXHAUSTION_LIMIT and
-		is either on the same continent as the crisis target, crisis attacker, or state (or with a few other special cases: I
-		think European GPs are interested in everything, and I think north and south America are considered one continent
-		here) is considered to be interested. When a GP becomes interested it gets a `on_crisis_declare_interest` event.
-		*/
-		/*
-		When a GP becomes interested it gets a `on_crisis_declare_interest` event.
-		*/
-		state.crisis_participants[0].id = state.primary_crisis_attacker;
-		state.crisis_participants[0].supports_attacker = true;
-		state.crisis_participants[0].merely_interested = false;
-		state.crisis_participants[1].id = state.primary_crisis_defender;
-		state.crisis_participants[1].supports_attacker = false;
-		state.crisis_participants[1].merely_interested = false;
-
-		auto first_wg = state.crisis_attacker_wargoals.at(0);
-
-		auto crisis_state_continent = [&]() {
-			if(auto p = state.world.state_definition_get_abstract_state_membership(first_wg.state); p.begin() != p.end()) {
-				return (*p.begin()).get_province().get_continent().id;
-			}
-			return dcon::modifier_id{};
-			}();
-
-		auto crisis_defender_continent =
-			state.world.province_get_continent(state.world.nation_get_capital(state.primary_crisis_defender));
-		uint32_t added_count = 2;
-
-		for(auto& gp : state.great_nations) {
-			if(gp.nation != state.primary_crisis_attacker && gp.nation != state.primary_crisis_defender &&
-					!state.world.nation_get_is_at_war(gp.nation) &&
-					state.world.nation_get_war_exhaustion(gp.nation) < state.defines.crisis_interest_war_exhaustion_limit) {
-				auto cap_con = state.world.province_get_continent(state.world.nation_get_capital(gp.nation));
-				if(cap_con == state.province_definitions.europe || cap_con == crisis_state_continent ||
-						cap_con == crisis_defender_continent ||
-						(cap_con == state.province_definitions.north_america &&
-							crisis_state_continent == state.province_definitions.south_america) ||
-						(cap_con == state.province_definitions.north_america &&
-							crisis_defender_continent == state.province_definitions.south_america) ||
-						(cap_con == state.province_definitions.south_america &&
-							crisis_state_continent == state.province_definitions.north_america) ||
-						(cap_con == state.province_definitions.south_america &&
-							crisis_defender_continent == state.province_definitions.north_america)) {
-
-					/*
-					// apparently the event takes care of adding people
-					state.crisis_participants[added_count].id = gp.nation;
-					state.crisis_participants[added_count].supports_attacker = false;
-					state.crisis_participants[added_count].merely_interested = true;
-					++added_count;
-					*/
-
-					event::fire_fixed_event(state, state.national_definitions.on_crisis_declare_interest, trigger::to_generic(gp.nation),
-							event::slot_type::nation, gp.nation, -1, event::slot_type::none);
-				}
-			}
-		}
-
-		// auto join ais
-		dcon::nation_id secondary_attacker = state.crisis_attacker;
-		dcon::nation_id secondary_defender = state.crisis_defender;
-
-		for(auto& i : state.crisis_participants) {
-			if(i.id && i.merely_interested == true && state.world.nation_get_is_player_controlled(i.id) == false) {
-				if(state.world.nation_get_ai_rival(i.id) == state.primary_crisis_attacker
-					|| nations::are_allied(state, i.id, state.primary_crisis_defender)
-					|| state.world.nation_get_ai_rival(i.id) == secondary_attacker
-					|| nations::are_allied(state, i.id, secondary_defender)
-					|| state.world.nation_get_in_sphere_of(secondary_defender) == i.id) {
-
-					i.merely_interested = false;
-					i.supports_attacker = false;
-
-					notification::post(state, notification::message{
-						[source = i.id](sys::state& state, text::layout_base& contents) {
-							text::add_line(state, contents, "msg_crisis_vol_join_2", text::variable_type::x, source);
-						},
-						"msg_crisis_vol_join_title",
-						i.id, dcon::nation_id{}, dcon::nation_id{},
-						sys::message_base_type::crisis_voluntary_join,
-						dcon::province_id{ }
-					});
-				} else if(state.world.nation_get_ai_rival(i.id) == state.primary_crisis_defender
-					|| nations::are_allied(state, i.id, state.primary_crisis_attacker)
-					|| state.world.nation_get_ai_rival(i.id) == secondary_defender
-					|| nations::are_allied(state, i.id, secondary_attacker)
-					|| state.world.nation_get_in_sphere_of(secondary_attacker) == i.id) {
-
-					i.merely_interested = false;
-					i.supports_attacker = true;
-
-					notification::post(state, notification::message{
-						[source = i.id](sys::state& state, text::layout_base& contents) {
-							text::add_line(state, contents, "msg_crisis_vol_join_1", text::variable_type::x, source);
-						},
-						"msg_crisis_vol_join_title",
-						i.id, dcon::nation_id{}, dcon::nation_id{},
-						sys::message_base_type::crisis_voluntary_join,
-						dcon::province_id{ }
-					});
-				}
-			}
-			if(!i.id)
-				break;;
-		}
-	}
-}
-
 void update_crisis(sys::state& state) {
 	/*
 	A crisis may not start until define:CRISIS_COOLDOWN_MONTHS months after the last crisis or crisis war has ended.
@@ -3320,29 +2371,26 @@ void update_crisis(sys::state& state) {
 		return; // not enough nations obviously
 
 	// filter out invalid crises
-	// TODO: Go over each wargoal. If both sides have no valid wargoals - cleanup
-	/*if(state.current_crisis == sys::crisis_type::colonial) {
+	if(state.current_crisis == sys::crisis_type::colonial) {
 		auto colonizers = state.world.state_definition_get_colonization(state.crisis_colony);
 		auto num_colonizers = colonizers.end() - colonizers.begin();
 		if(num_colonizers < 2) {
 			cleanup_crisis(state);
 		}
 	} else if(state.current_crisis == sys::crisis_type::liberation) {
-		auto state_owner = state.world.state_instance_get_nation_from_state_ownership(state.current_crisis_state);
+		auto state_owner = state.world.state_instance_get_nation_from_state_ownership(state.crisis_state);
 		if(state_owner == state.primary_crisis_attacker ||
 				state.world.nation_get_identity_from_identity_holder(state_owner) == state.crisis_liberation_tag) {
 			cleanup_crisis(state);
 		}
-	}*/
+	}
 
-	// Current crisis state = no crisis
-	if(state.current_crisis_state == sys::crisis_state::inactive && !state.crisis_war && (!state.last_crisis_end_date ||
+	if(state.current_crisis == sys::crisis_type::none && !state.crisis_war && (!state.last_crisis_end_date ||
 			state.last_crisis_end_date + 31 * int32_t(state.defines.crisis_cooldown_months) < state.current_date)) {
 		// try to start a crisis
 		// determine type if any
 
 		/*
-		Liberation crisis.
 		When a crisis becomes possible, we first check each of the three states with the highest tension > 50 where neither the
 		owner of the state nor the nation associated with the flashpoint (if any) is at war. I believe the probability of a crisis
 		happening in any of those states is 0.001 x define:CRISIS_BASE_CHANCE x state-tension / 100. If this turns into a crisis,
@@ -3375,45 +2423,29 @@ void update_crisis(sys::state& state) {
 														 state.world.state_instance_get_flashpoint_tension(most_likely_states[i])); // out of 10,000
 			auto rvalue = rng::get_random(state, uint32_t(most_likely_states[i].index())) % 10000;
 			if(rvalue < chance) {
-				// Start liberation crisis
-				state.crisis_state_instance = most_likely_states[i];
-				auto crisis_liberation_tag = state.world.state_instance_get_flashpoint_tag(state.crisis_state_instance);
-				state.world.state_instance_set_flashpoint_tension(state.crisis_state_instance, 0.0f);
+				state.crisis_state = most_likely_states[i];
+				state.crisis_liberation_tag = state.world.state_instance_get_flashpoint_tag(state.crisis_state);
+				state.world.state_instance_set_flashpoint_tension(state.crisis_state, 0.0f);
 				state.current_crisis = sys::crisis_type::liberation;
-				auto crisis_state_instance = most_likely_states[i];
-				state.world.state_instance_set_flashpoint_tension(crisis_state_instance, 0.0f);
-				auto owner = state.world.state_instance_get_nation_from_state_ownership(crisis_state_instance);
-				if (owner && state.world.nation_get_is_great_power(owner)) {
+				if(auto owner = state.world.state_instance_get_nation_from_state_ownership(state.crisis_state);
+						state.world.nation_get_is_great_power(owner)) {
 					state.primary_crisis_defender = owner;
 				}
-				state.crisis_defender = owner;
 
-				crisis_add_wargoal(state.crisis_attacker_wargoals, sys::full_wg{
-						dcon::nation_id{}, // added_by;
-						owner, // target_nation;
-						dcon::nation_id{}, //  secondary_nation;
-						crisis_liberation_tag, // wg_tag;
-						state.world.state_instance_get_definition(crisis_state_instance), // state;
-						state.military_definitions.crisis_liberate // cb
-				});
 
-				crisis_state_transition(state, sys::crisis_state::finding_attacker);
 				notification::post(state, notification::message{
-					[st = crisis_state_instance](sys::state& state, text::layout_base& contents) {
+					[st = state.crisis_state](sys::state& state, text::layout_base& contents) {
 						text::add_line(state, contents, "msg_new_crisis_1", text::variable_type::x, st);
 					},
 					"msg_new_crisis_title",
-					state.local_player_nation,
-					crisis_liberation_tag.get_nation_from_identity_holder(),
-					owner,
-					sys::message_base_type::crisis_starts,
-					dcon::province_id{ }
+					state.local_player_nation, dcon::nation_id{}, dcon::nation_id{},
+					sys::message_base_type::crisis_starts
 				});
 
 				break;
 			}
 		}
-		if(state.current_crisis_state == sys::crisis_state::inactive) {
+		if(state.current_crisis == sys::crisis_type::none) {
 			/*
 			Failing that, any contested colonial region where neither colonizer is at war will become a crisis and the colonial
 			"temperature" has reached 100.
@@ -3424,49 +2456,24 @@ void update_crisis(sys::state& state) {
 					auto colonizers = sd.get_colonization();
 					auto num_colonizers = colonizers.end() - colonizers.begin();
 					if(num_colonizers == 2) {
-						auto attacking_colonizer = (*colonizers.begin()).get_colonizer();
-						auto defending_colonizer = (*(colonizers.begin() + 1)).get_colonizer();
-						state.current_crisis = sys::crisis_type::colonial;
+						state.crisis_colony = sd;
 						sd.set_colonization_temperature(0.0f);
+						state.current_crisis = sys::crisis_type::colonial;
 
-						// In colonial crisis there should be two simmetrical wargoals: attacker vs defender and defender vs attacker.
-
-						crisis_add_wargoal(state.crisis_attacker_wargoals, sys::full_wg{
-							attacking_colonizer, // added_by;
-								defending_colonizer, // target_nation;
-								dcon::nation_id{}, //  secondary_nation;
-								dcon::national_identity_id{}, // wg_tag;
-								sd, // state;
-								state.military_definitions.crisis_colony // cb
-						});
-
-						crisis_add_wargoal(state.crisis_defender_wargoals, sys::full_wg{
-							defending_colonizer, // added_by;
-								attacking_colonizer, // target_nation;
-								dcon::nation_id{}, //  secondary_nation;
-								dcon::national_identity_id{}, // wg_tag;
-								sd, // state;
-								state.military_definitions.crisis_colony // cb
-						});
-
-						state.crisis_attacker = attacking_colonizer;
-						if(attacking_colonizer.get_is_great_power()) {
-							state.primary_crisis_attacker = attacking_colonizer;
+						if((*colonizers.begin()).get_colonizer().get_is_great_power()) {
+							state.primary_crisis_attacker = (*colonizers.begin()).get_colonizer();
 						}
-						state.crisis_defender = defending_colonizer;
-						if(defending_colonizer.get_is_great_power()) {
-							state.primary_crisis_defender = defending_colonizer;
+						if((*(colonizers.begin() + 1)).get_colonizer().get_is_great_power()) {
+							state.primary_crisis_defender = (*(colonizers.begin() + 1)).get_colonizer();
 						}
 
-						crisis_state_transition(state, sys::crisis_state::finding_attacker);
 						notification::post(state, notification::message{
-							[st = sd](sys::state& state, text::layout_base& contents) {
+							[st = state.crisis_colony](sys::state& state, text::layout_base& contents) {
 								text::add_line(state, contents, "msg_new_crisis_2", text::variable_type::x, st);
 							},
 							"msg_new_crisis_title",
 							state.local_player_nation, dcon::nation_id{}, dcon::nation_id{},
-							sys::message_base_type::crisis_starts,
-							dcon::province_id{ }
+							sys::message_base_type::crisis_starts
 						});
 						break;
 					}
@@ -3474,28 +2481,154 @@ void update_crisis(sys::state& state) {
 			}
 		}
 
-		if(state.current_crisis_state == sys::crisis_state::inactive) {
+		if(state.current_crisis == sys::crisis_type::none) {
 			state.last_crisis_end_date = state.current_date;
 			return;
 		}
 
 		state.crisis_temperature = 0.0f;
-		//crisis_state_transition(state, sys::crisis_state::finding_attacker);
-	}
-	// Current crisis state = sys::crisis_state::finding_attacker
-	else if(state.current_crisis_state == sys::crisis_state::finding_attacker) {
+		if(!state.primary_crisis_attacker) {
+			state.current_crisis_mode = sys::crisis_mode::finding_attacker;
+			state.crisis_last_checked_gp = state.great_nations[0].nation != state.primary_crisis_defender ? 0 : 1;
+			ask_to_attack_in_crisis(state, state.great_nations[state.crisis_last_checked_gp].nation);
+		} else if(!state.primary_crisis_defender) {
+			state.current_crisis_mode = sys::crisis_mode::finding_defender;
+			state.crisis_last_checked_gp = state.great_nations[0].nation != state.primary_crisis_attacker ? 0 : 1;
+			ask_to_defend_in_crisis(state, state.great_nations[state.crisis_last_checked_gp].nation);
+		} else {
+			state.current_crisis_mode = sys::crisis_mode::finding_defender; // to trigger activation logic
+		}
+	} else if(state.current_crisis_mode == sys::crisis_mode::finding_attacker) {
 		if(state.primary_crisis_attacker) { // found an attacker
-			crisis_state_transition(state, sys::crisis_state::finding_defender);
+			if(!state.primary_crisis_defender) {
+				state.current_crisis_mode = sys::crisis_mode::finding_defender;
+				state.crisis_last_checked_gp = state.great_nations[0].nation != state.primary_crisis_attacker ? 0 : 1;
+				ask_to_defend_in_crisis(state, state.great_nations[state.crisis_last_checked_gp].nation);
+			} else {	// defender is already a gp
+				state.current_crisis_mode = sys::crisis_mode::finding_defender; // to trigger activation logic
+				state.crisis_last_checked_gp = 0;
+			}
 		}
-	}
-	// Current crisis state = sys::crisis_state::finding_defender
-	else if(state.current_crisis_state == sys::crisis_state::finding_defender) {
-		if(state.primary_crisis_defender) { // found defender
-			crisis_state_transition(state, sys::crisis_state::heating_up);
+	} else if(state.current_crisis_mode == sys::crisis_mode::finding_defender) {
+		if(state.primary_crisis_defender) { // found a defender
+			state.current_crisis_mode = sys::crisis_mode::heating_up;
+			state.crisis_last_checked_gp = 0;
+
+			/*
+			A GP that is not disarmed and not at war with war exhaustion less than define:CRISIS_INTEREST_WAR_EXHAUSTION_LIMIT and
+			is either on the same continent as the crisis target, crisis attacker, or state (or with a few other special cases: I
+			think European GPs are interested in everything, and I think north and south America are considered one continent
+			here) is considered to be interested. When a GP becomes interested it gets a `on_crisis_declare_interest` event.
+			*/
+			/*
+			When a GP becomes interested it gets a `on_crisis_declare_interest` event.
+			*/
+			state.crisis_participants[0].id = state.primary_crisis_attacker;
+			state.crisis_participants[0].supports_attacker = true;
+			state.crisis_participants[0].merely_interested = false;
+			state.crisis_participants[1].id = state.primary_crisis_defender;
+			state.crisis_participants[1].supports_attacker = false;
+			state.crisis_participants[1].merely_interested = false;
+
+			auto crisis_state_continent = state.crisis_state
+				? state.world.province_get_continent(state.world.state_instance_get_capital(state.crisis_state))
+				: [&]() {
+					if(auto p = state.world.state_definition_get_abstract_state_membership(state.crisis_colony); p.begin() != p.end()) {
+						return (*p.begin()).get_province().get_continent().id;
+					}
+					return dcon::modifier_id{};
+				}();
+
+			auto crisis_defender_continent =
+					state.world.province_get_continent(state.world.nation_get_capital(state.primary_crisis_defender));
+			uint32_t added_count = 2;
+
+			for(auto& gp : state.great_nations) {
+				if(gp.nation != state.primary_crisis_attacker && gp.nation != state.primary_crisis_defender &&
+						!state.world.nation_get_is_at_war(gp.nation) &&
+						state.world.nation_get_war_exhaustion(gp.nation) < state.defines.crisis_interest_war_exhaustion_limit) {
+					auto cap_con = state.world.province_get_continent(state.world.nation_get_capital(gp.nation));
+					if(cap_con == state.province_definitions.europe || cap_con == crisis_state_continent ||
+							cap_con == crisis_defender_continent ||
+							(cap_con == state.province_definitions.north_america &&
+									crisis_state_continent == state.province_definitions.south_america) ||
+							(cap_con == state.province_definitions.north_america &&
+									crisis_defender_continent == state.province_definitions.south_america) ||
+							(cap_con == state.province_definitions.south_america &&
+									crisis_state_continent == state.province_definitions.north_america) ||
+							(cap_con == state.province_definitions.south_america &&
+									crisis_defender_continent == state.province_definitions.north_america)) {
+
+						/*
+						// apparently the event takes care of adding people
+						state.crisis_participants[added_count].id = gp.nation;
+						state.crisis_participants[added_count].supports_attacker = false;
+						state.crisis_participants[added_count].merely_interested = true;
+						++added_count;
+						*/
+
+						event::fire_fixed_event(state, state.national_definitions.on_crisis_declare_interest, trigger::to_generic(gp.nation),
+								event::slot_type::nation, gp.nation, -1, event::slot_type::none);
+					}
+				}
+			}
+
+			// auto join ais
+			dcon::nation_id secondary_attacker;
+			dcon::nation_id secondary_defender;
+
+			if(state.current_crisis == sys::crisis_type::colonial) {
+				auto colonizers = state.world.state_definition_get_colonization(state.crisis_colony);
+				secondary_defender = (*(colonizers.begin() + 1)).get_colonizer();
+				secondary_attacker = (*(colonizers.begin())).get_colonizer();
+			} else if(state.current_crisis == sys::crisis_type::liberation) {
+				secondary_defender = state.world.state_instance_get_nation_from_state_ownership(state.crisis_state);
+				secondary_attacker = state.world.national_identity_get_nation_from_identity_holder(state.crisis_liberation_tag);
+			}
+
+			for(auto& i : state.crisis_participants) {
+				if(i.id && i.merely_interested == true && state.world.nation_get_is_player_controlled(i.id) == false) {
+					if(state.world.nation_get_ai_rival(i.id) == state.primary_crisis_attacker
+						|| nations::are_allied(state, i.id, state.primary_crisis_defender)
+						|| state.world.nation_get_ai_rival(i.id) == secondary_attacker
+						|| nations::are_allied(state, i.id, secondary_defender)
+						|| state.world.nation_get_in_sphere_of(secondary_defender) == i.id) {
+
+						i.merely_interested = false;
+						i.supports_attacker = false;
+
+						notification::post(state, notification::message{
+							[source = i.id](sys::state& state, text::layout_base& contents) {
+								text::add_line(state, contents, "msg_crisis_vol_join_2", text::variable_type::x, source);
+							},
+							"msg_crisis_vol_join_title",
+							i.id, dcon::nation_id{}, dcon::nation_id{},
+							sys::message_base_type::crisis_voluntary_join
+						});
+					} else if(state.world.nation_get_ai_rival(i.id) == state.primary_crisis_defender
+						|| nations::are_allied(state, i.id, state.primary_crisis_attacker)
+						|| state.world.nation_get_ai_rival(i.id) == secondary_defender
+						|| nations::are_allied(state, i.id, secondary_attacker)
+						|| state.world.nation_get_in_sphere_of(secondary_attacker) == i.id) {
+
+						i.merely_interested = false;
+						i.supports_attacker = true;
+
+						notification::post(state, notification::message{
+							[source = i.id](sys::state& state, text::layout_base& contents) {
+								text::add_line(state, contents, "msg_crisis_vol_join_1", text::variable_type::x, source);
+							},
+							"msg_crisis_vol_join_title",
+							i.id, dcon::nation_id{}, dcon::nation_id{},
+							sys::message_base_type::crisis_voluntary_join
+						});
+					}
+				}
+				if(!i.id)
+					break;;
+			}
 		}
-	}
-	// Current crisis state = sys::crisis_state::heating_up
-	else if(state.current_crisis_state == sys::crisis_state::heating_up) {
+	} else if(state.current_crisis_mode == sys::crisis_mode::heating_up) {
 		/*
 		Every day where there is at least one defending GP and one attacking GP, the crisis temperature increases by
 		define:CRISIS_TEMPERATURE_INCREASE x define:CRISIS_TEMPERATURE_PARTICIPANT_FACTOR x the ratio of GPs currently involved in
@@ -3517,38 +2650,37 @@ void update_crisis(sys::state& state) {
 		assert(total != 0);
 		state.crisis_temperature += state.defines.crisis_temperature_increase * state.defines.crisis_temperature_participant_factor *
 																float(participants) / float(total);
-		// Start crisis war
+
 		if(state.crisis_temperature >= 100) {
 			dcon::war_id war;
-
-			assert(state.crisis_attacker_wargoals.size() > 0);
-
-			auto first_wg = state.crisis_attacker_wargoals.at(0);
-
-			// check that the crisis attacker or defender actually exists before creating a war with them. In a liberation crisis, it is possible that the crisis_attacker or crisis_defender will not exist.
-			// If they don't exist, use the primary defender/attacker instead (which is the GP backing their side)
-			auto find_actual_crisis_actor = [&](dcon::nation_id crisis_actor, dcon::nation_id primary_crisis_actor) {
-				if(crisis_actor && state.world.nation_get_owned_province_count(crisis_actor) != 0) {
-					return crisis_actor;
-				} else {
-					return primary_crisis_actor;
+			if(state.current_crisis == sys::crisis_type::liberation) {
+				war = military::create_war(state, state.primary_crisis_attacker,
+						state.world.state_instance_get_nation_from_state_ownership(state.crisis_state),
+						state.military_definitions.crisis_liberate, state.world.state_instance_get_definition(state.crisis_state),
+						state.crisis_liberation_tag, dcon::nation_id{});
+				if(state.world.state_instance_get_nation_from_state_ownership(state.crisis_state) != state.primary_crisis_defender) {
+					military::add_to_war(state, war, state.primary_crisis_defender, false);
+					state.world.war_set_primary_defender(war, state.primary_crisis_defender);
 				}
-			};
-			auto actual_defender = find_actual_crisis_actor(state.crisis_defender, state.primary_crisis_defender);
-			auto actual_attacker = find_actual_crisis_actor(state.crisis_attacker, state.primary_crisis_attacker);
+			} else { // colonial
+				auto colonizers = state.world.state_definition_get_colonization(state.crisis_colony);
 
-			war = military::create_war(state, actual_attacker,
-						actual_defender,
-						first_wg.cb, first_wg.state,
-						first_wg.wg_tag, first_wg.secondary_nation);
+				auto attacking_colonizer = (*colonizers.begin()).get_colonizer();
+				auto defending_colonizer = (*(colonizers.begin() + 1)).get_colonizer();
 
-			if(actual_attacker != state.primary_crisis_attacker) {
-				military::add_to_war(state, war, state.primary_crisis_attacker, true);
-				state.world.war_set_primary_attacker(war, state.primary_crisis_attacker);
-			}
-			if(actual_defender != state.primary_crisis_defender) {
-				military::add_to_war(state, war, state.primary_crisis_defender, false);
-				state.world.war_set_primary_defender(war, state.primary_crisis_defender);
+				war = military::create_war(state, attacking_colonizer, defending_colonizer, state.military_definitions.crisis_colony,
+						state.crisis_colony, dcon::national_identity_id{}, dcon::nation_id{});
+				military::add_wargoal(state, war, defending_colonizer, attacking_colonizer, state.military_definitions.crisis_colony,
+						state.crisis_colony, dcon::national_identity_id{}, dcon::nation_id{});
+
+				if(state.primary_crisis_defender != attacking_colonizer && state.primary_crisis_defender != defending_colonizer) {
+					military::add_to_war(state, war, state.primary_crisis_defender, false);
+					state.world.war_set_primary_defender(war, state.primary_crisis_defender);
+				}
+				if(state.primary_crisis_attacker != attacking_colonizer && state.primary_crisis_attacker != defending_colonizer) {
+					military::add_to_war(state, war, state.primary_crisis_attacker, true);
+					state.world.war_set_primary_attacker(war, state.primary_crisis_attacker);
+				}
 			}
 
 			for(auto& par : state.crisis_participants) {
@@ -3561,22 +2693,19 @@ void update_crisis(sys::state& state) {
 				}
 			}
 
-			for(auto wg : state.crisis_attacker_wargoals) {
-				if(!wg.cb) {
+			// add wargoals
+			for(auto& par : state.crisis_participants) {
+				if(par.id) {
+					if(!par.merely_interested && par.id != state.primary_crisis_attacker && par.id != state.primary_crisis_defender) {
+						if(par.joined_with_offer.wargoal_type) {
+							military::add_wargoal(state, war, par.id, par.joined_with_offer.target, par.joined_with_offer.wargoal_type,
+									par.joined_with_offer.wargoal_state, par.joined_with_offer.wargoal_tag,
+									par.joined_with_offer.wargoal_secondary_nation);
+						}
+					}
+				} else {
 					break;
 				}
-				if(wg.cb == first_wg.cb && wg.state == first_wg.state && wg.wg_tag == first_wg.wg_tag && wg.secondary_nation == first_wg.secondary_nation) {
-					continue;
-				}
-				military::add_wargoal(state, war, wg.added_by, wg.target_nation, wg.cb,
-						wg.state, wg.wg_tag, wg.secondary_nation);
-			}
-			for(auto wg : state.crisis_defender_wargoals) {
-				if(!wg.cb) {
-					break;
-				}
-				military::add_wargoal(state, war, wg.added_by, wg.target_nation, wg.cb,
-						wg.state, wg.wg_tag, wg.secondary_nation);
 			}
 
 			/*
@@ -3599,6 +2728,7 @@ void update_crisis(sys::state& state) {
 			}
 
 			cleanup_crisis(state);
+
 			state.world.war_set_is_crisis_war(war, true);
 
 			if(state.military_definitions.great_wars_enabled) {
@@ -3640,11 +2770,154 @@ void update_crisis(sys::state& state) {
 				},
 				"msg_crisis_escalates_title",
 				state.local_player_nation, dcon::nation_id{}, dcon::nation_id{},
-				sys::message_base_type::crisis_becomes_war,
-				dcon::province_id{ }
+				sys::message_base_type::crisis_becomes_war
 			});
 		}
 	}
+}
+
+int32_t num_crisis_wargoals(sys::state& state) {
+	int32_t total = 0;
+
+	for(auto& par : state.crisis_participants) {
+		if(!par.id)
+			break;
+		if(par.joined_with_offer.wargoal_type) {
+			++total;
+		}
+	}
+
+	if(state.current_crisis == sys::crisis_type::liberation) {
+		return total + 1;
+	} else if(state.current_crisis == sys::crisis_type::colonial) {
+		return total + 2;
+	}
+	return 0;
+}
+
+bool nth_crisis_war_goal_is_for_attacker(sys::state& state, int32_t index) {
+	if(state.current_crisis == sys::crisis_type::liberation) {
+		if(index == 0) {
+			return true;
+		} else {
+			int32_t count = 1;
+			for(auto& par : state.crisis_participants) {
+				if(!par.id)
+					break;
+				if(par.joined_with_offer.wargoal_type) {
+					if(count == index) {
+						return par.supports_attacker;
+					}
+					++count;
+				}
+			}
+		}
+	} else if(state.current_crisis == sys::crisis_type::colonial) {
+		if(index == 0) {
+			return true;
+		} else if(index == 1) {
+			return false;
+		} else {
+			int32_t count = 2;
+			for(auto& par : state.crisis_participants) {
+				if(!par.id)
+					break;
+				if(par.joined_with_offer.wargoal_type) {
+					if(count == index) {
+						return par.supports_attacker;
+					}
+					++count;
+				}
+			}
+		}
+	}
+	return false;
+}
+
+military::full_wg get_nth_crisis_war_goal(sys::state& state, int32_t index) {
+	if(state.current_crisis == sys::crisis_type::liberation) {
+		if(index == 0) {
+			return military::full_wg{
+				state.primary_crisis_attacker,
+					state.world.state_instance_get_nation_from_state_ownership(state.crisis_state),
+					dcon::nation_id{},
+					state.crisis_liberation_tag,
+					state.world.state_instance_get_definition(state.crisis_state),
+					state.military_definitions.crisis_liberate
+			};
+		} else {
+			int32_t count = 1;
+			for(auto& par : state.crisis_participants) {
+				if(!par.id)
+					break;
+				if(par.joined_with_offer.wargoal_type) {
+					if(count == index) {
+						return military::full_wg{
+							par.id,
+								par.joined_with_offer.target,
+								par.joined_with_offer.wargoal_secondary_nation,
+								par.joined_with_offer.wargoal_tag,
+								par.joined_with_offer.wargoal_state,
+								par.joined_with_offer.wargoal_type
+						};
+					}
+					++count;
+				}
+			}
+		}
+	} else if(state.current_crisis == sys::crisis_type::colonial) {
+		if(index == 0) {
+			auto colonizers = state.world.state_definition_get_colonization(state.crisis_colony);
+			if(colonizers.end() - colonizers.begin() >= 2) {
+				auto attacking_colonizer = (*colonizers.begin()).get_colonizer();
+				auto defending_colonizer = (*(colonizers.begin() + 1)).get_colonizer();
+
+				return military::full_wg{
+					attacking_colonizer,
+						defending_colonizer,
+						dcon::nation_id{},
+						dcon::national_identity_id{},
+						state.crisis_colony,
+						state.military_definitions.crisis_colony
+				};
+			}
+		} else if(index == 1) {
+			auto colonizers = state.world.state_definition_get_colonization(state.crisis_colony);
+			if(colonizers.end() - colonizers.begin() >= 2) {
+				auto attacking_colonizer = (*colonizers.begin()).get_colonizer();
+				auto defending_colonizer = (*(colonizers.begin() + 1)).get_colonizer();
+
+				return military::full_wg{
+					defending_colonizer,
+						attacking_colonizer,
+						dcon::nation_id{},
+						dcon::national_identity_id{},
+						state.crisis_colony,
+						state.military_definitions.crisis_colony
+				};
+			}
+		} else {
+			int32_t count = 2;
+			for(auto& par : state.crisis_participants) {
+				if(!par.id)
+					break;
+				if(par.joined_with_offer.wargoal_type) {
+					if(count == index) {
+						return military::full_wg{
+							par.id,
+								par.joined_with_offer.target,
+								par.joined_with_offer.wargoal_secondary_nation,
+								par.joined_with_offer.wargoal_tag,
+								par.joined_with_offer.wargoal_state,
+								par.joined_with_offer.wargoal_type
+						};
+					}
+					++count;
+				}
+			}
+		}
+	}
+	return military::full_wg{};
 }
 
 void update_pop_acceptance(sys::state& state, dcon::nation_id n) {
@@ -3670,16 +2943,13 @@ void liberate_nation_from(sys::state& state, dcon::national_identity_id liberate
 	if(!liberated)
 		return;
 	auto holder = state.world.national_identity_get_nation_from_identity_holder(liberated);
-	bool nation_was_created = false;
 	if(!holder) {
 		holder = state.world.create_nation();
 		state.world.nation_set_identity_from_identity_holder(holder, liberated);
-		nation_was_created = true;
 	}
 	auto lprovs = state.world.nation_get_province_ownership(holder);
 	if(lprovs.begin() == lprovs.end()) {
 		nations::create_nation_based_on_template(state, holder, from);
-		nation_was_created = true;
 	}
 	for(auto c : state.world.national_identity_get_core(liberated)) {
 		if(c.get_province().get_nation_from_province_ownership() == from) {
@@ -3691,7 +2961,6 @@ void liberate_nation_from(sys::state& state, dcon::national_identity_id liberate
 	if(state.world.province_get_nation_from_province_ownership(state.world.nation_get_capital(from)) != from) {
 		state.world.nation_set_capital(from, province::pick_capital(state, from));
 	}
-	state.military_definitions.pending_blackflag_update = true;
 }
 
 void release_nation_from(sys::state& state, dcon::national_identity_id liberated, dcon::nation_id from) {
@@ -3699,16 +2968,13 @@ void release_nation_from(sys::state& state, dcon::national_identity_id liberated
 		return;
 	auto holder = state.world.national_identity_get_nation_from_identity_holder(liberated);
 	auto source_tag = state.world.nation_get_identity_from_identity_holder(from);
-	bool nation_was_created = false;
 	if(!holder) {
 		holder = state.world.create_nation();
 		state.world.nation_set_identity_from_identity_holder(holder, liberated);
-		nation_was_created = true;
 	}
 	auto lprovs = state.world.nation_get_province_ownership(holder);
 	if(lprovs.begin() == lprovs.end()) {
 		nations::create_nation_based_on_template(state, holder, from);
-		nation_was_created = true;
 	}
 	for(auto c : state.world.national_identity_get_core(liberated)) {
 		if(c.get_province().get_nation_from_province_ownership() == from &&
@@ -3719,7 +2985,6 @@ void release_nation_from(sys::state& state, dcon::national_identity_id liberated
 	if(state.world.province_get_nation_from_province_ownership(state.world.nation_get_capital(from)) != from) {
 		state.world.nation_set_capital(from, province::pick_capital(state, from));
 	}
-	state.military_definitions.pending_blackflag_update = true;
 }
 
 void remove_cores_from_owned(sys::state& state, dcon::nation_id n, dcon::national_identity_id tag) {
@@ -3750,7 +3015,7 @@ void adjust_influence(sys::state& state, dcon::nation_id great_power, dcon::nati
 		rel = state.world.force_create_gp_relationship(target, great_power);
 	}
 	auto& inf = state.world.gp_relationship_get_influence(rel);
-	state.world.gp_relationship_set_influence(rel, std::clamp(inf + delta, 0.0f, state.defines.max_influence));
+	inf = std::clamp(inf + delta, 0.0f, state.defines.max_influence);
 }
 
 void adjust_influence_with_overflow(sys::state& state, dcon::nation_id great_power, dcon::nation_id target, float delta) {
@@ -3766,49 +3031,43 @@ void adjust_influence_with_overflow(sys::state& state, dcon::nation_id great_pow
 		rel = state.world.force_create_gp_relationship(target, great_power);
 	}
 	auto& inf = state.world.gp_relationship_get_influence(rel);
-	state.world.gp_relationship_set_influence(rel, inf + delta);
+	inf += delta;
 
 	while(inf < 0) {
 		if(state.world.nation_get_in_sphere_of(target) == great_power) {
-			state.world.gp_relationship_set_influence(rel, inf + state.defines.addtosphere_influence_cost);
-			auto l = state.world.gp_relationship_get_status(rel);
-			nations::remove_from_sphere(state, target, uint8_t(nations::influence::decrease_level(l)));
-
-		} else {
-			state.world.gp_relationship_set_influence(rel, inf + state.defines.increaseopinion_influence_cost);
+			inf += state.defines.addtosphere_influence_cost;
+			state.world.nation_set_in_sphere_of(target, dcon::nation_id{});
 
 			auto& l = state.world.gp_relationship_get_status(rel);
-			state.world.gp_relationship_set_status(rel, uint8_t(nations::influence::decrease_level(l)));
+			l = nations::influence::decrease_level(l);
+		} else {
+			inf += state.defines.increaseopinion_influence_cost;
+
+			auto& l = state.world.gp_relationship_get_status(rel);
+			l = nations::influence::decrease_level(l);
 		}
 	}
 
 	while(inf > state.defines.max_influence) {
-		// if already sphered, set influence to max
-		if((state.world.gp_relationship_get_status(rel) & influence::level_mask) == influence::level_in_sphere) {
-			state.world.gp_relationship_set_influence(rel, state.defines.max_influence);
-		}
-		else if((state.world.gp_relationship_get_status(rel) & influence::level_mask) == influence::level_friendly) {
-			// if in someone else's sphere, spend overflow influence to remove them from it first
-			if(bool(state.world.nation_get_in_sphere_of(target)) && state.world.nation_get_in_sphere_of(target) != great_power) {
-				state.world.gp_relationship_set_influence(rel, inf - state.defines.removefromsphere_influence_cost);
-				auto affected_gp = state.world.nation_get_in_sphere_of(target);
-				// the target was in a previous GP's sphere, update their state
+		if(state.world.nation_get_in_sphere_of(target) != great_power) {
+			inf -= state.defines.removefromsphere_influence_cost;
+			auto affected_gp = state.world.nation_get_in_sphere_of(target);
+			state.world.nation_set_in_sphere_of(target, dcon::nation_id{});
+			{
 				auto orel = state.world.get_gp_relationship_by_gp_influence_pair(target, affected_gp);
-				auto l = state.world.gp_relationship_get_status(orel);
-				nations::remove_from_sphere(state, target, uint8_t(nations::influence::decrease_level(l)));
-
+				auto& l = state.world.gp_relationship_get_status(orel);
+				l = nations::influence::decrease_level(l);
 			}
-			// if they arent in a sphere, use overflow influence to spehere them
-			else {
-				nations::sphere_nation(state, target, great_power);
-				state.world.gp_relationship_set_influence(rel, inf - state.defines.addtosphere_influence_cost);
-			}
-		}
-		else {
-			state.world.gp_relationship_set_influence(rel, inf - state.defines.increaseopinion_influence_cost);
+		} else if((state.world.gp_relationship_get_status(rel) & influence::level_mask) == influence::level_friendly) {
+			state.world.nation_set_in_sphere_of(target, great_power);
+			inf -= state.defines.addtosphere_influence_cost;
+			auto& l = state.world.gp_relationship_get_status(rel);
+			l = nations::influence::increase_level(l);
+		} else {
+			inf -= state.defines.increaseopinion_influence_cost;
 
 			auto& l = state.world.gp_relationship_get_status(rel);
-			state.world.gp_relationship_set_status(rel, uint8_t(nations::influence::increase_level(l)));
+			l = nations::influence::increase_level(l);
 		}
 	}
 }
@@ -3819,62 +3078,7 @@ void adjust_foreign_investment(sys::state& state, dcon::nation_id great_power, d
 		rel = state.world.force_create_unilateral_relationship(target, great_power);
 	}
 	auto& invest = state.world.unilateral_relationship_get_foreign_investment(rel);
-	state.world.unilateral_relationship_set_foreign_investment(rel, std::max(0.0f, invest + delta));
-}
-
-void remove_from_sphere(sys::state& state, dcon::nation_id target, uint8_t new_influence_level) {
-	auto existing_sphere_leader = state.world.nation_get_in_sphere_of(target);
-	if(existing_sphere_leader) {
-		state.trade_route_cached_values_out_of_date = true;
-		auto rel = state.world.get_gp_relationship_by_gp_influence_pair(target, existing_sphere_leader);
-		assert(rel);
-		state.world.gp_relationship_set_status(rel, uint8_t(state.world.gp_relationship_get_status(rel) & ~nations::influence::level_mask));
-		state.world.gp_relationship_set_status(rel, uint8_t(state.world.gp_relationship_get_status(rel) | new_influence_level));
-
-		state.world.nation_set_in_sphere_of(target, dcon::nation_id{});
-	}
-}
-
-
-void sphere_nation(sys::state& state, dcon::nation_id target, dcon::nation_id source) {
-	if(state.world.nation_get_in_sphere_of(target) || state.world.nation_get_is_great_power(target)) {
-		return;
-	}
-	if(state.world.nation_get_is_great_power(source)) {
-		state.trade_route_cached_values_out_of_date = true;
-		auto gp_rel = state.world.get_gp_relationship_by_gp_influence_pair(target, source);
-		if(!gp_rel) {
-			gp_rel = state.world.force_create_gp_relationship(target, source);
-		}
-		auto& flags = state.world.gp_relationship_get_status(gp_rel);
-		state.world.gp_relationship_set_status(gp_rel, uint8_t((flags & ~nations::influence::level_mask) | nations::influence::level_in_sphere));
-		state.world.nation_set_in_sphere_of(target, source);
-		// clear trade agreements as spherelings can't do them. The spherelord's trade agreements are in effect instead. Will NOT clear the trade agreement if the nation is the sphereleader, since those are allowed
-		for(auto rel : state.world.nation_get_unilateral_relationship_as_source(target)) {
-			if(bool(rel.get_no_tariffs_until())) {
-				auto rel_target = rel.get_target();
-				auto rel_source = rel.get_source();
-				if(rel_target != source ) {
-					revoke_free_trade_agreement_one_way(state, rel_target, rel_source);
-				}
-
-			}
-		}
-		for(auto rel : state.world.nation_get_unilateral_relationship_as_target(target)) {
-			if(bool(rel.get_no_tariffs_until())) {
-				auto rel_target = rel.get_target();
-				auto rel_source = rel.get_source();
-				if(rel_source != source) {
-					revoke_free_trade_agreement_one_way(state, rel_target, rel_source);
-				}
-			}
-		}
-		// clear embargoes BY the sphereling as they are now covered by the spherelord's embargo discretion. Nations can however still embargo the sphereling individually.
-		clear_embargoes_by(state, target);
-	}
-	else {
-		assert(false);
-	}
+	invest = std::max(0.0f, invest + delta);
 }
 
 float get_yesterday_income(sys::state& state, dcon::nation_id n) {
@@ -3884,10 +3088,9 @@ float get_yesterday_income(sys::state& state, dcon::nation_id n) {
 	 * return value is passed to text::fp_currency{}
 	 */
 	float sum = 0;
-	auto info = economy::explain_tax_income(state, n);
-	sum += info.poor;
-	sum += info.mid;
-	sum += info.rich;
+	sum += economy::estimate_tax_income_by_strata(state, n, culture::pop_strata::poor);
+	sum += economy::estimate_tax_income_by_strata(state, n, culture::pop_strata::middle);
+	sum += economy::estimate_tax_income_by_strata(state, n, culture::pop_strata::rich);
 	sum += economy::estimate_gold_income(state, n);
 	return sum;
 }
@@ -4043,13 +3246,12 @@ void enact_reform(sys::state& state, dcon::nation_id source, dcon::reform_option
 		float base_cost = float(state.world.reform_option_get_technology_cost(r));
 		float reform_factor = politics::get_military_reform_multiplier(state, source);
 
-		state.world.nation_set_research_points(source, state.world.nation_get_research_points(source) - base_cost * reform_factor);
-
+		state.world.nation_get_research_points(source) -= base_cost * reform_factor;
 	} else {
 		float base_cost = float(state.world.reform_option_get_technology_cost(r));
 		float reform_factor = politics::get_economic_reform_multiplier(state, source);
 
-		state.world.nation_set_research_points(source, state.world.nation_get_research_points(source) - base_cost * reform_factor);
+		state.world.nation_get_research_points(source) -= base_cost * reform_factor;
 	}
 
 	/*
@@ -4059,41 +3261,16 @@ void enact_reform(sys::state& state, dcon::nation_id source, dcon::reform_option
 	*/
 
 	for(auto id : state.world.in_ideology) {
-		auto& upper_house = state.world.nation_get_upper_house(source, id);
 		if(id == state.culture_definitions.conservative) {
-			state.world.nation_set_upper_house(source, id, upper_house + state.defines.conservative_increase_after_reform * 100.0f);
+			state.world.nation_get_upper_house(source, id) += state.defines.conservative_increase_after_reform * 100.0f;
 		}
-		state.world.nation_set_upper_house(source, id, upper_house / (1.0f + state.defines.conservative_increase_after_reform));
+		state.world.nation_get_upper_house(source, id) /= (1.0f + state.defines.conservative_increase_after_reform);
 	}
 	state.world.nation_set_reforms(source, state.world.reform_option_get_parent_reform(r), r);
 
 	culture::update_nation_issue_rules(state, source);
 	sys::update_single_nation_modifiers(state, source);
 }
-
-void take_decision(sys::state& state, dcon::nation_id source, dcon::decision_id d) {
-	if(auto e = state.world.decision_get_effect(d); e) {
-		effect::execute(state, e, trigger::to_generic(source), trigger::to_generic(source), 0, uint32_t(state.current_date.value),
-				uint32_t(source.index() << 4 ^ d.index()));
-	}
-
-	notification::post(state, notification::message{
-		[source, d, when = state.current_date](sys::state& state, text::layout_base& contents) {
-			text::add_line(state, contents, "msg_decision_1", text::variable_type::x, source, text::variable_type::y, state.world.decision_get_name(d));
-			if(auto e = state.world.decision_get_effect(d); e) {
-				text::add_line(state, contents, "msg_decision_2");
-				ui::effect_description(state, contents, e, trigger::to_generic(source), trigger::to_generic(source), 0, uint32_t(when.value),
-					uint32_t(source.index() << 4 ^ d.index()));
-			}
-		},
-		"msg_decision_title",
-		source, dcon::nation_id{}, dcon::nation_id{},
-		sys::message_base_type::decision,
-		dcon::province_id{ }
-	});
-}
-
-
 
 void enact_issue(sys::state& state, dcon::nation_id source, dcon::issue_option_id i) {
 
@@ -4117,8 +3294,8 @@ void enact_issue(sys::state& state, dcon::nation_id source, dcon::issue_option_i
 		if(m.get_movement().get_associated_issue_option() && m.get_movement().get_associated_issue_option() != i &&
 				m.get_movement().get_pop_support() > winner_support) {
 
-			auto& cur_radicalism =  m.get_movement().get_transient_radicalism();
-			m.get_movement().set_transient_radicalism(cur_radicalism + std::min(3.0f, m.get_movement().get_pop_support() / winner_support - 1.0f) * state.defines.wrong_reform_radical_impact);
+			m.get_movement().get_transient_radicalism() +=
+				std::min(3.0f, m.get_movement().get_pop_support() / winner_support - 1.0f) * state.defines.wrong_reform_radical_impact;
 		}
 	}
 	if(winner) {
@@ -4186,11 +3363,10 @@ void enact_issue(sys::state& state, dcon::nation_id source, dcon::issue_option_i
 	- If slavery is forbidden (rule slavery_allowed is false), remove all slave states and free all slaves.
 	*/
 	for(auto id : state.world.in_ideology) {
-		auto& upper_house = state.world.nation_get_upper_house(source, id);
 		if(id == state.culture_definitions.conservative) {
-			state.world.nation_set_upper_house(source, id, upper_house + state.defines.conservative_increase_after_reform * 100.0f);
+			state.world.nation_get_upper_house(source, id) += state.defines.conservative_increase_after_reform * 100.0f;
 		}
-		state.world.nation_set_upper_house(source, id, upper_house / (1.0f + state.defines.conservative_increase_after_reform));
+		state.world.nation_get_upper_house(source, id) /= (1.0f + state.defines.conservative_increase_after_reform);
 	}
 
 	state.world.nation_set_issues(source, issue, i);

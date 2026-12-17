@@ -30,8 +30,6 @@ class diplomatic_message_topbar_button : public button_element_base {
 			return "crisis_offer_di";
 		case diplomatic_message::type_t::state_transfer:
 			return "state_transfer_di";
-		case diplomatic_message::type_t::free_trade_agreement:
-			return "free_trade_di";
 		default:
 			return "???";
 		}
@@ -86,24 +84,18 @@ public:
 		auto tstr = text::produce_simple_string(state, get_type_key(m.type));
 		text::substitution_map sub{};
 		text::add_to_substitution_map(sub, text::variable_type::nation, m.from);
-		text::add_to_substitution_map(sub, text::variable_type::date, m.when + (int32_t) state.defines.alice_message_expiration_days);
+		text::add_to_substitution_map(sub, text::variable_type::date, m.when + diplomatic_message::expiration_in_days);
 		text::add_to_substitution_map(sub, text::variable_type::type, std::string_view(tstr.c_str()));
 		text::localised_format_box(state, contents, box, std::string_view("diploicon_tip"), sub);
 		text::close_layout_box(contents, box);
     }
 
 	void button_action(sys::state& state) noexcept override;
-
-	// Right click must remove message
-	void button_right_action(sys::state& state) noexcept override;
 };
-
 class diplomatic_message_topbar_flag_button : public flag_button {
 public:
 	void button_action(sys::state& state) noexcept override;
-	void button_right_action(sys::state& state) noexcept override;
 };
-
 class diplomatic_message_topbar_entry_window : public listbox_row_element_base<diplomatic_message::message> {
 public:
 	diplomatic_message_topbar_button* btn = nullptr;
@@ -140,7 +132,7 @@ public:
 	std::vector< diplomatic_message::message> messages;
 	void on_update(sys::state& state) noexcept override {
 		auto it = std::remove_if(messages.begin(), messages.end(), [&](auto& m) {
-			return m.when + (int32_t) state.defines.alice_message_expiration_days <= state.current_date
+			return m.when + diplomatic_message::expiration_in_days <= state.current_date
 				|| !diplomatic_message::can_accept(state, m);
 		});
 		messages.erase(it, messages.end());
@@ -167,18 +159,7 @@ void diplomatic_message_topbar_button::button_action(sys::state& state) noexcept
 	auto r = std::distance(it, dmtl->messages.end());
 	dmtl->messages.erase(it, dmtl->messages.end());
 	dmtl->impl_on_update(state);
-};
-
-void diplomatic_message_topbar_button::button_right_action(sys::state& state) noexcept {
-	auto const m = retrieve<diplomatic_message::message>(state, parent);
-	//Remove from listbox
-	auto dmtl = static_cast<diplomatic_message_topbar_listbox*>(state.ui_state.request_topbar_listbox);
-	auto it = std::remove_if(dmtl->messages.begin(), dmtl->messages.end(),
-			[&](auto& e) { return e.from == m.from && e.to == m.to && e.type == m.type && e.when == m.when; });
-	auto r = std::distance(it, dmtl->messages.end());
-	dmtl->messages.erase(it, dmtl->messages.end());
-	dmtl->impl_on_update(state);
-};
+}
 
 void diplomatic_message_topbar_flag_button::button_action(sys::state& state) noexcept {
 	if(parent) {
@@ -186,14 +167,6 @@ void diplomatic_message_topbar_flag_button::button_action(sys::state& state) noe
 		if(win->btn)
 			win->btn->button_action(state);
 	}
-};
-
-void diplomatic_message_topbar_flag_button::button_right_action(sys::state& state) noexcept {
-	if(parent) {
-		auto win = static_cast<diplomatic_message_topbar_entry_window*>(parent);
-		if(win->btn)
-			win->btn->button_right_action(state);
-	}
-};
+}
 
 }

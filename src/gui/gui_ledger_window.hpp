@@ -81,16 +81,11 @@ public:
 		send(state, parent, current_sort);
 	}
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
-		return tooltip_behavior::tooltip;
+		return std::holds_alternative<dcon::pop_type_id>(type) ? tooltip_behavior::tooltip : tooltip_behavior::no_tooltip;
 	}
 	void update_tooltip(sys::state& state, int32_t x, int32_t t, text::columnar_layout& contents) noexcept override {
-		if(std::holds_alternative<dcon::pop_type_id>(type)) {
+		if(std::holds_alternative<dcon::pop_type_id>(type))
 			text::add_line(state, contents, state.world.pop_type_get_name(std::get<dcon::pop_type_id>(type)));
-		}
-		else {
-			// Text on ledger column heads often doesn't fit entirely
-			text::add_line(state, contents, cached_text);
-		}
 	}
 };
 
@@ -177,13 +172,13 @@ public:
 		}
 		{
 			auto ptr = make_element_by_type<ledger_generic_sort_button>(state, button_def, ledger_sort_type::gdp);
-			ptr->set_button_text(state, text::produce_simple_string(state, "ledger_inflation_adjusted_gdp"));
+			ptr->set_button_text(state, text::produce_simple_string(state, "ledger_ppp_gdp"));
 			apply_offset(ptr);
 			add_child_to_front(std::move(ptr));
 		}
 		{
 			auto ptr = make_element_by_type<ledger_generic_sort_button>(state, button_def, ledger_sort_type::gdp_capita);
-			ptr->set_button_text(state, text::produce_simple_string(state, "ledger_inflation_adjusted_gdp_per_capita"));
+			ptr->set_button_text(state, text::produce_simple_string(state, "ledger_ppp_gdp_per_capita"));
 			apply_offset(ptr);
 			add_child_to_front(std::move(ptr));
 		}
@@ -258,14 +253,14 @@ public:
 			apply_offset(ptr);
 			add_child_to_front(std::move(ptr));
 		}
-		// GDP (inflation adjusted)
+		// GDP PPP
 		{
 			auto ptr = make_element_by_type<nation_ppp_gdp_text>(state,
 					state.ui_state.defs_by_name.find(state.lookup_key("ledger_default_textbox"))->second.definition);
 			apply_offset(ptr);
 			add_child_to_front(std::move(ptr));
 		}
-		// GDP (inflation adjusted) per capita
+		// GDP PPP per capita
 		{
 			auto ptr = make_element_by_type<nation_ppp_gdp_per_capita_text>(state,
 					state.ui_state.defs_by_name.find(state.lookup_key("ledger_default_textbox"))->second.definition);
@@ -361,18 +356,18 @@ public:
 					float b_population = state.world.nation_get_demographics(b, demographics::total);
 
 					if(lsort.reversed) {
-						return economy::gdp::value_nation_adjusted(state, a) / a_population < economy::gdp::value_nation_adjusted(state, b) / b_population;
+						return economy::gdp_adjusted(state, a) / a_population < economy::gdp_adjusted(state, b) / b_population;
 					} else {
-						return economy::gdp::value_nation_adjusted(state, a) / a_population > economy::gdp::value_nation_adjusted(state, b) / b_population;
+						return economy::gdp_adjusted(state, a) / a_population > economy::gdp_adjusted(state, b) / b_population;
 					}
 				});
 				break;
 			case ledger_sort_type::gdp:	
 				std::sort(row_contents.begin(), row_contents.end(), [&](dcon::nation_id a, dcon::nation_id b) {
 					if(lsort.reversed) {
-						return economy::gdp::value_nation_adjusted(state, a) < economy::gdp::value_nation_adjusted(state, b);
+						return economy::gdp_adjusted(state, a) < economy::gdp_adjusted(state, b);
 					} else {
-						return economy::gdp::value_nation_adjusted(state, a) > economy::gdp::value_nation_adjusted(state, b);
+						return economy::gdp_adjusted(state, a) > economy::gdp_adjusted(state, b);
 					}
 				});
 				break;
@@ -1763,18 +1758,18 @@ public:
 		case ledger_sort_type::profit:
 			std::sort(row_contents.begin(), row_contents.end(), [&](dcon::province_id a, dcon::province_id b) {
 				if(lsort.reversed) {
-					return economy::rgo_income(state, a) < economy::rgo_income(state, b);
+					return province::rgo_income(state, a) < province::rgo_income(state, b);
 				} else {
-					return economy::rgo_income(state, a) > economy::rgo_income(state, b);
+					return province::rgo_income(state, a) > province::rgo_income(state, b);
 				}
 			});
 			break;
 		case ledger_sort_type::employment:
 			std::sort(row_contents.begin(), row_contents.end(), [&](dcon::province_id a, dcon::province_id b) {
 				if(lsort.reversed) {
-					return economy::rgo_employment(state, a) < economy::rgo_employment(state, b);
+					return province::rgo_employment(state, a) < province::rgo_employment(state, b);
 				} else {
-					return economy::rgo_employment(state, a) > economy::rgo_employment(state, b);
+					return province::rgo_employment(state, a) > province::rgo_employment(state, b);
 				}
 			});
 			break;
@@ -1951,26 +1946,18 @@ public:
 		case ledger_sort_type::output_amount:
 			std::sort(row_contents.begin(), row_contents.end(), [&](dcon::factory_id a, dcon::factory_id b) {
 				if(lsort.reversed) {
-					return state.world.factory_get_output(a) < state.world.factory_get_output(b);
+					return state.world.factory_get_actual_production(a) < state.world.factory_get_actual_production(b);
 				} else {
-					return state.world.factory_get_output(a) > state.world.factory_get_output(b);
+					return state.world.factory_get_actual_production(a) > state.world.factory_get_actual_production(b);
 				}
 			});
 			break;
 		case ledger_sort_type::profit:
 			std::sort(row_contents.begin(), row_contents.end(), [&](dcon::factory_id a, dcon::factory_id b) {
 				if(lsort.reversed) {
-					return (
-						economy::explain_last_factory_profit(state, a).profit
-					) < (
-						economy::explain_last_factory_profit(state, b).profit
-					);
+					return state.world.factory_get_full_profit(a) < state.world.factory_get_full_profit(b);
 				} else {
-					return (
-						economy::explain_last_factory_profit(state, a).profit
-					) > (
-						economy::explain_last_factory_profit(state, b).profit
-					);
+					return state.world.factory_get_full_profit(a) > state.world.factory_get_full_profit(b);
 				}
 			});
 			break;
@@ -1986,9 +1973,9 @@ public:
 		case ledger_sort_type::factory_level:
 			std::sort(row_contents.begin(), row_contents.end(), [&](dcon::factory_id a, dcon::factory_id b) {
 				if(lsort.reversed) {
-					return economy::get_factory_level(state, a) < economy::get_factory_level(state, b);
+					return state.world.factory_get_level(a) < state.world.factory_get_level(b);
 				} else {
-					return economy::get_factory_level(state, a) > economy::get_factory_level(state, b);
+					return state.world.factory_get_level(a) > state.world.factory_get_level(b);
 				}
 			});
 			break;
@@ -2170,12 +2157,8 @@ public:
 			if((*ptr).data[commodity.index()]) {
 				for(uint32_t i = 0; i < graph_length; ++i) {
 					auto price = state.world.commodity_get_price_record(commodity, (newest_index + economy::price_history_length - graph_length + i + 1) % economy::price_history_length);
-					auto log_price = log(price + 0.0001f);
-					if(log_price > max) {
-						max = log_price;
-					}
-					if (log_price < min) {
-						min = log_price;
+					if(price > max) {
+						max = price;
 					}
 				}
 			}
@@ -2191,7 +2174,6 @@ public:
 
 				for(uint32_t i = 0; i < graph_length; ++i) {
 					datapoints[i] = state.world.commodity_get_price_record(commodity, (newest_index + economy::price_history_length - graph_length + i + 1) % economy::price_history_length);
-					datapoints[i] = log(datapoints[i] + 0.0001f);
 				}
 				graph_per_price[commodity.index()]->set_data_points(state, datapoints, min, max);
 			}

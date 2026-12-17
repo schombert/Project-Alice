@@ -2,8 +2,7 @@
 
 #include "gui_element_types.hpp"
 #include "military.hpp"
-#include "ai_campaign_values.hpp"
-#include "ai_alliances.hpp"
+#include "ai.hpp"
 
 namespace ui {
 
@@ -31,7 +30,6 @@ enum class diplomacy_action : uint8_t {
 	crisis_support,
 	add_wargoal,
 	state_transfer,
-	crisis_add_wargoal
 };
 
 enum class gp_choice_actions {
@@ -46,73 +44,48 @@ struct trigger_gp_choice {
 };
 
 
-void explain_truces_blocking_nation_from_joining_war(sys::state& state, text::layout_base& contents, dcon::nation_id asker, dcon::nation_id target) {
-	for(auto w : state.world.nation_get_war_participant(asker)) {
-		auto war = w.get_war();
-		auto truce_target = military::is_attacker(state, war, asker) ? state.world.war_get_original_target(war) : state.world.war_get_original_attacker(war);
-		if(nations::nation_is_in_war(state, truce_target, war)) {
-			if(military::has_truce_with(state, truce_target, target)) {
-				auto truce_end_date = military::truce_end_date(state, truce_target, target);
-				auto war_name = military::get_war_name(state, war);
-				auto nation_name = text::get_name(state, truce_target);
-				text::add_line_with_condition(state, contents, "alice_truce_with_explain", false, text::variable_type::war, text::produce_simple_string(state, war_name), text::variable_type::nation, nation_name, text::variable_type::date, text::date_to_string(state, truce_end_date));
-			}
-		}
-	}
-}
-
-
-class diplomacy_action_btn_logic {
+class diplomacy_action_discredit_button : public button_element_base {
 public:
-	virtual dcon::text_key get_name(sys::state& state, dcon::nation_id target) {
-		return state.lookup_key("null");
+	void on_create(sys::state& state) noexcept override {
+		base_data.data.button.txt = state.lookup_key("discredit_button");
+		button_element_base::on_create(state);
 	}
 
-	virtual bool is_available(sys::state& state, dcon::nation_id target) {
-		return false;
-	}
+	void on_update(sys::state& state) noexcept override {
+		auto target = retrieve<dcon::nation_id>(state, parent);
 
-	virtual void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) {
+		disabled = false;
 
-	}
-
-	virtual void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) {
-
-	}
-	virtual ~diplomacy_action_btn_logic() {
-	};
-};
-
-
-class diplomacy_action_discredit_button : public diplomacy_action_btn_logic {
-public:
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
-		return state.lookup_key("discredit_button");
-	}
-
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
 		if(!state.world.nation_get_is_great_power(state.local_player_nation) || state.world.nation_get_is_great_power(target))
-			return false;
+			disabled = true;
+
 		auto rel = state.world.get_gp_relationship_by_gp_influence_pair(target, state.local_player_nation);
 		if(state.world.gp_relationship_get_influence(rel) < state.defines.discredit_influence_cost)
-			return false;
+			disabled = true;
 
 		if((state.world.gp_relationship_get_status(rel) & nations::influence::is_banned) != 0)
-			return false;
+			disabled = true;
+
 		if(military::are_at_war(state, state.local_player_nation, target))
-			return false;
+			disabled = true;
+
 		auto clevel = (nations::influence::level_mask & state.world.gp_relationship_get_status(rel));
 		if(clevel == nations::influence::level_hostile)
-			return false;
-
-		return true;
+			disabled = true;
 	}
 
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
+	void button_action(sys::state& state) noexcept override {
 		send(state, parent, trigger_gp_choice{ gp_choice_actions::discredit });
 	}
 
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+
+		auto target = retrieve<dcon::nation_id>(state, parent);
+
 		text::add_line(state, contents, "discredit_desc", text::variable_type::days, int64_t(state.defines.discredit_days));
 		text::add_line_break_to_layout(state, contents);
 
@@ -128,42 +101,54 @@ public:
 
 		auto clevel = (nations::influence::level_mask & state.world.gp_relationship_get_status(rel));
 		text::add_line_with_condition(state, contents, "discredit_explain_2", clevel != nations::influence::level_hostile);
+
+
+
 	}
 };
 
-class diplomacy_action_expel_advisors_button : public diplomacy_action_btn_logic {
+class diplomacy_action_expel_advisors_button : public button_element_base {
 public:
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
-		return state.lookup_key("expeladvisors_button");
+	void on_create(sys::state& state) noexcept override {
+		base_data.data.button.txt = state.lookup_key("expeladvisors_button");
+		button_element_base::on_create(state);
 	}
 
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
+	void on_update(sys::state& state) noexcept override {
+		auto target = retrieve<dcon::nation_id>(state, parent);
+
+		disabled = false;
+
 		if(!state.world.nation_get_is_great_power(state.local_player_nation) || state.world.nation_get_is_great_power(target))
-			return false;
+			disabled = true;
 
 		auto rel = state.world.get_gp_relationship_by_gp_influence_pair(target, state.local_player_nation);
 		if(state.world.gp_relationship_get_influence(rel) < state.defines.expeladvisors_influence_cost)
-			return false;
+			disabled = true;
 
 		if((state.world.gp_relationship_get_status(rel) & nations::influence::is_banned) != 0)
-			return false;
+			disabled = true;
 
 		if(military::are_at_war(state, state.local_player_nation, target))
-			return false;
+			disabled = true;
 
 		auto clevel = (nations::influence::level_mask & state.world.gp_relationship_get_status(rel));
 		if(clevel == nations::influence::level_hostile || clevel == nations::influence::level_opposed)
-			return false;
-
-		return true;
+			disabled = true;
 	}
 
-
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
+	void button_action(sys::state& state) noexcept override {
 		send(state, parent, trigger_gp_choice{ gp_choice_actions::expel_advisors });
 	}
 
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+
+		auto target = retrieve<dcon::nation_id>(state, parent);
+
 		text::add_line(state, contents, "expeladvisors_desc");
 		text::add_line_break_to_layout(state, contents);
 
@@ -179,42 +164,53 @@ public:
 
 		auto clevel = (nations::influence::level_mask & state.world.gp_relationship_get_status(rel));
 		text::add_line_with_condition(state, contents, "expel_explain_2", clevel != nations::influence::level_hostile && clevel != nations::influence::level_opposed);
+
+
 	}
 };
 
-class diplomacy_action_ban_embassy_button : public diplomacy_action_btn_logic {
+class diplomacy_action_ban_embassy_button : public button_element_base {
 public:
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
-		return state.lookup_key("banembassy_button");
+	void on_create(sys::state& state) noexcept override {
+		base_data.data.button.txt = state.lookup_key("banembassy_button");
+		button_element_base::on_create(state);
 	}
 
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
+	void on_update(sys::state& state) noexcept override {
+		auto target = retrieve<dcon::nation_id>(state, parent);
+
+		disabled = false;
+
 		if(!state.world.nation_get_is_great_power(state.local_player_nation) || state.world.nation_get_is_great_power(target))
-			return false;
+			disabled = true;
 
 		auto rel = state.world.get_gp_relationship_by_gp_influence_pair(target, state.local_player_nation);
 		if(state.world.gp_relationship_get_influence(rel) < state.defines.banembassy_influence_cost)
-			return false;
+			disabled = true;
 
 		if((state.world.gp_relationship_get_status(rel) & nations::influence::is_banned) != 0)
-			return false;
+			disabled = true;
 
 		if(military::are_at_war(state, state.local_player_nation, target))
-			return false;
+			disabled = true;
 
 		auto clevel = (nations::influence::level_mask & state.world.gp_relationship_get_status(rel));
 		if(clevel != nations::influence::level_friendly && clevel != nations::influence::level_in_sphere)
-			return false;
-
-		return true;
+			disabled = true;
 	}
 
-
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
+	void button_action(sys::state& state) noexcept override {
 		send(state, parent, trigger_gp_choice{ gp_choice_actions::ban_embassy });
 	}
 
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+
+		auto target = retrieve<dcon::nation_id>(state, parent);
+
 		text::add_line(state, contents, "banembassy_desc", text::variable_type::days, int64_t(state.defines.banembassy_days));
 		text::add_line_break_to_layout(state, contents);
 
@@ -236,39 +232,48 @@ public:
 };
 
 
-class diplomacy_action_decrease_opinion_button : public diplomacy_action_btn_logic {
+class diplomacy_action_decrease_opinion_button : public button_element_base {
 public:
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
-		return state.lookup_key("decreaseopinion_button");
+	void on_create(sys::state& state) noexcept override {
+		base_data.data.button.txt = state.lookup_key("decreaseopinion_button");
+		button_element_base::on_create(state);
 	}
 
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
+	void on_update(sys::state& state) noexcept override {
+		auto target = retrieve<dcon::nation_id>(state, parent);
+
+		disabled = false;
+
 		if(!state.world.nation_get_is_great_power(state.local_player_nation) || state.world.nation_get_is_great_power(target))
-			return false;
+			disabled = true;
 
 		auto rel = state.world.get_gp_relationship_by_gp_influence_pair(target, state.local_player_nation);
 		if(state.world.gp_relationship_get_influence(rel) < state.defines.decreaseopinion_influence_cost)
-			return false;
+			disabled = true;
 
 		if((state.world.gp_relationship_get_status(rel) & nations::influence::is_banned) != 0)
-			return false;
+			disabled = true;
 
 		if(military::are_at_war(state, state.local_player_nation, target))
-			return false;
+			disabled = true;
 
 		auto clevel = (nations::influence::level_mask & state.world.gp_relationship_get_status(rel));
 		if(clevel == nations::influence::level_hostile)
-			return false;
-
-		return true;
+			disabled = true;
 	}
 
-
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
+	void button_action(sys::state& state) noexcept override {
 		send(state, parent, trigger_gp_choice{ gp_choice_actions::decrease_opinion });
 	}
 
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+
+		auto target = retrieve<dcon::nation_id>(state, parent);
+
 		text::add_line(state, contents, "decreaseopinion_desc");
 		text::add_line_break_to_layout(state, contents);
 
@@ -284,115 +289,67 @@ public:
 
 		auto clevel = (nations::influence::level_mask & state.world.gp_relationship_get_status(rel));
 		text::add_line_with_condition(state, contents, "dec_op_explain_3", clevel != nations::influence::level_hostile);
+
+
 	}
 };
 
 
-
-
-
-class diplomacy_action_command_units_button : public diplomacy_action_btn_logic {
+class diplomacy_action_ally_button : public button_element_base {
 public:
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
-		if(nations::is_commanding_subject_units(state, target, state.local_player_nation)) {
-			return state.lookup_key("CANCEL_UNIT_COMMAND_BUTTON");
+	void on_update(sys::state& state) noexcept override {
+		auto content = retrieve<dcon::nation_id>(state, parent);
+
+		if(nations::are_allied(state, content, state.local_player_nation)) {
+			set_button_text(state, text::produce_simple_string(state, "cancelalliance_button"));
+			disabled = !command::can_cancel_alliance(state, state.local_player_nation, content);
 		} else {
-			return state.lookup_key("GIVE_UNIT_COMMAND_BUTTON");
-		}
-	}
+			set_button_text(state, text::produce_simple_string(state, "alliance_button"));
 
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
-		if(nations::is_commanding_subject_units(state, target, state.local_player_nation)) {
-			return command::can_give_back_units(state, state.local_player_nation, target);
-		} else {
-			return command::can_command_units(state, state.local_player_nation, target);
-		}
-	}
-
-
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
-		if(nations::is_commanding_subject_units(state, target, state.local_player_nation)) {
-			command::give_back_units(state, state.local_player_nation, target);
-		} else {
-			command::command_units(state, state.local_player_nation, target);
-		}
-	}
-
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
-		if(nations::is_commanding_subject_units(state, target, state.local_player_nation)) {
-			text::add_line(state, contents, "CANCEL_UNIT_COMMAND_DESC");
-		} else {
-			text::add_line(state, contents, "GIVE_UNIT_COMMAND_DESC");
-			auto asker_wars = state.world.nation_get_war_participant(state.local_player_nation);
-			auto target_wars = state.world.nation_get_war_participant(target);
-
-			text::add_line_with_condition(state, contents, "alice_command_units_condition_2", asker_wars.begin() != asker_wars.end() && target_wars.begin() != target_wars.end());
-		}
-
-		if(state.network_mode == sys::network_mode_type::single_player) {
-			text::add_line_with_condition(state, contents, "alice_command_units_condition_4", false);
-		}
-
-		text::add_line_with_condition(state, contents, "alice_command_units_condition_1", nations::is_nation_subject_of(state, target, state.local_player_nation), text::variable_type::nation, text::get_name(state, target));
-		text::add_line_with_condition(state, contents, "alice_command_units_condition_3", !state.world.nation_get_is_player_controlled(target));
-
-		
-	}
-};
-
-
-
-class diplomacy_action_ally_button : public diplomacy_action_btn_logic {
-public:
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
-		if(nations::are_allied(state, target, state.local_player_nation)) {
-			return state.lookup_key("cancelalliance_button");
-		} else {
-			return state.lookup_key("alliance_button");
-		}
-	}
-
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
-		if(nations::are_allied(state, target, state.local_player_nation)) {
-			return command::can_cancel_alliance(state, state.local_player_nation, target);
-		} else {
 			diplomatic_message::message m;
 			m.type = diplomatic_message::type::alliance_request;
 			m.from = state.local_player_nation;
-			m.to = target;
-			return command::can_ask_for_alliance(state, state.local_player_nation, target) && (state.world.nation_get_is_player_controlled(target) || diplomatic_message::ai_will_accept(state, m));
+			m.to = content;
+			disabled = !command::can_ask_for_alliance(state, state.local_player_nation, content) || (!state.world.nation_get_is_player_controlled(content) && !diplomatic_message::ai_will_accept(state, m));
 		}
 	}
 
-
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
-		if(nations::are_allied(state, target, state.local_player_nation)) {
-			command::cancel_alliance(state, state.local_player_nation, target);
+	void button_action(sys::state& state) noexcept override {
+		auto content = retrieve<dcon::nation_id>(state, parent);
+		if(nations::are_allied(state, content, state.local_player_nation)) {
+			command::cancel_alliance(state, state.local_player_nation, content);
 		} else {
-			command::ask_for_alliance(state, state.local_player_nation, target);
+			command::ask_for_alliance(state, state.local_player_nation, content);
 		}
 	}
 
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
-		if(nations::are_allied(state, target, state.local_player_nation)) {
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+
+		auto content = retrieve<dcon::nation_id>(state, parent);
+		if(nations::are_allied(state, content, state.local_player_nation)) {
 			text::add_line(state, contents, "cancelalliance_desc");
 			text::add_line_break_to_layout(state, contents);
 
-			if(state.local_player_nation == target) {
+			if(state.local_player_nation == content) {
 				text::add_line_with_condition(state, contents, "cancel_ally_explain_1", false);
 			}
 			if(state.defines.cancelalliance_diplomatic_cost > 0) {
 				text::add_line_with_condition(state, contents, "cancel_ally_explain_2", state.world.nation_get_diplomatic_points(state.local_player_nation) >= state.defines.cancelalliance_diplomatic_cost, text::variable_type::x, int64_t(state.defines.cancelalliance_diplomatic_cost));
 			}
 
-			auto rel = state.world.get_diplomatic_relation_by_diplomatic_pair(target, state.local_player_nation);
+			auto rel = state.world.get_diplomatic_relation_by_diplomatic_pair(content, state.local_player_nation);
 			text::add_line_with_condition(state, contents, "cancel_ally_explain_3", state.world.diplomatic_relation_get_are_allied(rel));
 			//text::add_line_with_condition(state, contents, "cancel_ally_explain_4", !military::are_allied_in_war(state, state.local_player_nation, content));
 
 			auto ol = state.world.nation_get_overlord_as_subject(state.local_player_nation);
-			text::add_line_with_condition(state, contents, "cancel_ally_explain_5", state.world.overlord_get_ruler(ol) != target);
+			text::add_line_with_condition(state, contents, "cancel_ally_explain_5", state.world.overlord_get_ruler(ol) != content);
 		} else {
 			auto asker = state.local_player_nation;
+			auto target = content;
 
 			text::add_line(state, contents, "alliance_desc");
 			text::add_line_break_to_layout(state, contents);
@@ -403,9 +360,9 @@ public:
 			if(state.defines.alliance_diplomatic_cost > 0) {
 				text::add_line_with_condition(state, contents, "ally_explain_2", state.world.nation_get_diplomatic_points(state.local_player_nation) >= state.defines.alliance_diplomatic_cost, text::variable_type::x, int64_t(state.defines.alliance_diplomatic_cost));
 			}
-			auto rel = state.world.get_diplomatic_relation_by_diplomatic_pair(target, state.local_player_nation);
+			auto rel = state.world.get_diplomatic_relation_by_diplomatic_pair(content, state.local_player_nation);
 			text::add_line_with_condition(state, contents, "ally_explain_3", state.world.diplomatic_relation_get_are_allied(rel) == false);
-			text::add_line_with_condition(state, contents, "ally_explain_4", !state.world.nation_get_is_great_power(asker) || !state.world.nation_get_is_great_power(target) || state.current_crisis_state == sys::crisis_state::inactive);
+			text::add_line_with_condition(state, contents, "ally_explain_4", !state.world.nation_get_is_great_power(asker) || !state.world.nation_get_is_great_power(target) || state.current_crisis == sys::crisis_type::none);
 
 			if(state.defines.alice_allow_subjects_declare_wars == 0) {
 				auto ol = state.world.nation_get_overlord_as_subject(asker);
@@ -416,60 +373,85 @@ public:
 
 			text::add_line_with_condition(state, contents, "ally_explain_6", !military::are_at_war(state, asker, target));
 
-			if(!state.world.nation_get_is_player_controlled(target)) {
+			if(!state.world.nation_get_is_player_controlled(content)) {
 				diplomatic_message::message m;
 				m.type = diplomatic_message::type::alliance_request;
 				m.from = state.local_player_nation;
-				m.to = target;
+				m.to = content;
 
 				text::add_line_with_condition(state, contents, "ally_explain_7", diplomatic_message::ai_will_accept(state, m));
-				ai::explain_ai_alliance_reasons(state, target, contents, 15);
+				ai::explain_ai_alliance_reasons(state, content, contents, 15);
 			}
 		}
+
 	}
 };
 
-class diplomacy_action_call_ally_button : public diplomacy_action_btn_logic {
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
-		return state.lookup_key("callally_button");
+class diplomacy_action_call_ally_button : public button_element_base {
+public:
+	void on_create(sys::state& state) noexcept override {
+		base_data.data.button.txt = state.lookup_key("callally_button");
+		button_element_base::on_create(state);
 	}
 
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
+	void on_update(sys::state& state) noexcept override {
+		auto content = retrieve<dcon::nation_id>(state, parent);
+
+		disabled = true;
 		for(auto war_par : state.world.nation_get_war_participant(state.local_player_nation)) {
-			if(command::can_call_to_arms(state, state.local_player_nation, target, war_par.get_war(), false, false)) {
-				if(!state.world.nation_get_is_player_controlled(target) && !nations::is_nation_subject_of(state, target, state.local_player_nation)) {
+			if(command::can_call_to_arms(state, state.local_player_nation, content, war_par.get_war())) {
+
+				if(!state.world.nation_get_is_player_controlled(content)) {
+					diplomatic_message::message m;
+					m.type = diplomatic_message::type::call_ally_request;
+					m.from = state.local_player_nation;
+					m.to = content;
+					m.data.war = war_par.get_war();
+					if(diplomatic_message::ai_will_accept(state, m)) {
+						disabled = false;
+						break;
+					}
+				} else {
+					disabled = false;
+					break;
+				}
+			}
+		}
+	}
+
+	void button_action(sys::state& state) noexcept override {
+
+		auto asker = state.local_player_nation;
+		auto target = retrieve<dcon::nation_id>(state, parent);
+
+		for(auto war_par : state.world.nation_get_war_participant(asker)) {
+			if(command::can_call_to_arms(state, state.local_player_nation, target, war_par.get_war())) {
+
+				if(!state.world.nation_get_is_player_controlled(target)) {
 					diplomatic_message::message m;
 					m.type = diplomatic_message::type::call_ally_request;
 					m.from = state.local_player_nation;
 					m.to = target;
 					m.data.war = war_par.get_war();
 					if(diplomatic_message::ai_will_accept(state, m)) {
-						return true;
-						break;
+						command::call_to_arms(state, asker, target, war_par.get_war());
 					}
 				} else {
-					return true;
-					break;
+					command::call_to_arms(state, asker, target, war_par.get_war());
 				}
 			}
 		}
 
-		return false;
 	}
 
-
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
-		auto asker = state.local_player_nation;
-
-		for(auto war_par : state.world.nation_get_war_participant(asker)) {
-			if(command::can_call_to_arms(state, state.local_player_nation, target, war_par.get_war(), false, false)) {
-				command::call_to_arms(state, asker, target, war_par.get_war(), false);
-			}
-		}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
 	}
 
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+
 		auto asker = state.local_player_nation;
+		auto target = retrieve<dcon::nation_id>(state, parent);
 
 		text::add_line(state, contents, "remove_callally_desc");
 		text::add_line_break_to_layout(state, contents);
@@ -477,18 +459,17 @@ class diplomacy_action_call_ally_button : public diplomacy_action_btn_logic {
 		if(state.defines.callally_diplomatic_cost > 0) {
 			text::add_line_with_condition(state, contents, "call_ally_explain_2", state.world.nation_get_diplomatic_points(asker) >= state.defines.callally_diplomatic_cost, text::variable_type::x, int64_t(state.defines.callally_diplomatic_cost));
 		}
-		text::add_line_with_condition(state, contents, "call_ally_explain_1", nations::are_allied(state, asker, target) || nations::is_nation_subject_of(state, target, asker));
+		text::add_line_with_condition(state, contents, "call_ally_explain_1", nations::are_allied(state, asker, target));
 		text::add_line_with_condition(state, contents, "call_ally_explain_3", state.world.nation_get_is_at_war(asker));
 
 		bool possible_war = false;
-		dcon::war_id war;
 		bool that_ai_will_accept = false;
 
 		for(auto war_par : state.world.nation_get_war_participant(asker)) {
 			if(!military::is_civil_war(state, war_par.get_war())
 				&& military::standard_war_joining_is_possible(state, war_par.get_war(), target, military::is_attacker(state, war_par.get_war(), asker))
 				&& (!war_par.get_war().get_is_crisis_war() || state.military_definitions.great_wars_enabled)) {
-				war = war_par.get_war();
+
 				possible_war = true;
 				if(!state.world.nation_get_is_player_controlled(target)) {
 					diplomatic_message::message m;
@@ -496,7 +477,6 @@ class diplomacy_action_call_ally_button : public diplomacy_action_btn_logic {
 					m.from = state.local_player_nation;
 					m.to = target;
 					m.data.war = war_par.get_war();
-					m.automatic_call = false;
 					if(diplomatic_message::ai_will_accept(state, m)) {
 						that_ai_will_accept = true;
 					}
@@ -504,73 +484,46 @@ class diplomacy_action_call_ally_button : public diplomacy_action_btn_logic {
 			}
 		}
 		text::add_line_with_condition(state, contents, "call_ally_explain_4", possible_war);
-
-		auto target_is_attacker = military::is_attacker(state, war, target);
-		auto target_sphere = state.world.nation_get_in_sphere_of(target);
-		if(bool(target_sphere)) {
-			bool no_conflict = [&]() {
-				for(auto participant : military::get_one_side_war_participants(state, war, !target_is_attacker)) {
-					if(nations::would_war_conflict_with_sphere_leader<nations::war_initiation::join_war>(state, target, participant)) {
-						return false;
-					}
-				}
-				return true;
-			}();
-			text::add_line_with_condition(state, contents, "call_ally_explain_6", no_conflict);
-		}
-
-		if(!state.world.nation_get_is_player_controlled(target) && !nations::is_nation_subject_of(state, target, state.local_player_nation)) {
+		if(!state.world.nation_get_is_player_controlled(target)) {
 			text::add_line_with_condition(state, contents, "call_ally_explain_5", that_ai_will_accept);
 		}
-		ui::explain_truces_blocking_nation_from_joining_war(state, contents, state.local_player_nation, target);
+
 	}
 };
 
-class diplomacy_action_military_access_button : public diplomacy_action_btn_logic {
+class diplomacy_action_military_access_button : public button_element_base {
 public:
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
+	void on_update(sys::state& state) noexcept override {
+		auto target = retrieve<dcon::nation_id>(state, parent);
 		auto urid = state.world.get_unilateral_relationship_by_unilateral_pair(target, state.local_player_nation);
 
 		if(state.world.unilateral_relationship_get_military_access(urid)) {
-			return state.lookup_key("cancelaskmilitaryaccess_button");
-		} else {
-			return state.lookup_key("askmilitaryaccess_button");
-		}
-	}
-
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
-		auto urid = state.world.get_unilateral_relationship_by_unilateral_pair(target, state.local_player_nation);
-
-		if(state.world.unilateral_relationship_get_military_access(urid)) {
-			return command::can_cancel_military_access(state, state.local_player_nation, target);
+			disabled = !command::can_cancel_military_access(state, state.local_player_nation, target);
+			set_button_text(state, text::produce_simple_string(state, "cancelaskmilitaryaccess_button"));
 		} else {
 			if(command::can_ask_for_access(state, state.local_player_nation, target)) {
-				// if it is a subject of the player, the button should be available
-				auto target_ol_rel = state.world.nation_get_overlord_as_subject(target);
-				auto overlord = state.world.overlord_get_ruler(target_ol_rel);
-				if(overlord == state.local_player_nation) {
-					return true;
-				}
 				if(!state.world.nation_get_is_player_controlled(target)) {
 					diplomatic_message::message m;
 					m.type = diplomatic_message::type::access_request;
 					m.from = state.local_player_nation;
 					m.to = target;
 					if(diplomatic_message::ai_will_accept(state, m)) {
-						return true;
+						disabled = false;
 					} else {
-						return false;
+						disabled = true;
 					}
 				} else {
-					return true;
+					disabled = false;
 				}
 			} else {
-				return false;
+				disabled = true;
 			}
+			set_button_text(state, text::produce_simple_string(state, "askmilitaryaccess_button"));
 		}
 	}
 
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
+	void button_action(sys::state& state) noexcept override {
+		auto target = retrieve<dcon::nation_id>(state, parent);
 		auto urid = state.world.get_unilateral_relationship_by_unilateral_pair(target, state.local_player_nation);
 
 		if(state.world.unilateral_relationship_get_military_access(urid)) {
@@ -578,10 +531,17 @@ public:
 		} else {
 			command::ask_for_military_access(state, state.local_player_nation, target);
 		}
+
 	}
 
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		auto target = retrieve<dcon::nation_id>(state, parent);
 		auto urid = state.world.get_unilateral_relationship_by_unilateral_pair(target, state.local_player_nation);
+
 
 		if(state.world.unilateral_relationship_get_military_access(urid)) {
 			text::add_line(state, contents, "cancelaskmilitaryaccess_desc");
@@ -600,13 +560,7 @@ public:
 			if(state.defines.askmilaccess_diplomatic_cost > 0) {
 				text::add_line_with_condition(state, contents, "ask_access_explain_2", state.world.nation_get_diplomatic_points(state.local_player_nation) >= state.defines.askmilaccess_diplomatic_cost, text::variable_type::x, int64_t(state.defines.askmilaccess_diplomatic_cost));
 			}
-			text::add_line_with_condition(state, contents, "ask_access_explain_4", !military::are_at_war(state, state.local_player_nation, target));
-			auto target_ol_rel = state.world.nation_get_overlord_as_subject(target);
-			auto overlord = state.world.overlord_get_ruler(target_ol_rel);
-			if(overlord && overlord == state.local_player_nation) {
-				text::add_line_with_condition(state, contents, "ask_access_explain_5", true);
-			}
-			else if(!state.world.nation_get_is_player_controlled(target)) {
+			if(!state.world.nation_get_is_player_controlled(target)) {
 				diplomatic_message::message m;
 				m.type = diplomatic_message::type::access_request;
 				m.from = state.local_player_nation;
@@ -615,34 +569,29 @@ public:
 
 				ai::explain_ai_access_reasons(state, target, contents, 15);
 			}
+			text::add_line_with_condition(state, contents, "ask_access_explain_4", !military::are_at_war(state, state.local_player_nation, target));
 		}
 
 	}
 };
 
-class diplomacy_action_give_military_access_button : public diplomacy_action_btn_logic {
+class diplomacy_action_give_military_access_button : public button_element_base {
 public:
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
+	void on_update(sys::state& state) noexcept override {
+		auto target = retrieve<dcon::nation_id>(state, parent);
 		auto urid = state.world.get_unilateral_relationship_by_unilateral_pair(state.local_player_nation, target);
 
 		if(state.world.unilateral_relationship_get_military_access(urid)) {
-			return state.lookup_key("cancelgivemilitaryaccess_button");
+			set_button_text(state, text::produce_simple_string(state, "cancelgivemilitaryaccess_button"));
+			disabled = !command::can_cancel_given_military_access(state, state.local_player_nation, target);
 		} else {
-			return state.lookup_key("givemilitaryaccess_button");
+			set_button_text(state, text::produce_simple_string(state, "givemilitaryaccess_button"));
+			disabled = !command::can_give_military_access(state, state.local_player_nation, target);
 		}
 	}
 
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
-		auto urid = state.world.get_unilateral_relationship_by_unilateral_pair(state.local_player_nation, target);
-
-		if(state.world.unilateral_relationship_get_military_access(urid)) {
-			return command::can_cancel_given_military_access(state, state.local_player_nation, target);
-		} else {
-			return command::can_give_military_access(state, state.local_player_nation, target);
-		}
-	}
-
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
+	void button_action(sys::state& state) noexcept override {
+		auto target = retrieve<dcon::nation_id>(state, parent);
 		auto urid = state.world.get_unilateral_relationship_by_unilateral_pair(state.local_player_nation, target);
 
 		if(state.world.unilateral_relationship_get_military_access(urid)) {
@@ -650,9 +599,15 @@ public:
 		} else {
 			command::give_military_access(state, state.local_player_nation, target);
 		}
+
 	}
 
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		auto target = retrieve<dcon::nation_id>(state, parent);
 		auto urid = state.world.get_unilateral_relationship_by_unilateral_pair(state.local_player_nation, target);
 
 		if(state.world.unilateral_relationship_get_military_access(urid)) {
@@ -662,7 +617,6 @@ public:
 			if(state.defines.cancelgivemilaccess_diplomatic_cost > 0) {
 				text::add_line_with_condition(state, contents, "cancel_given_access_explain_1", state.world.nation_get_diplomatic_points(state.local_player_nation) >= state.defines.cancelgivemilaccess_diplomatic_cost, text::variable_type::x, int64_t(state.defines.cancelgivemilaccess_diplomatic_cost));
 			}
-			text::add_line_with_condition(state, contents, "cancel_given_access_explain_2", !nations::is_nation_subject_of(state, state.local_player_nation, target));
 		} else {
 			text::add_line(state, contents, "givemilitaryaccess_desc");
 			text::add_line_break_to_layout(state, contents);
@@ -675,24 +629,36 @@ public:
 			}
 			text::add_line_with_condition(state, contents, "give_access_explain_3", !military::are_at_war(state, state.local_player_nation, target));
 		}
+
 	}
 };
 
-class diplomacy_action_increase_relations_button : public diplomacy_action_btn_logic {
+class diplomacy_action_increase_relations_button : public button_element_base {
 public:
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
-		return state.lookup_key("increaserelation_button");
+	void on_create(sys::state& state) noexcept override {
+		base_data.data.button.txt = state.lookup_key("increaserelation_button");
+		button_element_base::on_create(state);
 	}
 
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
-		return command::can_increase_relations(state, state.local_player_nation, target);
+	void on_update(sys::state& state) noexcept override {
+		auto content = retrieve<dcon::nation_id>(state, parent);
+		disabled = !command::can_increase_relations(state, state.local_player_nation, content);
 	}
 
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
-		command::increase_relations(state, state.local_player_nation, target);
+	void button_action(sys::state& state) noexcept override {
+
+		command::increase_relations(state, state.local_player_nation, retrieve<dcon::nation_id>(state, parent));
+
 	}
 
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+
+		auto target = retrieve<dcon::nation_id>(state, parent);
+
 		text::add_line(state, contents, "increase_rel_explain_1", text::variable_type::x, int64_t(state.defines.increaserelation_relation_on_accept));
 		text::add_line_break_to_layout(state, contents);
 
@@ -706,24 +672,34 @@ public:
 		text::add_line_with_condition(state, contents, "increase_rel_explain_4", state.world.diplomatic_relation_get_value(rel) < 200.0f);
 
 		text::add_line_with_condition(state, contents, "increase_rel_explain_5", !military::are_at_war(state, state.local_player_nation, target));
+
 	}
 };
 
-class diplomacy_action_decrease_relations_button : public diplomacy_action_btn_logic {
+class diplomacy_action_decrease_relations_button : public button_element_base {
 public:
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
-		return state.lookup_key("decreaserelation_button");
+	void on_create(sys::state& state) noexcept override {
+		base_data.data.button.txt = state.lookup_key("decreaserelation_button");
+		button_element_base::on_create(state);
 	}
 
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
-		return command::can_increase_relations(state, state.local_player_nation, target);
+	void on_update(sys::state& state) noexcept override {
+		auto content = retrieve<dcon::nation_id>(state, parent);
+		disabled = !command::can_decrease_relations(state, state.local_player_nation, content);
 	}
 
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
-		command::decrease_relations(state, state.local_player_nation, target);
+	void button_action(sys::state& state) noexcept override {
+		command::decrease_relations(state, state.local_player_nation, retrieve<dcon::nation_id>(state, parent));
 	}
 
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+
+		auto target = retrieve<dcon::nation_id>(state, parent);
+
 		text::add_line(state, contents, "decrease_rel_explain_1", text::variable_type::x, int64_t(state.defines.decreaserelation_relation_on_accept));
 		text::add_line_break_to_layout(state, contents);
 
@@ -741,31 +717,20 @@ public:
 	}
 };
 
-class diplomacy_action_war_subisides_button : public diplomacy_action_btn_logic {
+class diplomacy_action_war_subisides_button : public button_element_base {
 public:
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
+	void on_update(sys::state& state) noexcept override {
+		auto target = retrieve<dcon::nation_id>(state, parent);
 		auto rel = state.world.get_unilateral_relationship_by_unilateral_pair(target, state.local_player_nation);
 		bool subsidies = state.world.unilateral_relationship_get_war_subsidies(rel);
-
-		if(subsidies) {
-			return state.lookup_key("cancel_warsubsidies_button");
-		} else {
-			return state.lookup_key("warsubsidies_button");
-		}
+		set_button_text(state, text::produce_simple_string(state, subsidies ? "cancel_warsubsidies_button" : "warsubsidies_button"));
+		disabled = subsidies
+			? !command::can_cancel_war_subsidies(state, state.local_player_nation, target)
+			: !command::can_give_war_subsidies(state, state.local_player_nation, target);
 	}
 
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
-		auto rel = state.world.get_unilateral_relationship_by_unilateral_pair(target, state.local_player_nation);
-		bool subsidies = state.world.unilateral_relationship_get_war_subsidies(rel);
-
-		if(subsidies) {
-			return command::can_cancel_war_subsidies(state, state.local_player_nation, target);
-		} else {
-			return command::can_give_war_subsidies(state, state.local_player_nation, target);
-		}
-	}
-
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
+	void button_action(sys::state& state) noexcept override {
+		auto target = retrieve<dcon::nation_id>(state, parent);
 		auto rel = state.world.get_unilateral_relationship_by_unilateral_pair(target, state.local_player_nation);
 		bool subsidies = state.world.unilateral_relationship_get_war_subsidies(rel);
 		if(subsidies) {
@@ -775,7 +740,12 @@ public:
 		}
 	}
 
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		auto target = retrieve<dcon::nation_id>(state, parent);
 		auto rel = state.world.get_unilateral_relationship_by_unilateral_pair(target, state.local_player_nation);
 		bool subsidies = state.world.unilateral_relationship_get_war_subsidies(rel);
 
@@ -805,43 +775,22 @@ public:
 	}
 };
 
-class diplomacy_action_declare_war_button : public diplomacy_action_btn_logic {
+class diplomacy_action_declare_war_button : public button_element_base {
 public:
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
-		if(military::are_at_war(state, state.local_player_nation, target)) {
-			return state.lookup_key("peace_button");
+	void on_update(sys::state& state) noexcept override {
+		dcon::nation_id content = retrieve<dcon::nation_id>(state, parent);
+
+		if(military::are_at_war(state, state.local_player_nation, content)) {
+			disabled = !command::can_start_peace_offer(state, state.local_player_nation, content,
+					military::find_war_between(state, state.local_player_nation, content), true);
+			set_button_text(state, text::produce_simple_string(state, "peace_button"));
 		} else {
-			return state.lookup_key("war_button");
+			disabled = state.local_player_nation == content || !military::can_use_cb_against(state, state.local_player_nation, content) || state.world.nation_get_diplomatic_points(state.local_player_nation) < state.defines.declarewar_diplomatic_cost || military::are_in_common_war(state, state.local_player_nation, content);
+			set_button_text(state, text::produce_simple_string(state, "war_button"));
 		}
 	}
 
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
-		if(military::are_at_war(state, state.local_player_nation, target)) {
-			return command::can_start_peace_offer(state, state.local_player_nation, target,
-					military::find_war_between(state, state.local_player_nation, target), true);
-		} else {
-			auto target_sphere = state.world.nation_get_in_sphere_of(target);
-			auto target_ol_rel = state.world.nation_get_overlord_as_subject(target);
-			auto overlord = state.world.overlord_get_ruler(target_ol_rel);
-			if(bool(overlord)) {
-				if(nations::has_units_inside_other_nation(state, state.local_player_nation, overlord) || nations::are_allied(state, state.local_player_nation, overlord)) {
-					return false;
-				}
-			}
-			if(target_sphere == state.local_player_nation) {
-				return false;  // cannot declare war on own sphereling
-			}
-			return !(state.local_player_nation == target ||
-				!military::can_use_cb_against(state, state.local_player_nation, target) ||
-				state.world.nation_get_diplomatic_points(state.local_player_nation) < state.defines.declarewar_diplomatic_cost ||
-				military::are_in_common_war(state, state.local_player_nation, target) ||
-				nations::are_allied(state, state.local_player_nation, target) ||
-				nations::would_war_conflict_with_sphere_leader<nations::war_initiation::declare_war>(state, state.local_player_nation, target) ||
-				nations::has_units_inside_other_nation(state, state.local_player_nation, target));
-		}
-	}
-
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
+	void button_action(sys::state& state) noexcept override {
 		if(parent) {
 			dcon::nation_id content = retrieve<dcon::nation_id>(state, parent);
 			Cyto::Any ac_payload = military::are_at_war(state, state.local_player_nation, content) ? diplomacy_action::make_peace : diplomacy_action::declare_war;
@@ -849,7 +798,13 @@ public:
 		}
 	}
 
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+
+		auto target = retrieve<dcon::nation_id>(state, parent);
 		auto source = state.local_player_nation;
 
 		if(military::are_at_war(state, state.local_player_nation, target)) {
@@ -887,7 +842,7 @@ public:
 					}
 					return false;
 					}();
-				text::add_line_with_condition(state, contents, "peace_explain_3", one_is_wl);
+					text::add_line_with_condition(state, contents, "peace_explain_3", one_is_wl);
 			}
 			text::add_line_with_condition(state, contents, "peace_explain_5", !(state.world.nation_get_peace_offer_from_pending_peace_offer(source)));
 
@@ -903,62 +858,63 @@ public:
 			}
 			text::add_line_with_condition(state, contents, "war_explain_2", military::can_use_cb_against(state, state.local_player_nation, target));
 			text::add_line_with_condition(state, contents, "war_explain_4", !military::are_in_common_war(state, state.local_player_nation, target));
-			auto target_ol_rel = state.world.nation_get_overlord_as_subject(target);
-			auto overlord = state.world.overlord_get_ruler(target_ol_rel);
-			text::add_line_with_condition(state, contents, "war_explain_5", !nations::has_units_inside_other_nation(state, state.local_player_nation, target));
-			if(bool(overlord)) {
-				text::add_line_with_condition(state, contents, "war_explain_6", !nations::has_units_inside_other_nation(state, state.local_player_nation, overlord));
-				text::add_line_with_condition(state, contents, "war_explain_8", !nations::are_allied(state, state.local_player_nation, overlord));
-			}
-			text::add_line_with_condition(state, contents, "war_explain_7", !nations::are_allied(state, state.local_player_nation, target));
-			auto player_sphere = state.world.nation_get_in_sphere_of(state.local_player_nation);
-			auto target_sphere = state.world.nation_get_in_sphere_of(target);
-			if(bool(player_sphere)) {
-				text::add_line_with_condition(state, contents, "war_explain_9", !nations::would_war_conflict_with_sphere_leader<nations::war_initiation::declare_war>(state, state.local_player_nation, target));
-			}
-			if(bool(target_sphere)) {
-				text::add_line_with_condition(state, contents, "war_explain_10", target_sphere != source);
-			}
 		}
 
 	}
 };
 
-class diplomacy_action_release_subject_button : public diplomacy_action_btn_logic {
+class diplomacy_action_release_subject_button : public button_element_base {
 public:
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
-		return state.lookup_key("alice_diplo_release_subject");
+	void on_create(sys::state& state) noexcept override {
+		base_data.data.button.txt = state.lookup_key("alice_diplo_release_subject");
+		button_element_base::on_create(state);
 	}
 
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
-		return command::can_release_subject(state, state.local_player_nation, target);
+	void on_update(sys::state& state) noexcept override {
+		auto n = retrieve<dcon::nation_id>(state, parent);
+		disabled = !command::can_release_subject(state, state.local_player_nation, n);
 	}
 
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
-		command::release_subject(state, state.local_player_nation, target);
+	void button_action(sys::state& state) noexcept override {
+		auto n = retrieve<dcon::nation_id>(state, parent);
+		command::release_subject(state, state.local_player_nation, n);
 	}
 
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		auto n = retrieve<dcon::nation_id>(state, parent);
 		text::add_line(state, contents, "alice_diplo_release_subject_desc");
-		text::add_line_with_condition(state, contents, "alice_diplo_release_subject_0", state.world.overlord_get_ruler(state.world.nation_get_overlord_as_subject(target)) == state.local_player_nation);
+		text::add_line_with_condition(state, contents, "alice_diplo_release_subject_0", state.world.overlord_get_ruler(state.world.nation_get_overlord_as_subject(n)) == state.local_player_nation);
 	}
 };
 
-class diplomacy_action_increase_opinion_button : public diplomacy_action_btn_logic {
+class diplomacy_action_increase_opinion_button : public button_element_base {
 public:
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
-		return state.lookup_key("increaseopinion_button");
+	void on_create(sys::state& state) noexcept override {
+		base_data.data.button.txt = state.lookup_key("increaseopinion_button");
+		button_element_base::on_create(state);
 	}
 
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
-		return command::can_increase_opinion(state, state.local_player_nation, target);
+	void on_update(sys::state& state) noexcept override {
+		auto content = retrieve<dcon::nation_id>(state, parent);
+		disabled = !command::can_increase_opinion(state, state.local_player_nation, content);
 	}
 
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
-		command::increase_opinion(state, state.local_player_nation, target);
+	void button_action(sys::state& state) noexcept override {
+		auto content = retrieve<dcon::nation_id>(state, parent);
+		command::increase_opinion(state, state.local_player_nation, content);
 	}
 
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+
+		auto target = retrieve<dcon::nation_id>(state, parent);
 		auto source = state.local_player_nation;
 
 		text::add_line(state, contents, "increaseopinion_desc");
@@ -980,21 +936,29 @@ public:
 	}
 };
 
-class diplomacy_action_add_to_sphere_button : public diplomacy_action_btn_logic {
+class diplomacy_action_add_to_sphere_button : public button_element_base {
 public:
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
-		return state.lookup_key("addtosphere_button");
+	void on_create(sys::state& state) noexcept override {
+		base_data.data.button.txt = state.lookup_key("addtosphere_button");
+		button_element_base::on_create(state);
 	}
 
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
-		return command::can_add_to_sphere(state, state.local_player_nation, target);
+	void on_update(sys::state& state) noexcept override {
+		auto content = retrieve<dcon::nation_id>(state, parent);
+		disabled = !command::can_add_to_sphere(state, state.local_player_nation, content);
 	}
 
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
-		command::add_to_sphere(state, state.local_player_nation, target);
+	void button_action(sys::state& state) noexcept override {
+		auto content = retrieve<dcon::nation_id>(state, parent);
+		command::add_to_sphere(state, state.local_player_nation, content);
 	}
 
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		auto target = retrieve<dcon::nation_id>(state, parent);
 		auto source = state.local_player_nation;
 
 		text::add_line(state, contents, "addtosphere_desc");
@@ -1018,21 +982,30 @@ public:
 	}
 };
 
-class diplomacy_action_remove_from_sphere_button : public diplomacy_action_btn_logic {
+class diplomacy_action_remove_from_sphere_button : public button_element_base {
 public:
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
-		return state.lookup_key("removefromsphere_button");
+	void on_create(sys::state& state) noexcept override {
+		base_data.data.button.txt = state.lookup_key("removefromsphere_button");
+		button_element_base::on_create(state);
 	}
 
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
-		return command::can_remove_from_sphere(state, state.local_player_nation, target, state.world.nation_get_in_sphere_of(target));
+	void on_update(sys::state& state) noexcept override {
+		auto content = retrieve<dcon::nation_id>(state, parent);
+		disabled = !command::can_remove_from_sphere(state, state.local_player_nation, content, state.world.nation_get_in_sphere_of(content));
 	}
 
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
-		command::remove_from_sphere(state, state.local_player_nation, target, state.world.nation_get_in_sphere_of(target));
+	void button_action(sys::state& state) noexcept override {
+		auto content = retrieve<dcon::nation_id>(state, parent);
+		command::remove_from_sphere(state, state.local_player_nation, content, state.world.nation_get_in_sphere_of(content));
 	}
 
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+
+		auto target = retrieve<dcon::nation_id>(state, parent);
 		auto source = state.local_player_nation;
 		bool in_players_sphere = state.world.nation_get_in_sphere_of(target) == source;
 
@@ -1069,226 +1042,7 @@ public:
 	}
 };
 
-class diplomacy_action_ask_free_trade_agreement : public diplomacy_action_btn_logic {
-public:
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
-		if(economy::nation_gives_free_trade_rights(state, state.local_player_nation, target)) {
-			return state.lookup_key("revoke_trade_rights");
-		}
-		
-		return state.lookup_key("ask_free_trade_agreement");
-	}
-
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
-		// We are obliged to them
-		if(economy::nation_gives_free_trade_rights(state, target, state.local_player_nation)) {
-			return command::can_revoke_trade_rights(state, state.local_player_nation, target);
-		}
-		return command::can_ask_for_free_trade_agreement(state, state.local_player_nation, target);
-	}
-
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
-		// We are obliged to them
-		if(economy::nation_gives_free_trade_rights(state, target, state.local_player_nation)) {
-			command::revoke_trade_rights(state, state.local_player_nation, target);
-			return;
-		}
-		command::ask_for_free_trade_agreement(state, state.local_player_nation, target);
-	}
-
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
-		auto asker = state.local_player_nation;
-
-		if(economy::nation_gives_free_trade_rights(state, state.local_player_nation, target)) {
-			text::add_line(state, contents, "trade_rights_desc", text::variable_type::x, text::fp_one_place{ state.defines.alice_free_trade_agreement_years });
-			text::add_line_break_to_layout(state, contents);
-
-			// Rel source if obliged towards target
-			auto we_have_free_trade = economy::nation_gives_free_trade_rights(state, asker, target);
-			auto they_have_free_trade = economy::nation_gives_free_trade_rights(state, target, asker);
-			if(we_have_free_trade) {
-				auto enddt1 = state.world.unilateral_relationship_get_no_tariffs_until(we_have_free_trade);
-				if(state.current_date < enddt1) {
-					text::add_line(state, contents, "free_trade_explain_1", text::variable_type::date, enddt1);
-				}
-			}
-			if(they_have_free_trade) {
-				auto enddt2 = state.world.unilateral_relationship_get_no_tariffs_until(they_have_free_trade);
-				if(state.current_date < enddt2) {
-					text::add_line(state, contents, "free_trade_explain_2", text::variable_type::date, enddt2);
-				}
-			}
-
-			text::add_line_break_to_layout(state, contents);
-
-			text::add_line_with_condition(state, contents, "ally_explain_2", state.world.nation_get_diplomatic_points(state.local_player_nation) >= state.defines.alliance_diplomatic_cost, text::variable_type::x, int64_t(state.defines.alliance_diplomatic_cost));
-
-
-			auto asker_overlord = state.world.nation_get_overlord_as_subject(asker);
-			auto target_overlord = state.world.nation_get_overlord_as_subject(target);
-
-			text::add_line_with_condition(state, contents, "ally_explain_5", !state.world.overlord_get_ruler(asker_overlord));
-			text::add_line_with_condition(state, contents, "free_trade_explain_5", !(state.world.overlord_get_ruler(target_overlord) && state.world.overlord_get_ruler(target_overlord) != asker));
-
-			auto rights = economy::nation_gives_free_trade_rights(state, asker, target);
-			auto our_rights = state.world.get_unilateral_relationship_by_unilateral_pair(target, asker);
-
-
-			text::add_line_with_condition(state, contents, "revoke_trade_rights_explain_2", our_rights && rights == our_rights);
-
-			auto enddt = state.world.unilateral_relationship_get_no_tariffs_until(rights);
-
-			text::add_line_with_condition(state, contents, "revoke_trade_rights_explain_1", state.current_date > enddt);
-		}
-		else {
-
-			text::add_line(state, contents, "free_trade_desc", text::variable_type::x, text::fp_one_place{ state.defines.alice_free_trade_agreement_years });
-			text::add_line_break_to_layout(state, contents);
-
-			// Rel source if obliged towards target
-			auto we_have_free_trade = economy::nation_gives_free_trade_rights(state, asker, target);
-			auto they_have_free_trade = economy::nation_gives_free_trade_rights(state, target, asker);
-			if(we_have_free_trade) {
-				auto enddt1 = state.world.unilateral_relationship_get_no_tariffs_until(we_have_free_trade);
-				if(state.current_date < enddt1) {
-					text::add_line(state, contents, "free_trade_explain_1", text::variable_type::date, enddt1);
-				}
-			}
-			if(they_have_free_trade) {
-				auto enddt2 = state.world.unilateral_relationship_get_no_tariffs_until(they_have_free_trade);
-				if(state.current_date < enddt2) {
-					text::add_line(state, contents, "free_trade_explain_2", text::variable_type::date, enddt2);
-				}
-			}
-
-			text::add_line_break_to_layout(state, contents);
-
-			if(asker == target)
-				text::add_line_with_condition(state, contents, "ally_explain_1", false);
-
-			if(state.defines.alliance_diplomatic_cost > 0) {
-				text::add_line_with_condition(state, contents, "ally_explain_2", state.world.nation_get_diplomatic_points(state.local_player_nation) >= state.defines.alliance_diplomatic_cost, text::variable_type::x, int64_t(state.defines.alliance_diplomatic_cost));
-			}
-			auto rel = state.world.get_diplomatic_relation_by_diplomatic_pair(target, state.local_player_nation);
-			text::add_line_with_condition(state, contents, "ally_explain_4", !state.world.nation_get_is_great_power(asker) || !state.world.nation_get_is_great_power(target) || state.current_crisis_state == sys::crisis_state::inactive);
-
-			auto asker_overlord = state.world.nation_get_overlord_as_subject(asker);
-			auto target_overlord = state.world.nation_get_overlord_as_subject(target);
-
-			text::add_line_with_condition(state, contents, "ally_explain_5", !state.world.overlord_get_ruler(asker_overlord));
-			text::add_line_with_condition(state, contents, "free_trade_explain_5", !(state.world.overlord_get_ruler(target_overlord) && state.world.overlord_get_ruler(target_overlord) != asker));
-
-
-			auto asker_sphere = state.world.nation_get_in_sphere_of(asker);
-			auto target_sphere = state.world.nation_get_in_sphere_of(target);
-			text::add_line_with_condition(state, contents, "free_trade_explain_6", !asker_sphere);
-			text::add_line_with_condition(state, contents, "free_trade_explain_7", !(target_sphere && target_sphere != asker));
-
-
-
-			text::add_line_with_condition(state, contents, "ally_explain_6", !military::are_at_war(state, asker, target));
-
-			// Can't free trade if embargo is imposed
-			auto we_embargo_them = false;
-			auto they_embargo_us = false;
-			auto source_tariffs_rel = state.world.get_unilateral_relationship_by_unilateral_pair(target, asker);
-			auto target_tariffs_rel = state.world.get_unilateral_relationship_by_unilateral_pair(asker, target);
-			if(state.world.unilateral_relationship_get_embargo( source_tariffs_rel)) {
-				we_embargo_them = true;
-			}
-			if(state.world.unilateral_relationship_get_embargo(target_tariffs_rel)) {
-				they_embargo_us = true;
-			}
-			text::add_line_with_condition(state, contents, "free_trade_explain_3", !we_embargo_them);
-			text::add_line_with_condition(state, contents, "free_trade_explain_4", !they_embargo_us);
-
-			if(!state.world.nation_get_is_player_controlled(target)) {
-				diplomatic_message::message m;
-				m.type = diplomatic_message::type::alliance_request;
-				m.from = state.local_player_nation;
-				m.to = target;
-
-				text::add_line_with_condition(state, contents, "ally_explain_7", diplomatic_message::ai_will_accept(state, m));
-				ai::explain_ai_trade_agreement_reasons(state, target, contents, 15);
-			}
-		}
-	}
-};
-
-class diplomacy_action_embargo : public diplomacy_action_btn_logic {
-public:
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
-		auto rel_1 = state.world.get_unilateral_relationship_by_unilateral_pair(target, state.local_player_nation);
-		if(rel_1) {
-			if(state.world.unilateral_relationship_get_embargo(rel_1)) {
-				return state.lookup_key("lift_embargo");
-			}
-		}
-
-		return state.lookup_key("issue_embargo");
-	}
-
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
-		return command::can_switch_embargo_status(state, state.local_player_nation, target);
-	}
-
-
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
-		command::switch_embargo_status(state, state.local_player_nation, target);
-	}
-
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
-		auto asker = state.local_player_nation;
-
-		text::add_line(state, contents, "embargo_desc", text::variable_type::x, text::fp_one_place{ state.defines.alice_free_trade_agreement_years });
-		text::add_line_break_to_layout(state, contents);
-
-		// Show existing embargoes
-		// We embargo them
-		if(economy::has_active_embargo(state, asker, target)) {
-			text::add_line(state, contents, "embargo_explain_1", text::variable_type::x, asker, text::variable_type::y, target);
-		}
-		// They embargo us
-		if(economy::has_active_embargo(state, target, asker)) {
-				text::add_line(state, contents, "embargo_explain_2", text::variable_type::x, target, text::variable_type::y, asker);
-		}
-
-		text::add_line_break_to_layout(state, contents);
-
-		if(state.defines.alliance_diplomatic_cost > 0) {
-			text::add_line_with_condition(state, contents, "ally_explain_2", state.world.nation_get_diplomatic_points(state.local_player_nation) >= state.defines.alliance_diplomatic_cost, text::variable_type::x, int64_t(state.defines.alliance_diplomatic_cost));
-		}
-		// Subjects can embargo or be embargoed
-		auto ol = state.world.nation_get_overlord_as_subject(asker);
-		text::add_line_with_condition(state, contents, "ally_explain_5", !state.world.overlord_get_ruler(ol));
-		auto ol2 = state.world.nation_get_overlord_as_subject(target);
-		text::add_line_with_condition(state, contents, "ally_explain_8", !state.world.overlord_get_ruler(ol2));
-
-		if(!economy::has_active_embargo(state, asker, target)) {
-			auto asker_sphere = state.world.nation_get_in_sphere_of(asker);
-			auto target_sphere = state.world.nation_get_in_sphere_of(target);
-
-			text::add_line_with_condition(state, contents, "embargo_explain_5", !asker_sphere);
-			text::add_line_with_condition(state, contents, "embargo_explain_7", !(target_sphere && target_sphere == asker));
-		}
-
-		// Can't embargo if free trade is in place
-		auto we_have_free_trade = state.world.get_unilateral_relationship_by_unilateral_pair(asker, target);
-		auto they_have_free_trade = state.world.get_unilateral_relationship_by_unilateral_pair(target, asker);
-		if(we_have_free_trade) {
-			auto enddt1 = state.world.unilateral_relationship_get_no_tariffs_until(we_have_free_trade);
-			text::add_line_with_condition(state, contents, "embargo_explain_3", state.current_date >= enddt1);
-		}
-		if(they_have_free_trade) {
-			auto enddt2 = state.world.unilateral_relationship_get_no_tariffs_until(they_have_free_trade);
-			text::add_line_with_condition(state, contents, "embargo_explain_4", state.current_date >= enddt2);
-		}
-
-		text::add_line_break_to_layout(state, contents);
-	}
-};
-
-class diplomacy_action_justify_war_button : public diplomacy_action_btn_logic {
+class diplomacy_action_justify_war_button : public button_element_base {
 	bool has_any_justifiable_cb(sys::state& state, dcon::nation_id source, dcon::nation_id target) noexcept {
 		auto res = false;
 		state.world.for_each_cb_type([&](dcon::cb_type_id cb) {
@@ -1299,43 +1053,49 @@ class diplomacy_action_justify_war_button : public diplomacy_action_btn_logic {
 		return res;
 	}
 public:
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
-		return state.lookup_key("make_cb_button");
+	void on_create(sys::state& state) noexcept override {
+		base_data.data.button.txt = state.lookup_key("make_cb_button");
+		button_element_base::on_create(state);
 	}
 
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
+	void on_update(sys::state& state) noexcept override {
 		auto source = state.local_player_nation;
+		auto target = retrieve<dcon::nation_id>(state, parent);
 
 		auto can_subjects_declare = state.defines.alice_allow_subjects_declare_wars;
 
+		disabled = false;
 		if(source == target)
-			return false;
+			disabled = true;
 		if(state.world.nation_get_constructing_cb_type(source))
-			return false;
+			disabled = true;
 		auto ol = state.world.nation_get_overlord_as_subject(source);
 		if(state.defines.alice_allow_subjects_declare_wars < 1 && state.world.overlord_get_ruler(ol) && state.world.overlord_get_ruler(ol) != target)
-			return false;
+			disabled = true;
 		if(state.world.nation_get_in_sphere_of(target) == source)
-			return false;
+			disabled = true;
 		if(state.world.nation_get_diplomatic_points(source) < state.defines.make_cb_diplomatic_cost)
-			return false;
+			disabled = true;
 		if(military::are_at_war(state, target, source))
-			return false;
+			disabled = true;
 		if(!has_any_justifiable_cb(state, source, target))
-			return false;
-
-		return true;
+			disabled = true;
 	}
 
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
+	void button_action(sys::state& state) noexcept override {
 		if(parent) {
 			Cyto::Any payload = diplomacy_action::justify_war;
 			parent->impl_get(state, payload);
 		}
 	}
 
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
 		auto source = state.local_player_nation;
+		auto target = retrieve<dcon::nation_id>(state, parent);
 		text::add_line(state, contents, "make_cb_desc");
 		text::add_line_break_to_layout(state, contents);
 		if(source == target) {
@@ -1468,8 +1228,6 @@ class diplomacy_action_dialog_agree_button : public generic_settable_element<but
 	bool get_can_perform(sys::state& state) noexcept {
 		auto target = retrieve<dcon::nation_id>(state, parent);
 		switch(content) {
-		case diplomacy_action::crisis_add_wargoal:
-			return true;
 		case diplomacy_action::ally:
 			return command::can_ask_for_alliance(state, state.local_player_nation, target);
 		case diplomacy_action::cancel_ally:
@@ -1477,7 +1235,7 @@ class diplomacy_action_dialog_agree_button : public generic_settable_element<but
 		case diplomacy_action::call_ally:
 		{
 			for(auto wp : dcon::fatten(state.world, state.local_player_nation).get_war_participant())
-				if(command::can_call_to_arms(state, state.local_player_nation, target, dcon::fatten(state.world, wp).get_war().id, false, false))
+				if(command::can_call_to_arms(state, state.local_player_nation, target, dcon::fatten(state.world, wp).get_war().id))
 					return true;
 			return false;
 		}
@@ -1538,8 +1296,6 @@ public:
 	void button_action(sys::state& state) noexcept override {
 		auto target = retrieve<dcon::nation_id>(state, parent);
 		switch(content) {
-		case diplomacy_action::crisis_add_wargoal:
-			break;
 		case diplomacy_action::ally:
 			command::ask_for_alliance(state, state.local_player_nation, target);
 			break;
@@ -1548,7 +1304,7 @@ public:
 			break;
 		case diplomacy_action::call_ally:
 			for(auto wp : dcon::fatten(state.world, state.local_player_nation).get_war_participant())
-				command::call_to_arms(state, state.local_player_nation, target, dcon::fatten(state.world, wp).get_war().id, false);
+				command::call_to_arms(state, state.local_player_nation, target, dcon::fatten(state.world, wp).get_war().id);
 			break;
 		case diplomacy_action::declare_war:
 			break;
@@ -2071,60 +1827,60 @@ public:
 	}
 };
 
-class diplomacy_action_state_transfer_button : public diplomacy_action_btn_logic {
+class diplomacy_action_state_transfer_button : public button_element_base {
 public:
-	dcon::text_key get_name(sys::state& state, dcon::nation_id target) noexcept override {
-		return state.lookup_key("state_transfer_button");
+	void on_create(sys::state& state) noexcept override {
+		base_data.data.button.txt = state.lookup_key("state_transfer_button");
+		button_element_base::on_create(state);
 	}
 
-	bool is_available(sys::state& state, dcon::nation_id target) noexcept override {
-		for(const auto s : state.world.nation_get_state_ownership(target)) {
-			if(command::can_state_transfer(state, state.local_player_nation, target, s.get_state().get_definition())) {
-				return true;
+	void on_update(sys::state& state) noexcept override {
+		auto content = retrieve<dcon::nation_id>(state, parent);
+		disabled = true;
+		for(const auto s : state.world.nation_get_state_ownership(content)) {
+			if(command::can_state_transfer(state, state.local_player_nation, content, s.get_state().get_definition())) {
+				disabled = false;
+				break;
 			}
 		}
-
-		return false;
 	}
 
-	void button_action(sys::state& state, dcon::nation_id target, ui::element_base* parent) noexcept override {
+	void button_action(sys::state& state) noexcept override {
+		auto content = retrieve<dcon::nation_id>(state, parent);
 
 		sys::state_selection_data seldata;
 		seldata.single_state_select = true;
 		for(const auto s : state.world.nation_get_state_ownership(state.local_player_nation)) {
-			if(command::can_state_transfer(state, state.local_player_nation, target, s.get_state().get_definition())) {
+			if(command::can_state_transfer(state, state.local_player_nation, content, s.get_state().get_definition())) {
 				seldata.selectable_states.push_back(s.get_state().get_definition());
 			}
 		}
-		seldata.on_select = [parent, target](sys::state& state, dcon::state_definition_id sdef) {
-			command::state_transfer(state, state.local_player_nation, target, sdef);
-			parent->impl_on_update(state);
-			};
-		seldata.on_cancel = [parent](sys::state& state) {
-			parent->impl_on_update(state);
-			};
+		seldata.on_select = [this, content](sys::state& state, dcon::state_definition_id sdef) {
+			command::state_transfer(state, state.local_player_nation, content, sdef);
+			impl_on_update(state);
+		};
+		seldata.on_cancel = [this](sys::state& state) {
+			impl_on_update(state);
+		};
 		state.start_state_selection(seldata);
 	}
 
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents, dcon::nation_id target) noexcept override {
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		auto target = retrieve<dcon::nation_id>(state, parent);
 		auto source = state.local_player_nation;
 
 		text::add_line(state, contents, "state_transfer_desc");
 		text::add_line_break_to_layout(state, contents);
-
-		text::add_line_with_condition(state, contents, "state_transfer_explain_2", state.current_crisis_state == sys::crisis_state::inactive);
+		text::add_line_with_condition(state, contents, "state_transfer_explain_1", state.world.nation_get_is_player_controlled(target));
+		text::add_line_with_condition(state, contents, "state_transfer_explain_2", state.current_crisis == sys::crisis_type::none);
 		text::add_line_with_condition(state, contents, "state_transfer_explain_3", !state.world.overlord_get_ruler(state.world.nation_get_overlord_as_subject(source)));
+		text::add_line_with_condition(state, contents, "state_transfer_explain_4", !state.world.overlord_get_ruler(state.world.nation_get_overlord_as_subject(target)));
 		text::add_line_with_condition(state, contents, "state_transfer_explain_5", !(state.world.nation_get_is_at_war(source) || state.world.nation_get_is_at_war(target)));
 		text::add_line_with_condition(state, contents, "state_transfer_explain_6", state.world.nation_get_owned_state_count(source) > 1);
-
-		// Asker and target must be in a subject relation
-		if(state.defines.alice_state_transfer_limits > 0.0f) {
-			auto ol = state.world.nation_get_overlord_as_subject(source);
-			auto ol2 = state.world.nation_get_overlord_as_subject(target);
-
-			text::add_line_with_condition(state, contents, "state_transfer_explain_7", state.world.overlord_get_ruler(ol) == target || state.world.overlord_get_ruler(ol2) == source);
-
-		}
 	}
 };
 

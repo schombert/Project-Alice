@@ -20,7 +20,7 @@ namespace sys {
 	MOD_LIST_ELEMENT(10, poor_luxury_needs, false, modifier_display_type::percent, "modifier_poor_luxury_needs")                   \
 	MOD_LIST_ELEMENT(11, middle_luxury_needs, false, modifier_display_type::percent, "modifier_middle_luxury_needs")               \
 	MOD_LIST_ELEMENT(12, rich_luxury_needs, false, modifier_display_type::percent, "modifier_rich_luxury_needs")                   \
-	MOD_LIST_ELEMENT(13, population_growth, true, modifier_display_type::percent_two_places, "modifier_population_growth")            \
+	MOD_LIST_ELEMENT(13, population_growth, true, modifier_display_type::fp_three_places, "modifier_population_growth")            \
 	MOD_LIST_ELEMENT(14, local_factory_input, false, modifier_display_type::percent, "modifier_factory_input")               \
 	MOD_LIST_ELEMENT(15, local_factory_output, true, modifier_display_type::percent, "modifier_factory_output")              \
 	MOD_LIST_ELEMENT(16, local_factory_throughput, true, modifier_display_type::percent, "modifier_factory_throughput")      \
@@ -52,27 +52,26 @@ namespace sys {
 	MOD_LIST_ELEMENT(41, movement_cost, false, modifier_display_type::percent, "modifier_movement_cost")                           \
 	MOD_LIST_ELEMENT(42, defense, true, modifier_display_type::integer, "defence")                                                 \
 	MOD_LIST_ELEMENT(43, attack, true, modifier_display_type::integer, "attack")                                                   \
-	MOD_LIST_ELEMENT(44, combat_width, true, modifier_display_type::fp_two_places, "modifier_combat_width")                              \
+	MOD_LIST_ELEMENT(44, combat_width, true, modifier_display_type::integer, "modifier_combat_width")                              \
 	MOD_LIST_ELEMENT(45, min_build_naval_base, false, modifier_display_type::integer, "naval_base_level")                          \
 	MOD_LIST_ELEMENT(46, min_build_railroad, false, modifier_display_type::integer, "railroad_level")                              \
 	MOD_LIST_ELEMENT(47, min_build_fort, false, modifier_display_type::integer, "fort_level") \
 	MOD_LIST_ELEMENT(48, min_build_bank, false, modifier_display_type::integer, "bank_level") \
 	MOD_LIST_ELEMENT(49, min_build_university, false, modifier_display_type::integer, "university_level") \
-	MOD_LIST_ELEMENT(50, conversion_rate, true, modifier_display_type::percent, "modifier_conversion_rate") \
-	MOD_LIST_ELEMENT(51, fort_level, true, modifier_display_type::integer, "fort_level")
-#define MOD_PROV_LIST_COUNT 52
+	MOD_LIST_ELEMENT(50, conversion_rate, true, modifier_display_type::percent, "modifier_conversion_rate")
+#define MOD_PROV_LIST_COUNT 51
 
 #define MOD_NAT_LIST                                                                                                             \
 	MOD_LIST_ELEMENT(0, war_exhaustion, false, modifier_display_type::fp_two_places, "war_exhaustion")                             \
 	MOD_LIST_ELEMENT(1, max_war_exhaustion, true, modifier_display_type::integer, "max_war_exhaustion")                            \
-	MOD_LIST_ELEMENT(2, leadership, true, modifier_display_type::fp_two_places, "leadership")                                            \
+	MOD_LIST_ELEMENT(2, leadership, true, modifier_display_type::integer, "leadership")                                            \
 	MOD_LIST_ELEMENT(3, leadership_modifier, true, modifier_display_type::percent, "modifier_global_leadership_modifier")          \
 	MOD_LIST_ELEMENT(4, supply_consumption, false, modifier_display_type::percent, "modifier_supply_consumption")                  \
 	MOD_LIST_ELEMENT(5, org_regain, true, modifier_display_type::percent, "modifier_org_regain")                                   \
 	MOD_LIST_ELEMENT(6, reinforce_speed, true, modifier_display_type::percent, "modifier_reinforce_speed")                         \
 	MOD_LIST_ELEMENT(7, land_organisation, true, modifier_display_type::percent, "modifier_land_organisation")                     \
 	MOD_LIST_ELEMENT(8, naval_organisation, true, modifier_display_type::percent, "modifier_naval_organisation")                   \
-	MOD_LIST_ELEMENT(9, research_points, true, modifier_display_type::fp_two_places, "modifier_research_points")                         \
+	MOD_LIST_ELEMENT(9, research_points, true, modifier_display_type::integer, "modifier_research_points")                         \
 	MOD_LIST_ELEMENT(10, research_points_modifier, true, modifier_display_type::percent, "modifier_research_points_modifier")      \
 	MOD_LIST_ELEMENT(11, research_points_on_conquer, true, modifier_display_type::percent, "modifier_research_points_on_conquer")  \
 	MOD_LIST_ELEMENT(12, import_cost, false, modifier_display_type::percent, "modifier_import_cost")                               \
@@ -147,7 +146,7 @@ namespace sys {
 	MOD_LIST_ELEMENT(76, non_accepted_pop_consciousness_modifier, true, modifier_display_type::fp_two_places, \
 			"modifier_non_accepted_pop_consciousness_modifier")                                                                        \
 	MOD_LIST_ELEMENT(77, cb_generation_speed_modifier, true, modifier_display_type::percent, "cb_manufacture_tech")                \
-	MOD_LIST_ELEMENT(78, mobilization_impact, false, modifier_display_type::percent, "modifier_mobilization_impact")               \
+	MOD_LIST_ELEMENT(78, mobilization_impact, true, modifier_display_type::percent, "modifier_mobilization_impact")               \
 	MOD_LIST_ELEMENT(79, suppression_points_modifier, true, modifier_display_type::percent, "suppression_tech")                    \
 	MOD_LIST_ELEMENT(80, education_efficiency_modifier, true, modifier_display_type::percent, "modifier_education_efficiency")     \
 	MOD_LIST_ELEMENT(81, civilization_progress_modifier, true, modifier_display_type::percent, "modifier_civilization_progress")   \
@@ -182,10 +181,10 @@ namespace sys {
 	MOD_LIST_ELEMENT(108, military_tactics, true, modifier_display_type::percent, "mil_tactics_tech")                              \
 	MOD_LIST_ELEMENT(109, supply_range, true, modifier_display_type::percent, "supply_range_tech")                                 \
 	MOD_LIST_ELEMENT(110, regular_experience_level, true, modifier_display_type::integer, "regular_exp_tech")                      \
-	MOD_LIST_ELEMENT(111, soldier_to_pop_loss, false, modifier_display_type::percent, "soldier_to_pop_loss_tech")                   \
+	MOD_LIST_ELEMENT(111, soldier_to_pop_loss, true, modifier_display_type::percent, "soldier_to_pop_loss_tech")                   \
 	MOD_LIST_ELEMENT(112, naval_attrition, false, modifier_display_type::percent, "naval_attrition_tech")                           \
 	MOD_LIST_ELEMENT(113, land_attrition, false, modifier_display_type::percent, "land_attrition_tech")                             \
-	MOD_LIST_ELEMENT(114, pop_growth, true, modifier_display_type::percent_two_places, "tech_pop_growth")                                     \
+	MOD_LIST_ELEMENT(114, pop_growth, true, modifier_display_type::fp_three_places, "tech_pop_growth")                                     \
 	MOD_LIST_ELEMENT(115, colonial_life_rating, false, modifier_display_type::integer, "modifier_life_rating")                      \
 	MOD_LIST_ELEMENT(116, colonial_prestige, true, modifier_display_type::percent, "colonial_prestige_modifier_tech")              \
 	MOD_LIST_ELEMENT(117, permanent_prestige, true, modifier_display_type::fp_two_places, "permanent_prestige_tech")			   \
@@ -197,20 +196,8 @@ namespace sys {
 	MOD_LIST_ELEMENT(123, diplomacy_tech_research_bonus, true, modifier_display_type::percent, "diplomacy_theory_tech_research_bonus") \
 	MOD_LIST_ELEMENT(124, flavor_tech_research_bonus, true, modifier_display_type::percent, "flavor_theory_tech_research_bonus") \
 	MOD_LIST_ELEMENT(125, seperatism, false, modifier_display_type::fp_two_places, "seperatism") \
-	MOD_LIST_ELEMENT(126, aristocrat_reinvestment, true, modifier_display_type::percent, "aristocrat_reinvestment") \
-	MOD_LIST_ELEMENT(127, capitalist_reinvestment, true, modifier_display_type::percent, "capitalist_reinvestment") \
-	MOD_LIST_ELEMENT(128, middle_class_reinvestment, true, modifier_display_type::percent, "middle_class_reinvestment") \
-	MOD_LIST_ELEMENT(129, farmers_reinvestment, true, modifier_display_type::percent, "farmers_reinvestment") \
-	MOD_LIST_ELEMENT(130, aristocrat_savings, true, modifier_display_type::percent, "aristocrat_savings") \
-	MOD_LIST_ELEMENT(131, capitalist_savings, true, modifier_display_type::percent, "capitalist_savings") \
-	MOD_LIST_ELEMENT(132, middle_class_savings, true, modifier_display_type::percent, "middle_class_savings") \
-	MOD_LIST_ELEMENT(133, farmers_savings, true, modifier_display_type::percent, "farmers_savings") \
-	MOD_LIST_ELEMENT(134, disallow_naval_trade, false, modifier_display_type::yesno, "disallow_naval_trade") \
-	MOD_LIST_ELEMENT(135, disallow_land_trade, false, modifier_display_type::yesno, "disallow_land_trade") \
-	MOD_LIST_ELEMENT(136, trade_routes_attraction, false, modifier_display_type::percent, "alice_trade_attractiveness") \
-	MOD_LIST_ELEMENT(137, min_land_upkeep, true, modifier_display_type::percent, "modifier_min_land_upkeep")            \
 
-#define MOD_NAT_LIST_COUNT 138
+#define MOD_NAT_LIST_COUNT 126
 
 namespace provincial_mod_offsets {
 #define MOD_LIST_ELEMENT(num, name, green_is_negative, display_type, locale_name)                                                \
@@ -273,7 +260,6 @@ struct unit_variable_stats {
 	float siege_or_torpedo_attack = 0.0f;
 	float reconnaissance_or_fire_range = 0.0f;
 	float discipline_or_evasion = 0.0f;
-	float maneuver = 0.0f;
 
 	void operator+=(unit_variable_stats const& other) {
 		build_time += other.build_time;
@@ -283,7 +269,6 @@ struct unit_variable_stats {
 		attack_or_gun_power += other.attack_or_gun_power;
 		supply_consumption += other.supply_consumption;
 		support += other.support;
-		maneuver += other.maneuver;
 		siege_or_torpedo_attack += other.siege_or_torpedo_attack;
 		reconnaissance_or_fire_range += other.reconnaissance_or_fire_range;
 		discipline_or_evasion += other.discipline_or_evasion;
@@ -296,7 +281,6 @@ struct unit_variable_stats {
 		attack_or_gun_power -= other.attack_or_gun_power;
 		supply_consumption -= other.supply_consumption;
 		support -= other.support;
-		maneuver -= other.maneuver;
 		siege_or_torpedo_attack -= other.siege_or_torpedo_attack;
 		reconnaissance_or_fire_range -= other.reconnaissance_or_fire_range;
 		discipline_or_evasion -= other.discipline_or_evasion;
@@ -310,7 +294,6 @@ static_assert(sizeof(unit_variable_stats) ==
 	+ sizeof(unit_variable_stats::attack_or_gun_power)
 	+ sizeof(unit_variable_stats::supply_consumption)
 	+ sizeof(unit_variable_stats::support)
-	+ sizeof(unit_variable_stats::maneuver)
 	+ sizeof(unit_variable_stats::siege_or_torpedo_attack)
 	+ sizeof(unit_variable_stats::reconnaissance_or_fire_range)
 	+ sizeof(unit_variable_stats::discipline_or_evasion));

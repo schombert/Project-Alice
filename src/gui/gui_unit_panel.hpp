@@ -1,6 +1,5 @@
 #pragma once
 
-#include "commands.hpp"
 #include "gui_common_elements.hpp"
 #include "gui_element_types.hpp"
 #include "gui_unit_panel_subwindow.hpp"
@@ -12,7 +11,7 @@
 
 namespace ui {
 
-enum class unitpanel_action : uint8_t { close, reorg, split, disband, changeleader, temp, upgrade };
+enum class unitpanel_action : uint8_t { close, reorg, split, disband, changeleader, temp };
 
 class unit_selection_close_button : public button_element_base {
 public:
@@ -33,49 +32,7 @@ template<class T>
 class unit_selection_new_unit_button : public button_element_base {
 public:
 	void button_action(sys::state& state) noexcept override {
-		// No selected Regiments or Ships
-		if(!state.selected_regiments[0] && !state.selected_ships[0]) {
-			send(state, parent, element_selection_wrapper<unitpanel_action>{unitpanel_action::reorg});
-		}
-		else {
-			auto content = retrieve<T>(state, parent);
-			if constexpr(std::is_same_v<T, dcon::army_id>) {
-				std::array<dcon::regiment_id, command::num_packed_units> tosplit{};
-				for(size_t i = 0; i < state.selected_regiments.size(); i++) {
-					if(state.selected_regiments[i]) {
-						tosplit[i % command::num_packed_units] = state.selected_regiments[i];
-					} else {
-						break;
-					}
-					if(i % command::num_packed_units == command::num_packed_units - 1) {
-						command::mark_regiments_to_split(state, state.local_player_nation, tosplit);
-						tosplit = {};
-					}
-				}
-
-				command::mark_regiments_to_split(state, state.local_player_nation, tosplit);
-				command::split_army(state, state.local_player_nation, content);
-				sys::selected_regiments_clear(state);
-			} else if constexpr(std::is_same_v<T, dcon::navy_id>) {
-				std::array<dcon::ship_id, command::num_packed_units> tosplit{};
-				for(size_t i = 0; i < state.selected_ships.size(); i++) {
-					if(state.selected_ships[i]) {
-						tosplit[i % command::num_packed_units] = state.selected_ships[i];
-					}
-					else {
-						break;
-					}
-					if(i % command::num_packed_units == command::num_packed_units - 1) {
-						command::mark_ships_to_split(state, state.local_player_nation, tosplit);
-						tosplit = {};
-					}
-				}
-
-				command::mark_ships_to_split(state, state.local_player_nation, tosplit);
-				command::split_navy(state, state.local_player_nation, content);
-				sys::selected_ships_clear(state);
-			}
-		}
+		send(state, parent, element_selection_wrapper<unitpanel_action>{unitpanel_action::reorg});
 	}
 
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
@@ -127,191 +84,17 @@ public:
 	}
 };
 
-
-class disband_units_title : public simple_text_element_base {
-public:
-	void on_update(sys::state& state) noexcept override {
-		auto count = retrieve<size_t>(state, parent);
-		if(count == 1) {
-			set_text(state, text::produce_simple_string(state, "CONFIRM_DISBAND_TITLE"));
-		}
-		else if(count > 1) {
-			set_text(state, text::produce_simple_string(state, "DISBAND_ALL_TITLE"));
-		}
-	}
-};
-
-class disband_units_desc : public multiline_text_element_base {
-public:
-	void on_update(sys::state& state) noexcept override {
-		auto count = retrieve<size_t>(state, parent);
-		auto contents = text::create_endless_layout(state, internal_layout, text::layout_parameters{ 0, 0, static_cast<int16_t>(base_data.size.x), static_cast<int16_t>(base_data.size.y), base_data.data.text.font_handle, 0, text::alignment::center, text::text_color::white, true });
-		auto box = text::open_layout_box(contents);
-		if(count == 1) {
-			text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "CONFIRM_DISBAND_DESC"), text::text_color::white);
-		}
-		else if(count > 1) {
-			text::substitution_map m;
-			text::add_to_substitution_map(m, text::variable_type::num, int64_t(count));
-			text::add_to_layout_box(state, contents, box, text::resolve_string_substitution(state, "DISBAND_ALL_DESC", m), text::text_color::white);
-		}
-		text::close_layout_box(contents, box);
-	}
-};
-
-template<typename T>
-struct disband_unit_wrapper {
-	std::vector<T> to_be_deleted;
-};
-
-class disband_agree_button : public button_element_base {
-public:
-	void on_update(sys::state& state) noexcept override {
-		const auto& armies = retrieve<std::vector<dcon::army_id>>(state, parent);
-		const auto& navies = retrieve<std::vector<dcon::navy_id>>(state, parent);
-		for(auto unit : armies) {
-			if(!command::can_delete_army(state, state.local_player_nation, unit)) {
-				disabled = true;
-			}
-		}
-		disabled = false;
-
-		for(auto unit : navies) {
-			if(!command::can_delete_navy(state, state.local_player_nation, unit)) {
-				disabled = true;
-			}
-		}
-		disabled = false;
-
-	}
-
-	void button_action(sys::state& state) noexcept override {
-
-		const auto& armies = retrieve<std::vector<dcon::army_id>>(state, parent);
-		const auto& navies = retrieve<std::vector<dcon::navy_id>>(state, parent);
-		for(auto unit : armies) {
-			command::delete_army(state, state.local_player_nation, unit);
-		}
-		for(auto unit : navies) {
-			command::delete_navy(state, state.local_player_nation, unit);
-		}
-
-		parent->set_visible(state, false); // Close parent window automatically
-		//send(state, parent, element_selection_wrapper<unitpanel_action>{unitpanel_action{ unitpanel_action::close }});
-
-	}
-};
-
-
-
-
-
-
-class disband_unit_confirmation : public window_element_base {
-
-	std::vector<dcon::army_id> armies;
-	std::vector<dcon::navy_id> navies;
-
-public:
-	void on_create(sys::state& state) noexcept override {
-		window_element_base::on_create(state);
-		set_visible(state, false);
-		base_data.position.x = base_data.position.y = 0;
-	}
-
-	void set_units_to_be_disbanded(sys::state& state, const std::vector<dcon::army_id>& units_to_be_deleted) {
-		armies.clear();
-		navies.clear();
-		for(auto unit : units_to_be_deleted) {
-			armies.push_back(unit);
-		}
-	}
-	void set_units_to_be_disbanded(sys::state& state, const std::vector<dcon::navy_id>& units_to_be_deleted) {
-		armies.clear();
-		navies.clear();
-		for(auto unit : units_to_be_deleted) {
-			navies.push_back(unit);
-		}
-	}
-
-	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
-		if(name == "background") {
-			auto ptr = make_element_by_type<draggable_target>(state, id);
-			ptr->base_data.size = base_data.size; // Nudge
-			return ptr;
-		} else if(name == "default_popup_banner")
-			return make_element_by_type<image_element_base>(state, id); // Not used in Vic2?
-		else if(name == "title")
-			return make_element_by_type<disband_units_title>(state, id);
-		else if(name == "description")
-			return make_element_by_type<disband_units_desc>(state, id);
-		else if(name == "agreebutton")
-			return make_element_by_type<disband_agree_button>(state, id);
-		else if(name == "declinebutton")
-			return make_element_by_type<generic_close_button>(state, id);
-		else
-			return nullptr;
-	}
-
-	message_result get(sys::state& state, Cyto::Any& payload) noexcept override {
-		if(payload.holds_type<std::vector<dcon::army_id>>()) {
-			payload = armies;
-			return message_result::consumed;
-		}
-		else if(payload.holds_type<std::vector<dcon::navy_id>>()) {
-			payload = navies;
-			return message_result::consumed;
-		}
-		else if(payload.holds_type<size_t>()) {
-			payload = armies.size() + navies.size();
-			return message_result::consumed;
-		}
-		else if(payload.holds_type<disband_unit_wrapper<dcon::army_id>>()) {
-			disband_unit_wrapper<dcon::army_id> item = any_cast<disband_unit_wrapper<dcon::army_id>>(payload);
-			set_units_to_be_disbanded(state, item.to_be_deleted);
-			set_visible(state, true);
-			return message_result::consumed;
-		}
-		else if(payload.holds_type<disband_unit_wrapper<dcon::navy_id>>()) {
-			disband_unit_wrapper<dcon::navy_id> item = any_cast<disband_unit_wrapper<dcon::navy_id>>(payload);
-			set_units_to_be_disbanded(state, item.to_be_deleted);
-			set_visible(state, true);
-			return message_result::consumed;
-		}
-
-
-
-		return message_result::unseen;
-	}
-
-};
-
-
-
 template<class T>
 class unit_selection_disband_button : public button_element_base {
 public:
 	void button_action(sys::state& state) noexcept override {
 		auto content = retrieve<T>(state, parent);
-		if(state.user_settings.unit_disband_confirmation) {
-			if constexpr(std::is_same_v<T, dcon::army_id>) {
-				std::vector<dcon::army_id> units;
-				units.push_back(content);
-				send(state, state.ui_state.disband_unit_window, disband_unit_wrapper<dcon::army_id> {units});
-			} else {
-				std::vector<dcon::navy_id> units;
-				units.push_back(content);
-				send(state, state.ui_state.disband_unit_window, disband_unit_wrapper<dcon::navy_id> {units});
-			}
+		if constexpr(std::is_same_v<T, dcon::army_id>) {
+			command::delete_army(state, state.local_player_nation, content);
+		} else {
+			command::delete_navy(state, state.local_player_nation, content);
 		}
-		else {
-			if constexpr(std::is_same_v<T, dcon::army_id>) {
-				command::delete_army(state, state.local_player_nation, content);
-			} else {
-				command::delete_navy(state, state.local_player_nation, content);
-			}
-		}
-
+		send(state, parent, element_selection_wrapper<unitpanel_action>{unitpanel_action{ unitpanel_action::close }});
 	}
 
 	void on_update(sys::state& state) noexcept override {
@@ -352,22 +135,6 @@ public:
 	}
 };
 
-class unit_selection_unit_upgrade_button : public button_element_base {
-public:
-	void on_update(sys::state& state) noexcept override {
-		disabled = !(state.selected_regiments[0] || state.selected_ships[0]);
-	}
-	void button_action(sys::state& state) noexcept override {
-		send(state, parent, element_selection_wrapper<unitpanel_action>{unitpanel_action{ unitpanel_action::upgrade }});
-	}
-	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
-		return tooltip_behavior::tooltip;
-	}
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
-		text::add_line(state, contents, "unit_upgrade_button");
-	}
-};
-
 template<typename T>
 class unit_selection_unit_name_text : public simple_text_element_base {
 public:
@@ -383,27 +150,10 @@ class unit_selection_leader_name : public simple_text_element_base {
 		auto content = retrieve<T>(state, parent);
 		if constexpr(std::is_same_v<T, dcon::army_id>) {
 			auto fat = dcon::fatten(state.world, content);
-			auto name = fat.get_general_from_army_leadership().get_name();
-			if(bool(name)) {
-				// if its a actual leader
-				set_text(state, std::string(state.to_string_view(name)));
-			}
-			else {
-				// if its no leader
-				set_text(state, text::produce_simple_string(state, "no_leader"));
-			}
-		}
-		else {
+			set_text(state, std::string(state.to_string_view(fat.get_general_from_army_leadership().get_name())));
+		} else {
 			auto fat = dcon::fatten(state.world, content);
-			auto name = fat.get_admiral_from_navy_leadership().get_name();
-			if(bool(name)) {
-				// if its a actual leader
-				set_text(state, std::string(state.to_string_view(name)));
-			}
-			else {
-				// if its no leader
-				set_text(state, text::produce_simple_string(state, "no_leader"));
-			}
+			set_text(state, std::string(state.to_string_view(fat.get_admiral_from_navy_leadership().get_name())));
 		}
 	}
 };
@@ -424,9 +174,10 @@ public:
 		} else {
 			lid = state.world.navy_get_admiral_from_navy_leadership(unit);
 		}
-		display_leader_full(state, lid, contents, 0);
+		if(lid)
+			display_leader_full(state, lid, contents, 0);
 	}
-
+	
 
 	void button_action(sys::state& state) noexcept override {
 		auto unit = retrieve<T>(state, parent);
@@ -455,25 +206,16 @@ public:
 		}
 
 		auto unit = retrieve<T>(state, parent);
-		dcon::nation_id controller;
 		dcon::leader_id lid;
 		if constexpr(std::is_same_v<T, dcon::army_id>) {
 			lid = state.world.army_get_general_from_army_leadership(unit);
-			controller = state.world.army_get_controller_from_army_control(unit);
 			disabled = !command::can_change_general(state, state.local_player_nation, unit, dcon::leader_id{});
 		} else {
 			lid = state.world.navy_get_admiral_from_navy_leadership(unit);
-			controller = state.world.navy_get_controller_from_navy_control(unit);
 			disabled = !command::can_change_admiral(state, state.local_player_nation, unit, dcon::leader_id{});
 		}
 
-		auto pculture = state.world.nation_get_primary_culture(controller);
-		if constexpr(std::is_same_v<T, dcon::army_id>) {
-			if(!controller) {
-				auto rebel = state.world.army_get_controller_from_army_rebel_control(unit);
-				pculture = state.world.rebel_faction_get_primary_culture(rebel);
-			}
-		}
+		auto pculture = state.world.nation_get_primary_culture(state.local_player_nation);
 		auto ltype = pculture.get_group_from_culture_group_membership().get_leader();
 
 		if(ltype && lid) {
@@ -519,7 +261,8 @@ public:
 		} else {
 			lid = state.world.navy_get_admiral_from_navy_leadership(unit);
 		}
-		display_leader_full(state, lid, contents, 0);
+		if(lid)
+			display_leader_full(state, lid, contents, 0);
 	}
 
 
@@ -768,18 +511,15 @@ public:
 };
 
 template<class T>
-class unit_selection_attrition_amount : public color_text_element {
+class unit_selection_attrition_amount : public simple_text_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
 		auto content = retrieve<T>(state, parent);
 		auto amount = military::attrition_amount(state, content);
-		if(amount > 0) {
+		if(amount > 0)
 			set_text(state, text::format_percentage(amount, 1));
-			color = text::text_color::red;
-		}
-		else {
+		else
 			set_text(state, "");
-		}
 	}
 };
 
@@ -791,13 +531,13 @@ public:
 	void on_update(sys::state& state) noexcept override {
 		auto content = retrieve<T>(state, parent);
 		if constexpr(std::is_same_v<T, dcon::army_id>) {
-			if(military::get_effective_unit_commander(state, content) == state.local_player_nation) {
+			if(state.world.army_get_controller_from_army_control(content) == state.local_player_nation) {
 				color = sys::pack_color(210, 255, 210);
 			} else {
 				color = sys::pack_color(170, 190, 170);
 			}
 		} else {
-			if(military::get_effective_unit_commander(state, content) == state.local_player_nation) {
+			if(state.world.navy_get_controller_from_navy_control(content) == state.local_player_nation) {
 				color = sys::pack_color(210, 210, 255);
 			} else {
 				color = sys::pack_color(170, 170, 190);
@@ -920,10 +660,6 @@ public:
 			return make_element_by_type<image_element_base>(state, id);
 		} else if(name == "leader_photo") {
 			return make_element_by_type<unit_selection_leader_image<T>>(state, id);
-		} else if(name == "unit_upgrade_button") {
-			auto ptr = make_element_by_type<unit_selection_unit_upgrade_button>(state, id);
-			move_child_to_front(ptr.get());
-			return ptr;
 		} else {
 			return nullptr;
 		}
@@ -933,26 +669,23 @@ public:
 		if(payload.holds_type<element_selection_wrapper<unitpanel_action>>()) {
 			auto action = any_cast<element_selection_wrapper<unitpanel_action>>(payload).data;
 			switch(action) {
-				case unitpanel_action::close: {
-					// Bucket Carry, we dont handle this, but the parent does
-					parent->impl_get(state, payload);
-					// Tell reorg window to clean up after itself
-					Cyto::Any cpayload = element_selection_wrapper<reorg_win_action>{reorg_win_action{reorg_win_action::close}};
-					reorg_window->impl_get(state, cpayload);
-					break;
-				} case unitpanel_action::reorg: {
-					reorg_window->is_visible() ? reorg_window->set_visible(state, false) : reorg_window->set_visible(state, true);
-					reorg_window->impl_on_update(state);
-					break;
-				} case unitpanel_action::changeleader: {
-					break;
-				} case unitpanel_action::upgrade:
-				{
-					return message_result::unseen;
-				}
-				default: {
-					break;
-				}
+			case unitpanel_action::close: {
+				// Bucket Carry, we dont handle this, but the parent does
+				parent->impl_get(state, payload);
+				// Tell reorg window to clean up after itself
+				Cyto::Any cpayload = element_selection_wrapper<reorg_win_action>{reorg_win_action{reorg_win_action::close}};
+				reorg_window->impl_get(state, cpayload);
+				break;
+			} case unitpanel_action::reorg: {
+				reorg_window->is_visible() ? reorg_window->set_visible(state, false) : reorg_window->set_visible(state, true);
+				reorg_window->impl_on_update(state);
+				break;
+			} case unitpanel_action::changeleader: {
+				
+				break;
+			} default: {
+				break;
+			}
 			}
 			return message_result::consumed;
 		}
@@ -995,7 +728,7 @@ public:
 					auto fat = regiment_membership.get_regiment().get_regiment_from_automation();
 					auto strenght = fat.get_strength() * state.defines.pop_size_per_regiment;
 					unitstrength_text->set_visible(state, true);
-
+				
 					dcon::unit_type_id utid = fat.get_type();
 					auto result = utid ? state.military_definitions.unit_base_definitions[utid].type : military::unit_type::infantry;
 					if constexpr(N == 0) {
@@ -1170,114 +903,11 @@ public:
 	}
 };
 
-template<class T>
-class subunit_entry_bg : public tinted_button_element_base {
-public:
-	void on_update(sys::state& state) noexcept override {
-		if(parent) {
-			Cyto::Any payload = T{};
-			parent->impl_get(state, payload);
-			T content = any_cast<T>(payload);
-			dcon::unit_type_id utid = dcon::fatten(state.world, content).get_type();
-			if(utid)
-				frame = state.military_definitions.unit_base_definitions[utid].icon - 1;
-
-			if constexpr(std::is_same_v<T, dcon::regiment_id>) {
-				dcon::regiment_id reg = any_cast<dcon::regiment_id>(payload);
-
-				if(std::find(state.selected_regiments.begin(), state.selected_regiments.end(), reg) != state.selected_regiments.end()) {
-					color = sys::pack_color(255, 200, 200);
-				} else {
-					color = sys::pack_color(255, 255, 255);
-				}
-			}
-			else if constexpr(std::is_same_v<T, dcon::ship_id>) {
-				dcon::ship_id sh = any_cast<dcon::ship_id>(payload);
-
-				if(std::find(state.selected_ships.begin(), state.selected_ships.end(), sh) != state.selected_ships.end()) {
-					color = sys::pack_color(255, 200, 200);
-				} else {
-					color = sys::pack_color(255, 255, 255);
-				}
-			}
-		}
-	}
-
-	message_result on_lbutton_down(sys::state& state, int32_t x, int32_t y, sys::key_modifiers mods) noexcept override {
-		if constexpr(std::is_same_v<T, dcon::regiment_id>) {
-			if(parent) {
-				Cyto::Any payload = dcon::regiment_id{};
-				parent->impl_get(state, payload);
-				dcon::regiment_id reg = any_cast<dcon::regiment_id>(payload);
-
-				if(mods == sys::key_modifiers::modifiers_shift) {
-					sys::selected_ships_clear(state);
-					sys::selected_regiments_add(state, reg);
-					parent->impl_on_update(state);
-				} else {
-					sys::selected_regiments_clear(state);
-					sys::selected_ships_clear(state);
-					sys::selected_regiments_add(state, reg);
-					parent->impl_on_update(state);
-				}
-			}
-		}
-		else if constexpr(std::is_same_v<T, dcon::ship_id>) {
-			if(parent) {
-				Cyto::Any payload = dcon::ship_id{};
-				parent->impl_get(state, payload);
-				dcon::ship_id reg = any_cast<dcon::ship_id>(payload);
-
-				if(mods == sys::key_modifiers::modifiers_shift) {
-					sys::selected_regiments_clear(state);
-					sys::selected_ships_add(state, reg);
-					parent->impl_on_update(state);
-				} else {
-					sys::selected_ships_clear(state);
-					sys::selected_regiments_clear(state);
-					sys::selected_ships_add(state, reg);
-					parent->impl_on_update(state);
-				}
-			}
-		}
-
-		return message_result::consumed;
-	}
-
-	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
-		dcon::gfx_object_id gid;
-		if(base_data.get_element_type() == element_type::image) {
-			gid = base_data.data.image.gfx_object;
-		} else if(base_data.get_element_type() == element_type::button) {
-			gid = base_data.data.button.button_image;
-		}
-		if(gid) {
-			auto const& gfx_def = state.ui_defs.gfx[gid];
-			if(gfx_def.primary_texture_handle) {
-				if(gfx_def.number_of_frames > 1) {
-					ogl::render_tinted_subsprite(state, frame,
-						gfx_def.number_of_frames, float(x), float(y), float(base_data.size.x), float(base_data.size.y),
-						sys::red_from_int(color), sys::green_from_int(color), sys::blue_from_int(color),
-						ogl::get_texture_handle(state, gfx_def.primary_texture_handle, gfx_def.is_partially_transparent()),
-						base_data.get_rotation(), gfx_def.is_vertically_flipped(),
-						state.world.locale_get_native_rtl(state.font_collection.get_current_locale()));
-				} else {
-					ogl::render_tinted_textured_rect(state, float(x), float(y), float(base_data.size.x), float(base_data.size.y),
-						sys::red_from_int(color), sys::green_from_int(color), sys::blue_from_int(color),
-						ogl::get_texture_handle(state, gfx_def.primary_texture_handle, gfx_def.is_partially_transparent()),
-						base_data.get_rotation(), gfx_def.is_vertically_flipped(),
-						state.world.locale_get_native_rtl(state.font_collection.get_current_locale()));
-				}
-			}
-		}
-	}
-};
-
 class subunit_details_entry_regiment : public listbox_row_element_base<dcon::regiment_id> {
 public:
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
 		if(name == "select") {
-			return make_element_by_type<subunit_entry_bg<dcon::regiment_id>>(state, id);
+			return make_element_by_type<image_element_base>(state, id);
 		} else if(name == "select_naval") {
 			return make_element_by_type<invisible_element>(state, id);
 		} else if(name == "sunit_icon") {
@@ -1312,7 +942,7 @@ public:
 		if(name == "select") {
 			return make_element_by_type<invisible_element>(state, id);
 		} else if(name == "select_naval") {
-			return make_element_by_type<subunit_entry_bg<dcon::ship_id>>(state, id);
+			return make_element_by_type<image_element_base>(state, id);
 		} else if(name == "sunit_icon") {
 			return make_element_by_type<subunit_details_type_icon<dcon::ship_id>>(state, id);
 		} else if(name == "subunit_name") {
@@ -1337,6 +967,9 @@ public:
 			return nullptr;
 		}
 	}
+
+	void on_update(sys::state& state) noexcept override { 
+	}
 };
 
 class unit_details_army_listbox : public listbox_element_base<subunit_details_entry_regiment, dcon::regiment_id> {
@@ -1344,8 +977,6 @@ protected:
 	std::string_view get_row_element_name() override {
 		return "subunit_entry";
 	}
-
-	dcon::army_id cached_id;
 
 public:
 	void on_create(sys::state& state) noexcept override {
@@ -1355,12 +986,6 @@ public:
 
 	void on_update(sys::state& state) noexcept override {
 		auto content = retrieve<dcon::army_id>(state, parent);
-
-		if(content != cached_id) {
-			cached_id = content;
-			sys::selected_regiments_clear(state);
-		}
-
 		row_contents.clear();
 		state.world.army_for_each_army_membership_as_army(content, [&](dcon::army_membership_id amid) {
 			auto rid = state.world.army_membership_get_regiment(amid);
@@ -1415,15 +1040,14 @@ public:
 	void button_action(sys::state& state) noexcept override {
 		auto a = retrieve<dcon::army_id>(state, parent);
 		auto p = state.world.army_get_location_from_army_location(a);
-		auto army_owner = state.world.army_get_controller_from_army_control(a);
 		int32_t max_cap = 0;
 		for(auto n : state.world.province_get_navy_location(p)) {
-			if(n.get_navy().get_controller_from_navy_control() == army_owner &&
+			if(n.get_navy().get_controller_from_navy_control() == state.local_player_nation &&
 				!bool(n.get_navy().get_battle_from_navy_battle_participation())) {
 				max_cap = std::max(military::free_transport_capacity(state, n.get_navy()), max_cap);
 			}
 		}
-		if(!command::can_embark_army(state, state.local_player_nation, a)
+		if(!military::can_embark_onto_sea_tile(state, state.local_player_nation, p, a)
 			&& max_cap > 0) { //require splitting
 			auto regs = state.world.army_get_army_membership(a);
 			int32_t army_cap = int32_t(regs.end() - regs.begin());
@@ -1458,21 +1082,20 @@ public:
 	void on_update(sys::state& state) noexcept override {
 		auto a = retrieve<dcon::army_id>(state, parent);
 		auto p = state.world.army_get_location_from_army_location(a);
-		auto army_owner = state.world.army_get_controller_from_army_control(a);
 		visible = !bool(state.world.army_get_navy_from_army_transport(a)); //not already in ship
 		disabled = true;
 		frame = 0;
 		if(visible) {
 			int32_t max_cap = 0;
 			for(auto n : state.world.province_get_navy_location(p)) {
-				if(n.get_navy().get_controller_from_navy_control() == army_owner &&
+				if(n.get_navy().get_controller_from_navy_control() == state.local_player_nation &&
 					!bool(n.get_navy().get_battle_from_navy_battle_participation())) {
 					max_cap = std::max(military::free_transport_capacity(state, n.get_navy()), max_cap);
 				}
 			}
 			disabled = max_cap <= 0;
 			//require splitting
-			if(!command::can_embark_army(state, state.local_player_nation, a)
+			if(!military::can_embark_onto_sea_tile(state, state.local_player_nation, p, a)
 				&& max_cap > 0) {
 				frame = 1;
 			}
@@ -1487,7 +1110,7 @@ public:
 		auto loc = state.world.army_get_location_from_army_location(n);
 
 		text::add_line(state, contents, "uw_load_is_valid");
-		text::add_line_with_condition(state, contents, "alice_load_unload_1", command::can_embark_army(state, state.local_player_nation, n));
+		text::add_line_with_condition(state, contents, "alice_load_unload_1", military::can_embark_onto_sea_tile(state, state.local_player_nation, loc, n));
 	}
 	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
 		if(visible)
@@ -1687,14 +1310,7 @@ public:
 
 		economy::commodity_set commodities;
 
-		dcon::nation_id owner{};
-
-		if(army) {
-			owner = state.world.army_get_controller_from_army_control(army);
-		} else if (navy) {
-			owner = state.world.navy_get_controller_from_navy_control(navy);
-		}
-
+		auto owner = state.local_player_nation;
 		auto capital = state.world.nation_get_capital(owner);
 		auto s = state.world.province_get_state_membership(capital);
 		auto m = state.world.state_instance_get_market_from_local_market(s);
@@ -1702,14 +1318,14 @@ public:
 		float spending_level = .0f;
 
 		if(army) {
-			commodities = military::get_required_supply(state, owner, army);
+			commodities = military::get_required_supply(state, state.local_player_nation, army);
 			spending_level = float(state.world.nation_get_land_spending(owner)) / 100.0f;
 		} else if(navy) {
-			commodities = military::get_required_supply(state, owner, navy);
+			commodities = military::get_required_supply(state, state.local_player_nation, navy);
 			spending_level = float(state.world.nation_get_naval_spending(owner)) / 100.0f;
 		}
 
-
+		
 		uint32_t total_commodities = state.world.commodity_size();
 
 		float max_supply = 0.0f;
@@ -1723,7 +1339,7 @@ public:
 				break;
 			}
 
-			dcon::commodity_id c = commodities.commodity_type[i];
+			dcon::commodity_id c{ dcon::commodity_id::value_base_t(i) };
 
 			auto satisfaction = state.world.market_get_demand_satisfaction(m, c);
 			auto val = commodities.commodity_type[i];
@@ -1747,25 +1363,20 @@ public:
 		economy::commodity_set commodities;
 
 		float spending_level = .0f;
-		dcon::nation_id owner{};
-		if(army) {
-			owner = state.world.army_get_controller_from_army_control(army);
-		} else if(navy) {
-			owner = state.world.navy_get_controller_from_navy_control(navy);
-		}
+		auto owner = state.local_player_nation;
 		auto capital = state.world.nation_get_capital(owner);
 		auto s = state.world.province_get_state_membership(capital);
 		auto m = state.world.state_instance_get_market_from_local_market(s);
 
 		if(army) {
-			commodities = military::get_required_supply(state, owner, army);
+			commodities = military::get_required_supply(state, state.local_player_nation, army);
 			spending_level = float(state.world.nation_get_land_spending(owner)) / 100.0f;
 		} else if(navy) {
-			commodities = military::get_required_supply(state, owner, navy);
+			commodities = military::get_required_supply(state, state.local_player_nation, navy);
 			spending_level = float(state.world.nation_get_naval_spending(owner)) / 100.0f;
 		}
-
-
+		
+		
 		uint32_t total_commodities = state.world.commodity_size();
 
 		float max_supply = 0.0f;
@@ -1776,13 +1387,13 @@ public:
 			if(!commodities.commodity_type[i]) {
 				break;
 			}
-			dcon::commodity_id c = commodities.commodity_type[i];
+			dcon::commodity_id c{ dcon::commodity_id::value_base_t(i) };
 
 			auto satisfaction = state.world.market_get_demand_satisfaction(m, c);
 			auto val = commodities.commodity_type[i];
 
 			max_supply += commodities.commodity_amounts[i];
-			actual_supply += commodities.commodity_amounts[i] * satisfaction * nations_commodity_spending * spending_level;
+			actual_supply += commodities.commodity_amounts[i] * satisfaction * nations_commodity_spending * spending_level;			
 		}
 
 		float median_supply = max_supply > 0.0f ? actual_supply / max_supply : 0.0f;
@@ -1790,7 +1401,7 @@ public:
 		text::add_line_break_to_layout(state, contents);
 		for(uint32_t i = 0; i < economy::commodity_set::set_size; ++i) {
 			if(commodities.commodity_type[i] && commodities.commodity_amounts[i] > 0) {
-				dcon::commodity_id c = commodities.commodity_type[i];
+				dcon::commodity_id c{ dcon::commodity_id::value_base_t(i) };
 				float satisfaction = state.world.market_get_demand_satisfaction(m, c);
 				float wanted_commodity = commodities.commodity_amounts[i];
 				float actual_commodity = commodities.commodity_amounts[i] * satisfaction * nations_commodity_spending * spending_level;
@@ -1830,7 +1441,7 @@ public:
 		auto box = text::open_layout_box(contents);
 
 		for(dcon::unit_type_id::value_base_t i = 0; i < state.military_definitions.unit_base_definitions.size(); i++) {
-			auto amount = state.ui_state.current_template == -1 ? uint8_t(0) : state.ui_state.templates[state.ui_state.current_template].amounts[i];
+			auto amount = state.ui_state.main_template.amounts[i];
 
 			if(amount < 1) {
 				continue;
@@ -1849,14 +1460,6 @@ public:
 
 		text::close_layout_box(contents, box);
 	}
-
-	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
-		return tooltip_behavior::tooltip;
-	}
-
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
-		text::add_line(state, contents, "unit_macro_template_tooltip");
-	}
 };
 
 class apply_template_to_army_location_button : public button_element_base {
@@ -1869,9 +1472,6 @@ public:
 		disabled = false;
 	}
 	void button_action(sys::state& state) noexcept override {
-		if(state.ui_state.current_template == -1)
-			return;
-
 		auto army = retrieve<dcon::army_id>(state, parent);
 		auto army_location = state.world.army_get_location_from_army_location(army);
 
@@ -1887,7 +1487,7 @@ public:
 		}
 
 		state.build_up_to_template_land(
-			state.ui_state.templates[state.ui_state.current_template],
+			state.ui_state.main_template,
 			army_location,
 			provinces,
 			current_distribution
@@ -1898,164 +1498,12 @@ public:
 class apply_template_container : public window_element_base {
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
 		if(name == "composition") {
-			// Macro builder template label on unit panel window
 			return make_element_by_type<main_template_composition_label>(state, id);
 		} else if(name == "background") {
 			return make_element_by_type< apply_template_to_army_location_button>(state, id);
 		} else {
 			return nullptr;
 		}
-	}
-};
-
-class move_siege_order_button : public button_element_base {
-	void on_update(sys::state& state) noexcept override {
-		bool order_selected = state.ui_state.selected_army_order == military::special_army_order::move_to_siege;
-
-		if(order_selected) {
-			frame = 1;
-		}
-		else {
-			frame = 0;
-		}
-	}
-
-	// US7AC2 Enable "Move and Siege" with a button
-	void button_action(sys::state& state) noexcept override {
-		// First click selects the order
-		if(state.ui_state.selected_army_order != military::special_army_order::move_to_siege) {
-			state.ui_state.selected_army_order = military::special_army_order::move_to_siege;
-		}
-		// Second click deselects it
-		else {
-			state.ui_state.selected_army_order = military::special_army_order::none;
-		}
-		impl_on_update(state);
-	}
-
-	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
-		on_update(state);
-		button_element_base::render(state, x, y);
-	}
-
-	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
-		return tooltip_behavior::tooltip;
-	}
-
-	// US8AC3 Toggle move and siege order on V.
-	message_result impl_on_key_down(sys::state& state, sys::virtual_key key, sys::key_modifiers mods) noexcept override {
-		message_result res = message_result::unseen;
-
-		if(key == sys::virtual_key::V) {
-			button_action(state);
-		}
-
-		return res;
-	}
-
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
-		text::add_line(state, contents, "move_to_siege");
-		text::add_line(state, contents, "move_to_siege_desc");
-	}
-};
-
-class strategic_redeployment_order_button : public button_element_base {
-	void on_update(sys::state& state) noexcept override {
-		bool order_selected = state.ui_state.selected_army_order == military::special_army_order::strategic_redeployment;
-
-		if(order_selected) {
-			frame = 3;
-		} else {
-			frame = 2;
-		}
-	}
-
-	// US8AC2 Button to order Strategic Redeployment
-	void button_action(sys::state& state) noexcept override {
-		// First click selects the order
-		if(state.ui_state.selected_army_order != military::special_army_order::strategic_redeployment) {
-			state.ui_state.selected_army_order = military::special_army_order::strategic_redeployment;
-		}
-		// Second click deselects it
-		else {
-			state.ui_state.selected_army_order = military::special_army_order::none;
-		}
-		impl_on_update(state);
-	}
-
-	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
-		on_update(state);
-		button_element_base::render(state, x, y);
-	}
-
-	// US8AC3 Toggle strategic redeployment order on B.
-	message_result impl_on_key_down(sys::state& state, sys::virtual_key key, sys::key_modifiers mods) noexcept override {
-		message_result res = message_result::unseen;
-
-		if(key == sys::virtual_key::B) {
-			button_action(state);
-		}
-
-		return res;
-	}
-
-	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
-		return tooltip_behavior::tooltip;
-	}
-
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
-		text::add_line(state, contents, "strategic_redeployment");
-		text::add_line(state, contents, "strategic_redeployment_desc");
-	}
-};
-
-class pursue_to_engage_order_button : public button_element_base {
-	void on_update(sys::state& state) noexcept override {
-		bool order_selected = state.ui_state.selected_army_order == military::special_army_order::pursue_to_engage;
-
-		if(order_selected) {
-			frame = 5;
-		} else {
-			frame = 4;
-		}
-	}
-
-	// US9AC3 Button to order pursue_to_engage
-	void button_action(sys::state& state) noexcept override {
-		// First click selects the order
-		if(state.ui_state.selected_army_order != military::special_army_order::pursue_to_engage) {
-			state.ui_state.selected_army_order = military::special_army_order::pursue_to_engage;
-		}
-		// Second click deselects it
-		else {
-			state.ui_state.selected_army_order = military::special_army_order::none;
-		}
-		impl_on_update(state);
-	}
-
-	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
-		on_update(state);
-		button_element_base::render(state, x, y);
-	}
-
-	// US9AC4 Toggle pursue order on N.
-	message_result impl_on_key_down(sys::state& state, sys::virtual_key key, sys::key_modifiers mods) noexcept override {
-		message_result res = message_result::unseen;
-
-		if(key == sys::virtual_key::N) {
-			button_action(state);
-		}
-
-		return res;
-	}
-
-	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
-		return tooltip_behavior::tooltip;
-	}
-
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
-		text::add_line(state, contents, "pursue_to_engage");
-		text::add_line(state, contents, "pursue_to_engage_desc");
 	}
 };
 
@@ -2114,315 +1562,11 @@ public:
 			} else {
 				return make_element_by_type<invisible_element>(state, id);
 			}
-		} else if(name == "move_siege_order") {
-			if constexpr(std::is_same_v<T, dcon::army_id>) {
-				return make_element_by_type<move_siege_order_button>(state, id);
-			} else {
-				return make_element_by_type<invisible_element>(state, id);
-			}
-		} else if(name == "strategic_redeployment_order") {
-			if constexpr(std::is_same_v<T, dcon::army_id>) {
-				return make_element_by_type<strategic_redeployment_order_button>(state, id);
-			} else {
-				return make_element_by_type<invisible_element>(state, id);
-			}
-		} else if(name == "pursue_order") {
-			if constexpr(std::is_same_v<T, dcon::army_id>) {
-				return make_element_by_type<pursue_to_engage_order_button>(state, id);
-			} else {
-				return make_element_by_type<invisible_element>(state, id);
-			}
 		} else {
 			return nullptr;
 		}
 	}
 };
-
-class unit_type_listbox_entry_image : public image_element_base {
-	void on_update(sys::state& state) noexcept override {
-		auto regiment_type = retrieve<dcon::unit_type_id>(state, parent);
-
-		if(regiment_type) {
-			frame = state.military_definitions.unit_base_definitions[regiment_type].icon - 1;
-		}
-	}
-};
-
-class unit_type_listbox_entry_label : public button_element_base {
-	void on_update(sys::state& state) noexcept override {
-		auto regiment_type = retrieve<dcon::unit_type_id>(state, parent);
-
-		if(regiment_type) {
-			auto name_string_def = state.military_definitions.unit_base_definitions[regiment_type].name;
-			set_button_text(state, text::produce_simple_string(state, name_string_def));
-		}
-
-		auto const& ut = state.military_definitions.unit_base_definitions[regiment_type];
-		if(!ut.active && !state.world.nation_get_active_unit(state.local_player_nation, regiment_type)) {
-			disabled = true;
-			return;
-		}
-
-		dcon::regiment_id regs[command::num_packed_units];
-		dcon::ship_id ships[command::num_packed_units];
-		auto allowed_transition = true;
-
-		for(unsigned i = 0; i < state.selected_regiments.size(); i++) {
-			if(state.selected_regiments[i]) {
-				regs[i % command::num_packed_units] = state.selected_regiments[i];
-			}
-			if(state.selected_ships[i]) {
-				ships[i % command::num_packed_units] = state.selected_ships[i];
-			}
-
-			if(i % command::num_packed_units == 0) {
-				allowed_transition = command::can_change_unit_type(state, state.local_player_nation, regs, ships, regiment_type);
-				if(!allowed_transition) {
-					disabled = true; return;
-				}
-			}
-
-			if(!state.selected_regiments[i] && !state.selected_ships[i]) {
-				break;
-			}
-		}
-
-		allowed_transition = command::can_change_unit_type(state, state.local_player_nation, regs, ships, regiment_type);
-		if(!allowed_transition) {
-			disabled = true;
-			return;
-		}
-
-		disabled = false;
-	}
-
-	void button_action(sys::state& state) noexcept override {
-		auto regiment_type = retrieve<dcon::unit_type_id>(state, parent);
-		dcon::regiment_id regs[command::num_packed_units];
-		dcon::ship_id ships[command::num_packed_units];
-
-		for(unsigned i = 0; i < state.selected_regiments.size(); i++) {
-			if(state.selected_regiments[i]) {
-				regs[i % command::num_packed_units] = state.selected_regiments[i];
-			}
-			if(state.selected_ships[i]) {
-				ships[i % command::num_packed_units] = state.selected_ships[i];
-			}
-
-			if(i % command::num_packed_units == 0) {
-				command::change_unit_type(state, state.local_player_nation, regs, ships, regiment_type);
-			}
-
-			if(!state.selected_regiments[i] && !state.selected_ships[i]) {
-				break;
-			}
-		}
-
-		command::change_unit_type(state, state.local_player_nation, regs, ships, regiment_type);
-		sys::selected_regiments_clear(state);
-		sys::selected_ships_clear(state);
-	}
-
-	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
-		return tooltip_behavior::tooltip;
-	}
-
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
-		text::add_line(state, contents, "unit_upgrade_desc", text::variable_type::days, int64_t(state.defines.discredit_days));
-		text::add_line_break_to_layout(state, contents);
-
-		auto new_type = retrieve<dcon::unit_type_id>(state, parent);
-		auto const& ut = state.military_definitions.unit_base_definitions[new_type];
-
-		if(ut.is_land) {
-			if(state.world.nation_get_unit_stats(state.local_player_nation, new_type).reconnaissance_or_fire_range > 0) {
-				text::add_line(state, contents, "unit_recon", text::variable_type::x, text::format_float(state.world.nation_get_unit_stats(state.local_player_nation, new_type).reconnaissance_or_fire_range, 2));
-			}
-			if(state.world.nation_get_unit_stats(state.local_player_nation, new_type).siege_or_torpedo_attack > 0) {
-				text::add_line(state, contents, "unit_siege", text::variable_type::x, text::format_float(state.world.nation_get_unit_stats(state.local_player_nation, new_type).siege_or_torpedo_attack, 2));
-			}
-
-			text::add_line(state, contents, "unit_attack", text::variable_type::x, text::format_float(state.world.nation_get_unit_stats(state.local_player_nation, new_type).attack_or_gun_power, 2));
-			text::add_line(state, contents, "unit_defence", text::variable_type::x, text::format_float(state.world.nation_get_unit_stats(state.local_player_nation, new_type).defence_or_hull, 2));
-			text::add_line(state, contents, "unit_discipline", text::variable_type::x, text::format_percentage(ut.discipline_or_evasion, 0));
-			if(ut.support > 0) {
-				text::add_line(state, contents, "unit_support", text::variable_type::x, text::format_float(state.world.nation_get_unit_stats(state.local_player_nation, new_type).support, 0));
-			}
-			text::add_line(state, contents, "unit_maneuver", text::variable_type::x, text::format_float(state.world.nation_get_unit_stats(state.local_player_nation, new_type).maneuver, 0));
-			text::add_line(state, contents, "unit_max_speed", text::variable_type::x, text::format_float(state.world.nation_get_unit_stats(state.local_player_nation, new_type).maximum_speed, 2));
-			text::add_line(state, contents, "unit_supply_consumption", text::variable_type::x, text::format_float(state.world.nation_get_unit_stats(state.local_player_nation, new_type).supply_consumption * 100, 0));
-			text::add_line(state, contents, "unit_supply_load", text::variable_type::x, ut.supply_consumption_score);
-		}
-		else {
-			text::add_line(state, contents, "unit_max_speed", text::variable_type::x, text::format_float(state.world.nation_get_unit_stats(state.local_player_nation, new_type).maximum_speed, 2));
-			text::add_line(state, contents, "unit_attack", text::variable_type::x, text::format_float(state.world.nation_get_unit_stats(state.local_player_nation, new_type).attack_or_gun_power, 2));
-			if(state.world.nation_get_unit_stats(state.local_player_nation, new_type).siege_or_torpedo_attack > 0) {
-				text::add_line(state, contents, "unit_torpedo_attack", text::variable_type::x, text::format_float(state.world.nation_get_unit_stats(state.local_player_nation, new_type).siege_or_torpedo_attack, 2));
-			}
-			text::add_line(state, contents, "unit_hull", text::variable_type::x, text::format_float(state.world.nation_get_unit_stats(state.local_player_nation, new_type).defence_or_hull, 2));
-			text::add_line(state, contents, "unit_fire_range", text::variable_type::x, text::format_float(state.world.nation_get_unit_stats(state.local_player_nation, new_type).reconnaissance_or_fire_range, 2));
-			if(ut.discipline_or_evasion > 0) {
-				text::add_line(state, contents, "unit_evasion", text::variable_type::x, text::format_percentage(ut.discipline_or_evasion, 0));
-			}
-			text::add_line(state, contents, "unit_supply_consumption", text::variable_type::x, text::format_float(state.world.nation_get_unit_stats(state.local_player_nation, new_type).supply_consumption * 100, 0));
-			text::add_line(state, contents, "unit_supply_load", text::variable_type::x, ut.supply_consumption_score);
-		}
-
-		text::add_line_break_to_layout(state, contents);
-
-		text::add_line_with_condition(state, contents, "unit_upgrade_explain_1", !state.selected_regiments[0] || !state.selected_ships[0]);
-		text::add_line_with_condition(state, contents, "unit_upgrade_explain_2", ut.active || state.world.nation_get_active_unit(state.local_player_nation, new_type));
-
-		if(!ut.is_land && ut.type == military::unit_type::big_ship) {
-			auto any_non_big_ship = false;
-			for(unsigned i = 0; i < state.selected_ships.size(); i++) {
-				if(!state.selected_ships[i]) {
-					break;
-				}
-				auto shiptype = state.world.ship_get_type(state.selected_ships[i]);
-				auto st = state.military_definitions.unit_base_definitions[shiptype];
-				if(st.type != military::unit_type::big_ship) {
-					any_non_big_ship = true;
-				}
-			}
-
-			text::add_line_with_condition(state, contents, "unit_upgrade_explain_3", !any_non_big_ship);
-		}
-
-		if(ut.is_land) {
-			auto any_breaking_army_check = false;
-			for(unsigned i = 0; i < state.selected_regiments.size(); i++) {
-				if(!state.selected_regiments[i]) {
-					break;
-				}
-				auto a = state.world.regiment_get_army_from_army_membership(state.selected_regiments[i]);
-
-				if(state.world.army_get_controller_from_army_control(a) != state.local_player_nation || state.world.army_get_is_retreating(a) || state.world.army_get_navy_from_army_transport(a) ||
-				bool(state.world.army_get_battle_from_army_battle_participation(a))) {
-					any_breaking_army_check = true;
-				}
-			}
-
-			text::add_line_with_condition(state, contents, "unit_upgrade_explain_4", !any_breaking_army_check);
-		}
-
-		if(!ut.is_land) {
-			auto any_breaking_navy_check = false;
-			auto any_breaking_navy_base_check = false;
-			// Navy-level checks
-			for(unsigned i = 0; i < state.selected_ships.size(); i++) {
-				if(!state.selected_ships[i]) {
-					break;
-				}
-				auto n = state.world.ship_get_navy_from_navy_membership(state.selected_ships[i]);
-				auto embarked = state.world.navy_get_army_transport(n);
-				if(state.world.navy_get_controller_from_navy_control(n) != state.local_player_nation || state.world.navy_get_is_retreating(n) ||
-					bool(state.world.navy_get_battle_from_navy_battle_participation(n)) || embarked.begin() != embarked.end()) {
-					any_breaking_navy_check = true;
-				}
-
-				if(ut.min_port_level) {
-					auto fnid = dcon::fatten(state.world, n);
-
-					auto loc = fnid.get_location_from_navy_location();
-
-					// Ship requires naval base level for construction but province location doesn't have one
-					if(loc.get_building_level(uint8_t(economy::province_building_type::naval_base)) < ut.min_port_level) {
-						any_breaking_navy_base_check = true;
-					}
-				}
-			}
-
-			text::add_line_with_condition(state, contents, "unit_upgrade_explain_5", !any_breaking_navy_check);
-			text::add_line_with_condition(state, contents, "unit_upgrade_explain_6", !any_breaking_navy_base_check);
-		}
-	}
-};
-
-class unit_type_listbox_entry : public listbox_row_element_base<dcon::unit_type_id> {
-	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
-		if(name == "unit_type_icon") {
-			return make_element_by_type<unit_type_listbox_entry_image>(state, id);
-		} else if(name == "unit_type_select") {
-			return make_element_by_type<unit_type_listbox_entry_label>(state, id);
-		} else {
-			return nullptr;
-		}
-	}
-};
-
-template<class T>
-class unit_type_listbox : public listbox_element_base<unit_type_listbox_entry, dcon::unit_type_id> {
-protected:
-	std::string_view get_row_element_name() override {
-		return "unit_type_item";
-	}
-
-public:
-	void on_update(sys::state& state) noexcept override {
-		row_contents.clear();
-
-		auto is_land = true;
-
-		if constexpr(std::is_same_v<T, dcon::army_id>) {
-			if(parent) {
-
-			}
-		} else if constexpr(std::is_same_v<T, dcon::navy_id>) {
-			if(parent) {
-				is_land = false;
-			}
-		}
-
-		for(dcon::unit_type_id::value_base_t i = 2; i < state.military_definitions.unit_base_definitions.size(); i++) {
-			auto const utid = dcon::unit_type_id(i);
-			auto const& ut = state.military_definitions.unit_base_definitions[utid];
-			if(ut.is_land == is_land) {
-				row_contents.push_back(utid);
-			}
-		}
-
-		update(state);
-	}
-};
-
-template<class T>
-class unit_upgrade_window : public window_element_base {
-public:
-	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
-		if(name == "unit_type_list") {
-			return make_element_by_type<unit_type_listbox<T>>(state, id);
-		} else {
-			return nullptr;
-		}
-	}
-
-	void on_update(sys::state& state) noexcept override {
-		if(!state.selected_regiments.at(0) && !state.selected_ships.at(0)) {
-			set_visible(state, false);
-			return;
-		}
-	}
-};
-
-
-class dug_in_icon : public image_element_base {
-public:
-	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
-		return tooltip_behavior::variable_tooltip;
-	}
-
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
-		auto army = retrieve<dcon::army_id>(state, parent);
-		uint8_t current_dig_in = state.world.army_get_dig_in(army);
-		auto controller = military::tech_nation_for_army(state, army);
-		uint8_t max_dig_in = uint8_t(state.world.nation_get_modifier_values(controller, sys::national_mod_offsets::dig_in_cap));
-		text::add_line(state, contents, "DIG_IN_TOOLTIP_1", text::variable_type::lev, text::format_wholenum(current_dig_in), text::variable_type::max, text::format_wholenum(max_dig_in));
-		text::add_line(state, contents, "DIG_IN_TOOLTIP_2", text::variable_type::days, text::format_wholenum(uint32_t(state.defines.dig_in_increase_each_days)), text::variable_type::val, text::format_wholenum(1));
-
-	}
-};
-
 
 template<class T>
 class unit_details_window : public window_element_base {
@@ -2432,10 +1576,10 @@ class unit_details_window : public window_element_base {
 	image_element_base* unitengineer_icon = nullptr;
 	simple_text_element_base* unitengineer_text = nullptr;
 	progress_bar* unitsupply_bar = nullptr;
-	dug_in_icon* unitdugin_icon = nullptr;
+	image_element_base* unitdugin_icon = nullptr;
 	unit_selection_panel<T>* unit_selection_win = nullptr;
 
-	unit_upgrade_window<T>* unit_upgrade_win = nullptr;
+	
 
 public:
 	T unit_id;
@@ -2499,14 +1643,6 @@ public:
 			ptr->base_data.position.y = -80;
 			add_child_to_front(std::move(ptr));
 		}
-
-		{
-			auto ptr =
-				make_element_by_type<unit_upgrade_window<T>>(state, state.ui_state.defs_by_name.find(state.lookup_key("unit_upgrade_window"))->second.definition);
-			unit_upgrade_win = ptr.get();
-			add_child_to_front(std::move(ptr));
-			unit_upgrade_win->set_visible(state, false);
-		}
 	}
 
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
@@ -2541,7 +1677,7 @@ public:
 			unitsupply_bar = ptr.get();
 			return ptr;
 		} else if(name == "unitstatus_dugin") {
-			auto ptr = make_element_by_type<dug_in_icon>(state, id);
+			auto ptr = make_element_by_type<image_element_base>(state, id);
 			unitdugin_icon = ptr.get();
 			return ptr;
 		} else {
@@ -2562,10 +1698,8 @@ public:
 		} else if constexpr(std::is_same_v<T, dcon::army_id>) {
 			unitengineer_icon->set_visible(state, true);
 			unitengineer_text->set_visible(state, true);
-			unitengineer_text->set_text(state, text::format_percentage(military::get_army_siege_eff(state, unit_id), 0));
 			unitrecon_icon->set_visible(state, true);
 			unitrecon_text->set_visible(state, true);
-			unitrecon_text->set_text(state, text::format_percentage( military::get_army_recon_eff(state, unit_id), 0));
 
 			text::substitution_map sub;
 			text::add_to_substitution_map(sub, text::variable_type::val, uint16_t(military::effective_army_speed(state, unit_id)));
@@ -2602,12 +1736,7 @@ public:
 				state.game_state_updated.store(true, std::memory_order_release);
 				break;
 			}
-			case unitpanel_action::upgrade: {
-				unit_upgrade_win->is_visible() ? unit_upgrade_win->set_visible(state, false) : unit_upgrade_win->set_visible(state, true);
-				unit_upgrade_win->impl_on_update(state);
-				break;
-			}
-			default:
+			default: 
 				break;
 			};
 			return message_result::consumed;
@@ -2681,29 +1810,13 @@ public:
 class disband_all_button : public button_element_base {
 public:
 	void button_action(sys::state& state) noexcept override {
-		if(state.user_settings.unit_disband_confirmation) {
-			if(!state.selected_armies.empty()) {
-				std::vector<dcon::army_id> units = state.selected_armies;
-				send(state, state.ui_state.disband_unit_window, disband_unit_wrapper<dcon::army_id> {units});
-			} else if(!state.selected_navies.empty()) {
-				std::vector<dcon::navy_id> units = state.selected_navies;
-				send(state, state.ui_state.disband_unit_window, disband_unit_wrapper<dcon::navy_id> {units});
-			}
+		for(auto a : state.selected_armies) {
+			command::delete_army(state, state.local_player_nation, a);
 		}
-		else {
-			for(auto army : state.selected_armies) {
-				if (command::can_delete_army(state, state.local_player_nation, army)) {
-					command::delete_army(state, state.local_player_nation, army);
-				}
-			}
-			for(auto navy : state.selected_navies) {
-				if (command::can_delete_navy(state, state.local_player_nation, navy)) {
-					command::delete_navy(state, state.local_player_nation, navy);
-				}
-			}
-		}
+		for(auto a : state.selected_navies) {
+			command::delete_navy(state, state.local_player_nation, a);
+		}	
 	}
-
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
 		return tooltip_behavior::tooltip;
 	}
@@ -2754,25 +1867,6 @@ public:
 				total += r.get_ship().get_strength();
 			}
 			set_text(state, text::format_float(total, 1));
-		}
-	}
-};
-class u_row_attrition_text : public color_text_element {
-public:
-	void on_update(sys::state& state) noexcept override {
-		auto content = retrieve<unit_var>(state, parent);
-		float amount = 0.0;
-		if(std::holds_alternative<dcon::army_id>(content)) {
-			amount = military::attrition_amount(state, std::get<dcon::army_id>(content));
-		}
-		else if(std::holds_alternative<dcon::navy_id>(content)) {
-			amount = military::attrition_amount(state, std::get<dcon::navy_id>(content));
-		}
-		if(amount > 0.0f) {
-			set_text(state, text::format_percentage(amount, 1));
-			color = text::text_color::red;
-		} else {
-			set_text(state, "");
 		}
 	}
 };
@@ -2861,7 +1955,6 @@ class u_row_str_bar : public vertical_progress_bar {
 
 class u_row_disband : public button_element_base {
 public:
-
 	void on_update(sys::state& state) noexcept override {
 		auto foru = retrieve<unit_var>(state, parent);
 		if(std::holds_alternative<dcon::army_id>(foru)) {
@@ -2872,25 +1965,11 @@ public:
 	}
 	void button_action(sys::state& state) noexcept override {
 		auto foru = retrieve<unit_var>(state, parent);
-		if(state.user_settings.unit_disband_confirmation) {
-			if(std::holds_alternative<dcon::army_id>(foru)) {
-				std::vector<dcon::army_id> units;
-				units.push_back(std::get<dcon::army_id>(foru));
-				send(state, state.ui_state.disband_unit_window, disband_unit_wrapper<dcon::army_id> {units});
-			} else if(std::holds_alternative<dcon::navy_id>(foru)) {
-				std::vector<dcon::navy_id> units;
-				units.push_back(std::get<dcon::navy_id>(foru));
-				send(state, state.ui_state.disband_unit_window, disband_unit_wrapper<dcon::navy_id> {units});
-			}
+		if(std::holds_alternative<dcon::army_id>(foru)) {
+			command::delete_army(state, state.local_player_nation, std::get<dcon::army_id>(foru));
+		} else if(std::holds_alternative<dcon::navy_id>(foru)) {
+			command::delete_navy(state, state.local_player_nation, std::get<dcon::navy_id>(foru));
 		}
-		else {
-			if(std::holds_alternative<dcon::army_id>(foru)) {
-				command::delete_army(state, state.local_player_nation, std::get<dcon::army_id>(foru));
-			} else if(std::holds_alternative<dcon::navy_id>(foru)) {
-				command::delete_navy(state, state.local_player_nation, std::get<dcon::navy_id>(foru));
-			}
-		}
-
 	}
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
 		return tooltip_behavior::tooltip;
@@ -3097,28 +2176,15 @@ public:
 
 		auto foru = retrieve<unit_var>(state, parent);
 		dcon::leader_id lid;
-		dcon::nation_id owner;
 		if(std::holds_alternative<dcon::army_id>(foru)) {
-			auto army = std::get<dcon::army_id>(foru);
-			lid = state.world.army_get_general_from_army_leadership(army);
-			owner = state.world.army_get_controller_from_army_control(army);
-			disabled = !command::can_change_general(state, state.local_player_nation, army, dcon::leader_id{});
+			lid = state.world.army_get_general_from_army_leadership(std::get<dcon::army_id>(foru));
+			disabled = !command::can_change_general(state, state.local_player_nation, std::get<dcon::army_id>(foru), dcon::leader_id{});
 		} else if(std::holds_alternative<dcon::navy_id>(foru)) {
 			lid = state.world.navy_get_admiral_from_navy_leadership(std::get<dcon::navy_id>(foru));
-			owner = state.world.navy_get_controller_from_navy_control(std::get<dcon::navy_id>(foru));
 			disabled = !command::can_change_admiral(state, state.local_player_nation, std::get<dcon::navy_id>(foru), dcon::leader_id{});
 		}
 
-
 		auto pculture = state.world.nation_get_primary_culture(state.local_player_nation);
-		if(std::holds_alternative<dcon::army_id>(foru)) {
-			if(!owner) {
-				auto army = std::get<dcon::army_id>(foru);
-				auto rebel = state.world.army_get_controller_from_army_rebel_control(army);
-				pculture = state.world.rebel_faction_get_primary_culture(rebel);
-			}
-		}
-
 		auto ltype = pculture.get_group_from_culture_group_membership().get_leader();
 
 		if(ltype && lid) {
@@ -3166,7 +2232,8 @@ public:
 		} else if(std::holds_alternative<dcon::navy_id>(foru)) {
 			lid = state.world.navy_get_admiral_from_navy_leadership(std::get<dcon::navy_id>(foru));
 		}
-		display_leader_full(state, lid, contents, 0);
+		if(lid)
+			display_leader_full(state, lid, contents, 0);
 	}
 
 
@@ -3192,8 +2259,6 @@ public:
 			return make_element_by_type <u_row_strength> (state, id);
 		} else if(name == "unitattrition_icon") {
 			return make_element_by_type<u_row_attrit_icon>(state, id);
-		} else if(name == "unitattrition") {
-			return make_element_by_type<u_row_attrition_text>(state, id);
 		} else if(name == "org_bar") {
 			return make_element_by_type<u_row_org_bar>(state, id);
 		} else if(name == "str_bar") {
@@ -3286,16 +2351,11 @@ public:
 };
 
 class mulit_unit_selection_panel : public window_element_base {
-
-
-
 public:
 	void on_create(sys::state& state) noexcept override {
 		window_element_base::on_create(state);
 		auto ptr = make_element_by_type<multi_unit_details_ai_controlled>(state, "alice_enable_ai_controlled_multi");
 		add_child_to_front(std::move(ptr));
-
-
 	}
 
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
@@ -3313,8 +2373,6 @@ public:
 			return nullptr;
 		}
 	}
-
-
 };
 
 struct army_group_unit_type_info {
@@ -3471,7 +2529,7 @@ public:
 					if(type) {
 						regiments_by_type[type.index()] += 1;
 					}
-				}
+				}				
 			}
 		}
 
@@ -3520,7 +2578,7 @@ public:
 	void on_create(sys::state& state) noexcept override {
 		window_element_base::on_create(state);
 
-		xy_pair base_position = { 15, 0 };
+		xy_pair base_position = { 15, 0 }; 
 		uint16_t base_offset = 95;
 
 		{
@@ -3571,7 +2629,7 @@ public:
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
 		if(name == "alice_army_group_unit_listbox") {
 			return make_element_by_type<selected_army_group_land_units_list>(state, id);
-		}
+		} 
 		return nullptr;
 	}
 };
@@ -3666,7 +2724,7 @@ class add_selected_units_to_army_group_button : public button_element_base {
 		for(auto item : state.selected_armies) {
 			state.world.for_each_automated_army_group([&](dcon::automated_army_group_id group) {
 				state.remove_army_army_group_clean(group, item);
-			});
+			});			
 			state.add_army_to_army_group(state.selected_army_group, item);
 		}
 		for(auto item : state.selected_navies) {
@@ -3811,7 +2869,7 @@ public:
 		row_contents.clear();
 		state.world.for_each_automated_army_group([&](dcon::automated_army_group_id item) {
 			row_contents.push_back(item);
-		});
+		});			
 		update(state);
 	}
 };

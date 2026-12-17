@@ -1,17 +1,16 @@
 
 $ErrorActionPreference = "Stop"
 
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-$OutputEncoding = [System.Text.Encoding]::UTF8
-
 # ==========================================
 # KONFIGURACJA
 # ==========================================
 
 $Repo = "C:\Users\Takis\source\repos\Project-Alice"
 #$Preset = "x64-release-windows-sse"
-$Preset = "x64-release-windows"
+#$Preset = "x64-release-windows"
+$Preset = "x64-optimize-windows"
 $BuildDir = "$Repo\out\build\$Preset"
+$Generator = "Ninja"
 $Desktop = [Environment]::GetFolderPath("Desktop")
 $Output = Join-Path $Desktop "Project-Alice-ready"
 
@@ -86,7 +85,17 @@ cmake --version
 
 Write-Host "`n[4/7] Konfiguracja CMake..." -ForegroundColor Yellow
 
-cmake --preset $Preset
+if (Test-Path "$BuildDir\CMakeCache.txt") {
+    $ConfiguredGenerator = Select-String -Path "$BuildDir\CMakeCache.txt" -Pattern '^CMAKE_GENERATOR:INTERNAL=' |
+        Select-Object -First 1
+
+    if ($ConfiguredGenerator -and $ConfiguredGenerator.Line -ne "CMAKE_GENERATOR:INTERNAL=$Generator") {
+        Write-Host "Wykryto inny generator CMake. Czyszczenie katalogu builda..." -ForegroundColor Yellow
+        Remove-Item $BuildDir -Recurse -Force
+    }
+}
+
+cmake --preset $Preset -G $Generator
 
 if ($LASTEXITCODE -ne 0) {
     throw "Konfiguracja CMake nie powiodła się."
@@ -98,7 +107,7 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Host "`n[5/7] Kompilowanie Alice i launchera..." -ForegroundColor Yellow
 
-cmake --build $BuildDir --config Release --target Alice launch_alice --parallel
+cmake --build $BuildDir --target Alice launch_alice --parallel
 
 if ($LASTEXITCODE -ne 0) {
     throw "Kompilacja nie powiodła się."
@@ -110,31 +119,8 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Host "`n[6/7] Przygotowywanie plików..." -ForegroundColor Yellow
 
-function Find-BuildFile {
-    param(
-        [string]$Name,
-        [string[]]$Candidates
-    )
-
-    foreach ($Candidate in $Candidates) {
-        if (Test-Path $Candidate) {
-            return (Resolve-Path $Candidate).Path
-        }
-    }
-
-    throw "Nie znaleziono pliku $Name. Sprawdzone ścieżki:`n$($Candidates -join "`n")"
-}
-
-# Ninja umieszcza pliki bezpośrednio w katalogu builda. Generator Visual Studio
-# może natomiast używać dodatkowego katalogu Release.
-$Engine = Find-BuildFile "Alice.exe" @(
-    "$BuildDir\Alice.exe",
-    "$BuildDir\Release\Alice.exe"
-)
-$Launcher = Find-BuildFile "launch_alice.exe" @(
-    "$BuildDir\Launcher\launch_alice.exe",
-    "$BuildDir\Launcher\Release\launch_alice.exe"
-)
+$Engine = "$BuildDir\Alice.exe"
+$Launcher = "$BuildDir\Launcher\launch_alice.exe"
 $LuaJIT = "$Repo\libs\luajit.dll"
 $Assets = "$Repo\assets"
 

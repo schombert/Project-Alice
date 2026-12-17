@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <atomic>
 #include <chrono>
-#include <condition_variable>
+//#include <fstream>
 
 #include "window.hpp"
 #include "constants.hpp"
@@ -18,7 +18,6 @@
 #include "sound.hpp"
 #include "map_state.hpp"
 #include "economy.hpp"
-#include "economy_production.hpp"
 #include "culture.hpp"
 #include "military.hpp"
 #include "nations.hpp"
@@ -33,8 +32,6 @@
 #include "notifications.hpp"
 #include "network.hpp"
 #include "fif.hpp"
-#include "immediate_mode.hpp"
-#include "gamerule.hpp"
 
 // this header will eventually contain the highest-level objects
 // that represent the overall state of the program
@@ -44,10 +41,6 @@ namespace sys {
 
 enum class gui_modes : uint8_t { faithful = 0, nouveau = 1, dummycabooseval = 2 };
 enum class projection_mode : uint8_t { globe_ortho = 0, flat = 1, globe_perpect = 2, num_of_modes = 3};
-struct text_mouse_test_result {
-	uint32_t position;
-	uint32_t quadrent;
-};
 
 struct user_settings_s {
 	float ui_scale = 1.0f;
@@ -59,7 +52,6 @@ struct user_settings_s {
 	projection_mode map_is_globe = projection_mode::globe_ortho;
 	autosave_frequency autosaves = autosave_frequency::yearly;
 	bool bind_tooltip_mouse = true;
-	bool unit_disband_confirmation = false;
 	bool use_classic_fonts = false;
 	bool left_mouse_click_hold_and_release = false;
 	bool outliner_views[14] = {true, true, true, true, true, true, true, true, true, true, true, true, true, true};
@@ -378,7 +370,7 @@ struct user_settings_s {
 		message_response::ignore,//entered_automatic_alliance = 101,
 		message_response::standard_log,//chat_message = 102,
 	};
-	bool UNUSED_BOOL = false; // used to be fow == on/off
+	bool fow_enabled = false;
 	map_label_mode map_label = map_label_mode::quadratic;
 	uint8_t antialias_level = 4;
 	float gaussianblur_level = 1.f;
@@ -397,34 +389,18 @@ struct user_settings_s {
 	bool wasd_for_map_movement = false;
 	bool notify_rebels_defeat = true;
 	sys::color_blind_mode color_blind_mode = sys::color_blind_mode::none;
-	sys::graphics_mode graphics_mode = sys::graphics_mode::classic;
 	uint32_t UNUSED_UINT32_T = 0;
 	char locale[16] = "en-US";
-};
-
-struct host_settings_s {
-	float alice_persistent_server_mode = 0.0f;
-	float alice_persistent_server_unpause = 12.f;
-	float alice_persistent_server_pause = 20.f;
-	float alice_expose_webui = 0.0f;
-	float alice_place_ai_upon_disconnection = 1.0f;
-	float alice_lagging_behind_days_to_slow_down = 30.f;
-	float alice_lagging_behind_days_to_drop = 90.f;
-	uint16_t alice_host_port = 1984;
 };
 
 struct global_scenario_data_s { // this struct holds miscellaneous global properties of the scenario
 };
 
 struct cheat_data_s {
-	bool disable_ai = false;
-	bool disable_economy = false;
-	bool disable_demography = false;
 	bool always_allow_wargoals = false;
 	bool always_allow_reforms = false;
 	bool always_accept_deals = false;
 	bool show_province_id_tooltip = false;
-	bool ui_debug_mode = false;
 	bool instant_army = false;
 	bool instant_industry = false;
 	std::vector<dcon::nation_id> instant_research_nations;
@@ -434,7 +410,6 @@ struct cheat_data_s {
 	bool ecodump = false;
 
 	std::string national_economy_dump_buffer;
-	std::string savings_buffer;
 	std::string prices_dump_buffer;
 	std::string demand_dump_buffer;
 	std::string supply_dump_buffer;
@@ -447,16 +422,19 @@ struct cheat_data_s {
 struct crisis_member_def {
 	dcon::nation_id id;
 
+	crisis_join_offer joined_with_offer;
+
 	bool supports_attacker = false;
 	bool merely_interested = false;
 };
 static_assert(sizeof(crisis_member_def) ==
 	sizeof(crisis_member_def::id)
+	+ sizeof(crisis_member_def::joined_with_offer)
 	+ sizeof(crisis_member_def::supports_attacker)
 	+ sizeof(crisis_member_def::merely_interested));
 
-enum class crisis_type : uint32_t { none = 0, claim = 1, liberation = 2, colonial = 3, influence = 4, wargoals = 5 };
-enum class crisis_state : uint32_t { inactive = 0, finding_attacker = 1, finding_defender = 2, heating_up = 3 };
+enum class crisis_type : uint32_t { none = 0, claim = 1, liberation = 2, colonial = 3, influence = 4 };
+enum class crisis_mode : uint32_t { inactive = 0, finding_attacker = 1, finding_defender = 2, heating_up = 3 };
 
 struct great_nation {
 	sys::date last_greatness = sys::date(0);
@@ -476,241 +454,10 @@ struct state_selection_data {
 	std::function<void(sys::state&, dcon::state_definition_id)> on_select;
 	std::function<void(sys::state&)> on_cancel;
 };
-// used for visual identity selector
-struct national_identity_selection_data {
-	std::vector<dcon::national_identity_id> selectable_identities;
-	std::function<void(sys::state&, dcon::national_identity_id)> on_select;
-	std::function<void(sys::state&)> on_cancel;
-	dcon::nation_id province_owner_filter;
-};
 
 struct player_data { // currently this data is serialized via memcpy, to make sure no pointers end up in here
-	dcon::nation_id nation;
 	std::array<float, 32> treasury_record = {0.0f}; // current day's value = date.value & 31
 	std::array<float, 32> population_record = { 0.0f }; // current day's value = date.value & 31
-};
-
-template<typename T>
-struct ui_cached_vector {
-	std::mutex resize_mutex;
-	std::vector<T> unsafe_data;
-
-	template<typename VAL>
-	void assign_data(VAL value) {
-		resize_mutex.lock();
-		unsafe_data = value;
-		resize_mutex.unlock();
-	}
-
-	template<typename VAL>
-	void set(size_t index, VAL&& value) {
-		resize_mutex.lock();
-		unsafe_data.resize(std::max(unsafe_data.size(), index + 1));
-		unsafe_data[index] = std::forward<T>(value);
-		resize_mutex.unlock();
-	}
-
-	template<typename VAL>
-	void push_back(VAL&& value) {
-		resize_mutex.lock();
-		unsafe_data.push_back(value);
-		resize_mutex.unlock();
-	}
-
-	void resize(size_t new_size) {
-		resize_mutex.lock();
-		unsafe_data.resize(new_size);
-		resize_mutex.unlock();
-	}
-
-	void clear() {
-		resize_mutex.lock();
-		unsafe_data.clear();
-		resize_mutex.unlock();
-	}
-
-	std::optional<size_t> size() {
-		if(resize_mutex.try_lock()) {
-			auto val = unsafe_data.size();
-			resize_mutex.unlock();
-			return val;
-		}
-		return { };
-	}
-
-	std::optional<T> operator[](int index) {
-		if (index < 0) {
-			return { };
-		}
-		if(resize_mutex.try_lock()) {
-			if((int)(unsafe_data.size()) <= index) {
-				resize_mutex.unlock();
-				return { };
-			}
-			auto val = unsafe_data[index];
-			resize_mutex.unlock();
-			return val;
-		}
-		return { };
-	}
-};
-
-struct ui_cache_slot {
-	std::atomic<bool> update_requested = false;
-	std::mutex update_mutex;
-	bool update_completed = true;
-	void reset_progress() {
-		return;
-	}
-	bool update(sys::state& state) {
-		return true;
-	}
-	// can be used outside of cache thread
-	void request_update() {
-		update_requested.store(true);
-	}
-
-	template<typename F>
-	void access(F&){ }
-};
-
-struct commodity_per_nation_cache_slot : ui_cache_slot {
-	dcon::commodity_id commodity{};
-	dcon::nation_id::value_base_t progress = 0;
-
-	ui_cached_vector<float> export_volume{};
-	ui_cached_vector<float> import_volume{};
-	ui_cached_vector<float> consumption_volume{};
-	ui_cached_vector<float> production_volume{};
-
-	void reset_progress() {
-		update_completed = false;
-		progress = 0;
-	}
-	bool update(sys::state& state);
-};
-
-struct nation_per_nation_cache_slot : ui_cache_slot {
-	dcon::nation_id nation{};
-
-	ui_cached_vector<float> export_value{};
-	ui_cached_vector<float> import_value{};
-
-	void reset_progress() {
-		update_completed = false;
-	}
-	bool update(sys::state& state);
-};
-
-struct nation_per_commodity_cache_slot : ui_cache_slot {
-	dcon::nation_id nation{};
-	dcon::commodity_id::value_base_t progress = 0;
-
-	ui_cached_vector<float> import_volume{};
-	ui_cached_vector<float> export_volume{};
-
-	void reset_progress() {
-		update_completed = false;
-		progress = 0;
-	}
-	bool update(sys::state& state);
-};
-
-struct commodity_per_province_cache_slot : ui_cache_slot {
-	dcon::commodity_id commodity{};
-	dcon::province_id::value_base_t progress = 0;
-
-	ui_cached_vector<float> consumption_volume{};
-	ui_cached_vector<float> production_volume{};
-	ui_cached_vector<dcon::province_id> sorted_by_consumption{ };
-	ui_cached_vector<dcon::province_id> sorted_by_production{ };
-
-	void reset_progress() {
-		update_completed = false;
-		progress = 0;
-	}
-	bool update(sys::state& state);
-};
-
-struct per_province_cache_slot : ui_cache_slot {
-	dcon::province_id::value_base_t progress = 0;
-
-	ui_cached_vector<economy::gdp::breakdown> gdp{};
-	ui_cached_vector<float> population{};
-	ui_cached_vector<dcon::province_id> sorted_by_gdp{ };
-	ui_cached_vector<dcon::province_id> sorted_by_gdp_per_capita{ };
-
-	void reset_progress() {
-		update_completed = false;
-		progress = 0;
-	}
-	bool update(sys::state& state);
-};
-
-struct per_nation_cache_slot : ui_cache_slot {
-	dcon::nation_id::value_base_t progress = 0;
-	dcon::nation_id::value_base_t progress_sphere = 0;
-
-	ui_cached_vector<dcon::nation_id> sphere_parent{};
-	ui_cached_vector<float> national_gdp{};
-	ui_cached_vector<float> sphere_gdp{};
-
-	void reset_progress() {
-		update_completed = false;
-		progress = 0;
-		progress_sphere = 0;
-	}
-	bool update(sys::state& state);
-};
-
-struct ui_cache {
-	dcon::commodity_id commodity{};
-	dcon::nation_id nation{};
-
-	int sleep_iterations;
-
-	// slots output is read only from outside
-
-	commodity_per_nation_cache_slot commodity_per_nation{ };
-	commodity_per_province_cache_slot commodity_per_province{ };
-	per_province_cache_slot per_province{ };
-	nation_per_nation_cache_slot nation_per_nation{ };
-	nation_per_commodity_cache_slot nation_per_commodity{ };
-	per_nation_cache_slot per_nation{ };
-
-	void update_ui(sys::state& state);
-
-	void set_commodity(const sys::state& state, dcon::commodity_id cid) {
-		if(commodity == cid) return;
-		commodity = cid;
-		commodity_per_nation.commodity = cid;
-		commodity_per_province.commodity = cid;
-		commodity_per_nation.request_update();
-		commodity_per_province.request_update();
-	};
-
-	void set_nation(const sys::state& state, dcon::nation_id nid) {
-		if(nation == nid) return;
-		nation = nid;
-		nation_per_nation.nation = nid;
-		nation_per_commodity.nation = nid;
-		nation_per_nation.request_update();
-		nation_per_commodity.request_update();
-	};
-
-	void request_update() {
-		commodity_per_nation.request_update();
-		commodity_per_province.request_update();
-		per_province.request_update();
-		nation_per_nation.request_update();
-		nation_per_commodity.request_update();
-		per_nation.request_update();
-	}
-
-	template<typename SLOT>
-	void update_slot(sys::state& state, SLOT& slot, bool& updates_running);
-
-	void process_update(sys::state& state);
 };
 
 // the state struct will eventually include (at least pointers to)
@@ -721,11 +468,8 @@ struct ui_cache {
 // so that bits of the ui, for example, can control the overall state of
 // the game
 
-/// <summary>
-/// Holds important data about the game world, state, and other data regarding windowing, audio, and more.
-/// </summary>
 struct alignas(64) state {
-	dcon::data_container world; // Holds data regarding the game world. Also contains user locales.
+	dcon::data_container world;
 
 	// scenario data
 
@@ -736,7 +480,6 @@ struct alignas(64) state {
 	military::global_military_state military_definitions;
 	nations::global_national_state national_definitions;
 	province::global_provincial_state province_definitions;
-	gamerule::hardcoded_gamerules hardcoded_gamerules;
 
 	absolute_time_point start_date;
 	absolute_time_point end_date;
@@ -756,8 +499,6 @@ struct alignas(64) state {
 	bool adjacency_data_out_of_date = true;
 	bool national_cached_values_out_of_date = false;
 	bool diplomatic_cached_values_out_of_date = false;
-	bool trade_route_cached_values_out_of_date = true;
-
 	std::vector<dcon::nation_id> nations_by_rank;
 	std::vector<dcon::nation_id> nations_by_industrial_score;
 	std::vector<dcon::nation_id> nations_by_military_score;
@@ -765,7 +506,7 @@ struct alignas(64) state {
 	std::vector<great_nation> great_nations;
 
 	uint64_t scenario_time_stamp = 0;	// for identifying the scenario file
-	uint32_t scenario_counter = 0;		// for identifying the scenario file
+	uint32_t scenario_counter = 0;		// as above
 	int32_t autosave_counter = 0; // which autosave file is next
 	sys::checksum_key scenario_checksum;// for checksum for savefiles
 	sys::checksum_key session_host_checksum;// for checking that the client can join a session
@@ -780,22 +521,18 @@ struct alignas(64) state {
 	// Crisis data
 	//
 
-	dcon::nation_id crisis_attacker;
-	dcon::nation_id crisis_defender;
-	// For legacy reasons (compatibility with mods) save state_instance_id separately. It's only filled for Liberation crises.
-	dcon::state_instance_id crisis_state_instance;
-	// For legacy triggers save crisis type separately
-	crisis_type current_crisis = crisis_type::none;
+	dcon::state_instance_id crisis_state;
 	std::vector<crisis_member_def> crisis_participants;
-	std::vector<sys::full_wg> crisis_attacker_wargoals;
-	std::vector<sys::full_wg> crisis_defender_wargoals;
+	crisis_type current_crisis = crisis_type::none;
 	float crisis_temperature = 0;
 	dcon::nation_id primary_crisis_attacker;
 	dcon::nation_id primary_crisis_defender;
-	crisis_state current_crisis_state = crisis_state::inactive;
+	crisis_mode current_crisis_mode = crisis_mode::inactive;
 	uint32_t crisis_last_checked_gp = 0;
 	dcon::war_id crisis_war;
 	sys::date last_crisis_end_date{0}; // initial grace period
+	dcon::national_identity_id crisis_liberation_tag;
+	dcon::state_definition_id crisis_colony;
 
 	//
 	// Messages
@@ -824,13 +561,15 @@ struct alignas(64) state {
 
 	ui::definitions ui_defs; // definitions for graphics and ui
 
+	std::vector<uint8_t> flag_type_map;   // flag_type remapper for saving space while also allowing
+	                                      // mods to add flags not present in vanilla
+	std::vector<culture::flag_type> flag_types; // List of unique flag types
+
 	//
 	// persistent user settings
 	//
 
 	user_settings_s user_settings;
-
-	host_settings_s host_settings;
 
 	//
 	// current program / ui state
@@ -838,39 +577,19 @@ struct alignas(64) state {
 
 	network_mode_type network_mode = network_mode_type::single_player;
 	dcon::nation_id local_player_nation;
-	dcon::mp_player_id local_player_id;
 	sys::date current_date = sys::date{0};
 	sys::date ui_date = sys::date{0};
 	uint32_t game_seed = 0; // do *not* alter this value, ever
-	float inflation = 0.999f; // to compensate for some of money generation which will happen anyway
-	std::vector<player_data> player_data_cache;
-	player_data* find_player_data_cache(dcon::nation_id n) {
-		for(auto& c : player_data_cache) {
-			if(c.nation == n)
-				return &c;
-		}
-
-		return nullptr;
-	}
+	float inflation = 1.0f;
+	player_data player_data_cache;
 	std::vector<dcon::army_id> selected_armies;
-	// selected regiments inside the army.
-	std::vector<dcon::regiment_id> selected_regiments;
-
 	std::vector<dcon::navy_id> selected_navies;
-	// selected ships inside the navy. Has fixed size - to clear use sys::selected_ships_clear
-	std::vector<dcon::ship_id> selected_ships;
-
 	dcon::commodity_id selected_trade_good;
-	dcon::factory_type_id selected_factory_type;
 	std::mutex ugly_ui_game_interaction_hack;
 
 	//control groups
 	std::array<std::vector<dcon::army_id>, 10> ctrl_armies;
 	std::array<std::vector<dcon::navy_id>, 10> ctrl_navies;
-
-	// statistics
-	// variable for testing AI changes
-	// int pressed_wargoals = 0;
 
 	//army group
 	dcon::automated_army_group_id selected_army_group{};
@@ -881,15 +600,12 @@ struct alignas(64) state {
 	game_scene::scene_properties current_scene;
 
 	std::optional<state_selection_data> state_selection;
-	std::optional<national_identity_selection_data> national_identity_selection;
 	map_mode::mode stored_map_mode = map_mode::mode::political;
 
 	simple_fs::file_system common_fs;                                // file system for looking up graphics assets, etc
 	std::unique_ptr<window::window_data_impl> win_ptr = nullptr;     // platform-dependent window information
 	std::unique_ptr<sound::sound_impl> sound_ptr = nullptr;          // platform-dependent sound information
 	ui::state ui_state;                                              // transient information for the state of the ui
-	ui_cache ui_cached_data;					 // cached data to do heavy UI updates in separate thread
-	ogl::animation ui_animation;
 	text::font_manager font_collection;
 
 	// synchronization data (between main update logic and ui thread)
@@ -898,14 +614,10 @@ struct alignas(64) state {
 	std::atomic<bool> save_list_updated = false;                     // game state -> ui signal
 	std::atomic<bool> quit_signaled = false;                         // ui -> game state signal
 	std::atomic<int32_t> actual_game_speed = 0;                      // ui -> game state message
-	rigtorp::SPSCQueue<command::command_data> incoming_commands;          // ui or network -> local gamestate
+	rigtorp::SPSCQueue<command::payload> incoming_commands;          // ui or network -> local gamestate
 	std::atomic<bool> ui_pause = false;                              // force pause by an important message being open
 	std::atomic<bool> railroad_built = true; // game state -> map
-	std::atomic<bool> sprawl_update_requested = true;
 	std::atomic<bool> update_trade_flow = true;
-
-	std::atomic<int64_t> tick_start_counter;
-	std::atomic<int64_t> tick_end_counter;
 
 	// synchronization: notifications from the gamestate to ui
 	rigtorp::SPSCQueue<event::pending_human_n_event> new_n_event;
@@ -930,17 +642,11 @@ struct alignas(64) state {
 	bool is_dragging = false;
 	int32_t x_drag_start = 0;
 	int32_t y_drag_start = 0;
+	std::chrono::time_point<std::chrono::steady_clock> tooltip_timer = std::chrono::steady_clock::now();
 
 	// map data
 	map::map_state map_state;
-
-	// gl misc
-	std::vector<GLuint> query_frame_time_other;
-	std::vector<bool> query_frame_time_other_free;
-
-	// data for immediate mode gui
-	iui::iui_state iui_state;
-
+	
 	// graphics data
 	ogl::data open_gl;
 
@@ -963,11 +669,6 @@ struct alignas(64) state {
 	int32_t type_text_key = -1;
 	int32_t type_localized_key = -1;
 
-
-	std::mutex ui_lock; // lock for rendering the ui, when this is locked no rendering updates will occur
-	std::condition_variable ui_lock_cv;
-	bool yield_ui_lock = false;
-
 	// the following functions will be invoked by the window subsystem
 
 	void on_create(); // called once after the window is created and opengl is ready
@@ -985,26 +686,17 @@ struct alignas(64) state {
 	void on_key_down(virtual_key keycode, key_modifiers mod);
 	void on_key_up(virtual_key keycode, key_modifiers mod);
 	void on_text(char32_t c); // c is a win1250 codepage value
-	bool filter_tso_mouse_events(int32_t x, int32_t y, uint32_t buttons);
-	void pass_edit_command(ui::edit_command command, sys::key_modifiers mod);
-	bool send_edit_mouse_move(int32_t x, int32_t y, bool extend_selection);
-	text_mouse_test_result detailed_text_mouse_test(int32_t x, int32_t y);
-	void render(); // called to render the frame may (and should) delay returning until the frame is rendered, including waiting for vsync
+	void render(); // called to render the frame may (and should) delay returning until the frame is rendered, including waiting
+	               // for vsync
 
 	void single_game_tick();
 	// this function runs the internal logic of the game. It will return *only* after a quit notification is sent to it
 	void game_loop();
 	sys::checksum_key get_save_checksum();
-	sys::checksum_key get_mp_state_checksum(); // gets the checksum of the ENTIRE multiplayer state which is not strictly local
-	checksum_key get_scenario_checksum();
 	void debug_save_oos_dump();
 	void debug_scenario_oos_dump();
 
 	void start_state_selection(state_selection_data& data);
-	void start_national_identity_selection(national_identity_selection_data& data);
-	void national_identity_select(dcon::province_id prov);
-	void national_identity_select(dcon::national_identity_id ni);
-
 	void state_select(dcon::state_definition_id sdef);
 
 	// the following function are for interacting with the string pool
@@ -1033,7 +725,7 @@ struct alignas(64) state {
 	dcon::trigger_key commit_trigger_data(std::vector<uint16_t> data);
 	dcon::effect_key commit_effect_data(std::vector<uint16_t> data);
 
-	state() : untrans_key_to_text_sequence(0, text::vector_backed_ci_hash(key_data), text::vector_backed_ci_eq(key_data)), locale_key_to_text_sequence(0, text::vector_backed_ci_hash(key_data), text::vector_backed_ci_eq(key_data)), current_scene(game_scene::nation_picker()), incoming_commands(4096), new_n_event(1024), new_f_n_event(1024), new_p_event(1024), new_f_p_event(1024), new_requests(256), new_messages(2048), naval_battle_reports(256), land_battle_reports(256) {
+	state() : untrans_key_to_text_sequence(0, text::vector_backed_ci_hash(key_data), text::vector_backed_ci_eq(key_data)), locale_key_to_text_sequence(0, text::vector_backed_ci_hash(key_data), text::vector_backed_ci_eq(key_data)), current_scene(game_scene::nation_picker()), incoming_commands(1024), new_n_event(1024), new_f_n_event(1024), new_p_event(1024), new_f_p_event(1024), new_requests(256), new_messages(2048), naval_battle_reports(256), land_battle_reports(256) {
 
 		key_data.push_back(0);
 	}
@@ -1042,23 +734,17 @@ struct alignas(64) state {
 
 	void save_user_settings() const;
 	void load_user_settings();
-	void load_gamerule_settings();
-	void save_gamerule_settings() const;
 	void update_ui_scale(float new_scale);
 
 	void load_scenario_data(parsers::error_handler& err, sys::year_month_day bookmark_date);   // loads all scenario files other than map data
 	void fill_unsaved_data();    // reconstructs derived values that are not directly saved after a save has been loaded
 	void on_scenario_load(); // called when the scenario file is loaded (not when saves are loaded)
 	void preload(); // clears data that will be later reconstructed from saved values
-	void reset_state();
 
 	void console_log(std::string_view message);
 	void log_player_nations();
 
 	void open_diplomacy(dcon::nation_id target); // Open the diplomacy window with target selected
-
-	int get_edit_x();
-	int get_edit_y();
 
 	bool is_selected(dcon::army_id a) {
 		return std::find(selected_armies.begin(), selected_armies.end(), a) != selected_armies.end();
@@ -1067,19 +753,12 @@ struct alignas(64) state {
 		return std::find(selected_navies.begin(), selected_navies.end(), a) != selected_navies.end();
 	}
 	void select(dcon::army_id a) {
-		set_selected_province(dcon::province_id{});
-
 		if(!is_selected(a)) {
 			selected_armies.push_back(a);
 			game_state_updated.store(true, std::memory_order_release);
-
-			// US6AC3 Reset selected army orders
-			ui_state.selected_army_order = military::special_army_order::none;
 		}
 	}
 	void select(dcon::navy_id a) {
-		set_selected_province(dcon::province_id{});
-
 		if(!is_selected(a)) {
 			selected_navies.push_back(a);
 			game_state_updated.store(true, std::memory_order_release);
@@ -1091,9 +770,6 @@ struct alignas(64) state {
 				selected_armies[i] = selected_armies.back();
 				selected_armies.pop_back();
 				game_state_updated.store(true, std::memory_order_release);
-
-				// US6AC3 Reset selected army orders
-				ui_state.selected_army_order = military::special_army_order::none;
 				return;
 			}
 		}
@@ -1108,8 +784,6 @@ struct alignas(64) state {
 			}
 		}
 	}
-
-	void set_selected_province(dcon::province_id prov_id);
 
 	void new_army_group(dcon::province_id hq);
 	void delete_army_group(dcon::automated_army_group_id group);
@@ -1156,19 +830,10 @@ struct alignas(64) state {
 	);
 
 	void build_up_to_template_land(
-		macro_builder_template const& target_template,
+		macro_builder_template& target_template,
 		dcon::province_id target_province,
 		std::vector<dcon::province_id>& available_provinces,
 		std::array<uint8_t, sys::macro_builder_template::max_types>& current_distribution
 	);
 };
-
-constexpr inline size_t const_max_selected_units = 128;
-
-void selected_regiments_add(sys::state& state, dcon::regiment_id reg);
-void selected_regiments_clear(sys::state& state);
-
-void selected_ships_add(sys::state& state, dcon::ship_id sh);
-void selected_ships_clear(sys::state& state);
-
 } // namespace sys

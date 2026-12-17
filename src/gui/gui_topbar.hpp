@@ -6,6 +6,8 @@
 #include "gui_diplomacy_window.hpp"
 #include "gui_technology_window.hpp"
 #include "gui_politics_window.hpp"
+#include "gui_budget_window.hpp"
+#include "gui_trade_window.hpp"
 #include "gui_population_window.hpp"
 #include "gui_military_window.hpp"
 #include "gui_chat_window.hpp"
@@ -17,8 +19,6 @@
 #include "system_state.hpp"
 #include "text.hpp"
 #include "gui_event.hpp"
-
-#include "gui_armygroups.hpp"
 
 namespace ui {
 
@@ -165,14 +165,11 @@ public:
 
 	void on_update(sys::state& state) noexcept override {
 		std::vector<float> datapoints(size_t(32));
-
-		if(auto* cache = state.find_player_data_cache(state.local_player_nation)) {
-			for(size_t i = 0; i < (*cache).treasury_record.size(); ++i)
-				datapoints[i] = (*cache).treasury_record[(state.ui_date.value + 1 + i) % 32] - (*cache).treasury_record[(state.ui_date.value + 0 + i) % 32];
-			datapoints[datapoints.size() - 1] = (*cache).treasury_record[(state.ui_date.value + 1 + 31) % 32] - (*cache).treasury_record[(state.ui_date.value + 0 + 31) % 32];
-			datapoints[0] = datapoints[1]; // otherwise you will store the difference between two non-consecutive days here
-			set_data_points(state, datapoints);
-		}
+		for(size_t i = 0; i < state.player_data_cache.treasury_record.size(); ++i)
+			datapoints[i] = state.player_data_cache.treasury_record[(state.ui_date.value + 1 + i) % 32] - state.player_data_cache.treasury_record[(state.ui_date.value + 0 + i) % 32];
+		datapoints[datapoints.size() - 1] = state.player_data_cache.treasury_record[(state.ui_date.value + 1 + 31) % 32] - state.player_data_cache.treasury_record[(state.ui_date.value + 0 + 31) % 32];
+		datapoints[0] = datapoints[1]; // otherwise you will store the difference between two non-consecutive days here
+		set_data_points(state, datapoints);
 	}
 };
 
@@ -186,8 +183,9 @@ public:
 
 	void on_update(sys::state& state) noexcept override {
 		auto n = retrieve<dcon::nation_id>(state, parent);
-		auto literacy = nations::get_avg_non_colonial_literacy(state, n);
-		set_text(state, text::format_percentage(literacy, 1));
+		auto literacy = state.world.nation_get_demographics(n, demographics::literacy);
+		auto total_pop = std::max(1.0f, state.world.nation_get_demographics(n, demographics::total));
+		set_text(state, text::format_percentage(literacy / total_pop, 1));
 	}
 
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
@@ -200,16 +198,10 @@ public:
 		auto box = text::open_layout_box(contents, 0);
 		text::substitution_map sub;
 		auto literacy_change = demographics::get_estimated_literacy_change(state, nation_id);
-		text::add_to_substitution_map(sub, text::variable_type::val, text::fp_percentage_two_places{literacy_change});
-		auto avg_non_colonial_literacy = nations::get_avg_non_colonial_literacy(state, nation_id);
-		text::add_to_substitution_map(sub, text::variable_type::x, text::fp_percentage_one_place{avg_non_colonial_literacy });
-
-		auto avg_literacy = nations::get_avg_total_literacy(state, nation_id);
-		text::add_to_substitution_map(sub, text::variable_type::avg, text::fp_percentage_one_place{ avg_literacy });
-
-		text::localised_format_box(state, contents, box, std::string_view("alice_topbar_avg_literacy_in_states"), sub);
-		text::add_line_break_to_layout_box(state, contents, box);
-
+		text::add_to_substitution_map(sub, text::variable_type::val, text::fp_four_places{literacy_change});
+		auto total = state.world.nation_get_demographics(nation_id, demographics::total);
+		auto avg_literacy = text::format_percentage(total != 0.f ? (state.world.nation_get_demographics(nation_id, demographics::literacy) / total) : 0.f, 1);
+		text::add_to_substitution_map(sub, text::variable_type::avg, std::string_view(avg_literacy));
 		text::localised_format_box(state, contents, box, std::string_view("topbar_avg_literacy"), sub);
 		text::add_line_break_to_layout_box(state, contents, box);
 		text::localised_format_box(state, contents, box, std::string_view("topbar_avg_change"), sub);
@@ -254,28 +246,26 @@ public:
 		auto n = retrieve<dcon::nation_id>(state, parent);
 		auto total_pop = state.world.nation_get_demographics(n, demographics::total);
 
-		if(auto* cache = state.find_player_data_cache(state.local_player_nation)) {
-			auto pop_amount = (*cache).population_record[state.ui_date.value % 32];
-			auto pop_change = state.ui_date.value <= 32
-				? (state.ui_date.value <= 2 ? 0.0f : pop_amount - (*cache).population_record[2])
-				: (pop_amount - (*cache).population_record[(state.ui_date.value - 30) % 32]);
+		auto pop_amount = state.player_data_cache.population_record[state.ui_date.value % 32];
+		auto pop_change = state.ui_date.value <= 32
+			? (state.ui_date.value <= 2 ? 0.0f : pop_amount - state.player_data_cache.population_record[2])
+			: (pop_amount - state.player_data_cache.population_record[(state.ui_date.value - 30) % 32]);
 
-			text::text_color color = pop_change < 0 ? text::text_color::red : text::text_color::green;
-			if(pop_change == 0)
-				color = text::text_color::white;
+		text::text_color color = pop_change < 0 ?  text::text_color::red : text::text_color::green;
+		if(pop_change == 0)
+			color = text::text_color::white;
 
-			auto layout = text::create_endless_layout(state, internal_layout,
-			text::layout_parameters{ 0, 0, int16_t(base_data.size.x), int16_t(base_data.size.y), base_data.data.text.font_handle, 0, text::alignment::left, text::text_color::black, false });
-			auto box = text::open_layout_box(layout, 0);
-			text::add_to_layout_box(state, layout, box, text::prettify(int32_t(total_pop)));
-			text::add_to_layout_box(state, layout, box, std::string(" ("));
-			if(pop_change > 0) {
-				text::add_to_layout_box(state, layout, box, std::string("+"), text::text_color::green);
-			}
-			text::add_to_layout_box(state, layout, box, text::pretty_integer{ int64_t(pop_change) }, color);
-			text::add_to_layout_box(state, layout, box, std::string(")"));
-			text::close_layout_box(layout, box);
+		auto layout = text::create_endless_layout(state, internal_layout,
+		text::layout_parameters{0, 0, int16_t(base_data.size.x), int16_t(base_data.size.y), base_data.data.text.font_handle, 0, text::alignment::left, text::text_color::black, false});
+		auto box = text::open_layout_box(layout, 0);
+		text::add_to_layout_box(state, layout, box, text::prettify(int32_t(total_pop)));
+		text::add_to_layout_box(state, layout, box, std::string(" ("));
+		if(pop_change > 0) {
+			text::add_to_layout_box(state, layout, box, std::string("+"), text::text_color::green);
 		}
+		text::add_to_layout_box(state, layout, box, text::pretty_integer{int64_t(pop_change)}, color);
+		text::add_to_layout_box(state, layout, box, std::string(")"));
+		text::close_layout_box(layout, box);
 	}
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
 		return tooltip_behavior::variable_tooltip;
@@ -284,17 +274,15 @@ public:
 
 		auto nation_id = retrieve<dcon::nation_id>(state, parent);
 
-		if(auto* cache = state.find_player_data_cache(state.local_player_nation)) {
-			auto pop_amount = (*cache).population_record[state.ui_date.value % 32];
-			auto pop_change = state.ui_date.value <= 30 ? 0.0f : (pop_amount - (*cache).population_record[(state.ui_date.value - 30) % 32]);
+		auto pop_amount = state.player_data_cache.population_record[state.ui_date.value % 32];
+		auto pop_change = state.ui_date.value <= 30 ? 0.0f : (pop_amount - state.player_data_cache.population_record[(state.ui_date.value - 30) % 32]);
 
-			text::add_line(state, contents, "pop_growth_topbar_3", text::variable_type::curr, text::pretty_integer{ int64_t(state.world.nation_get_demographics(nation_id, demographics::total)) });
-			text::add_line(state, contents, "pop_growth_topbar_2", text::variable_type::x, text::pretty_integer{ int64_t(pop_change) });
-			text::add_line(state, contents, "pop_growth_topbar", text::variable_type::x, text::pretty_integer{ int64_t(nations::get_monthly_pop_increase_of_nation(state, nation_id)) });
-			text::add_line(state, contents, "pop_growth_topbar_4", text::variable_type::val, text::pretty_integer{ int64_t(state.world.nation_get_demographics(nation_id, demographics::total) * 4) });
+		text::add_line(state, contents, "pop_growth_topbar_3", text::variable_type::curr, text::pretty_integer{ int64_t(state.world.nation_get_demographics(nation_id, demographics::total)) });
+		text::add_line(state, contents, "pop_growth_topbar_2", text::variable_type::x, text::pretty_integer{ int64_t(pop_change) });
+		text::add_line(state, contents, "pop_growth_topbar", text::variable_type::x, text::pretty_integer{ int64_t(nations::get_monthly_pop_increase_of_nation(state, nation_id)) });
+		text::add_line(state, contents, "pop_growth_topbar_4", text::variable_type::val, text::pretty_integer{ int64_t(state.world.nation_get_demographics(nation_id, demographics::total) * 4) });
 
-			text::add_line_break_to_layout(state, contents);
-		}
+		text::add_line_break_to_layout(state, contents);
 
 		active_modifiers_description(state, contents, nation_id, 0, sys::national_mod_offsets::pop_growth, true);
 	}
@@ -310,25 +298,23 @@ public:
 		text::layout_parameters{ 0, 0, int16_t(base_data.size.x), int16_t(base_data.size.y), base_data.data.text.font_handle, 0, text::alignment::center, text::text_color::black, false });
 		auto box = text::open_layout_box(layout, 0);
 
-		if(auto* cache = state.find_player_data_cache(state.local_player_nation)) {
-			auto current_day_record = (*cache).treasury_record[state.ui_date.value % 32];
-			auto previous_day_record = (*cache).treasury_record[(state.ui_date.value + 31) % 32];
-			auto change = current_day_record - previous_day_record;
+		auto current_day_record = state.player_data_cache.treasury_record[state.ui_date.value % 32];
+		auto previous_day_record = state.player_data_cache.treasury_record[(state.ui_date.value + 31) % 32];
+		auto change = current_day_record - previous_day_record;
 
-			text::add_to_layout_box(state, layout, box, text::prettify_currency(nations::get_treasury(state, n)));
-			text::add_to_layout_box(state, layout, box, std::string(" ("));
-			if(change > 0) {
-				text::add_to_layout_box(state, layout, box, std::string("+"), text::text_color::green);
-				text::add_to_layout_box(state, layout, box, text::prettify_currency(change), text::text_color::green);
-			} else if(change == 0) {
-				text::add_to_layout_box(state, layout, box, text::prettify_currency(change), text::text_color::white);
-			} else {
-				text::add_to_layout_box(state, layout, box, text::prettify_currency(change), text::text_color::red);
-			}
-			text::add_to_layout_box(state, layout, box, std::string(")"));
+		text::add_to_layout_box(state, layout, box, text::prettify_currency(nations::get_treasury(state, n)));
+		text::add_to_layout_box(state, layout, box, std::string(" ("));
+		if(change > 0) {
+			text::add_to_layout_box(state, layout, box, std::string("+"), text::text_color::green);
+			text::add_to_layout_box(state, layout, box, text::prettify_currency( change ), text::text_color::green);
+		} else if(change == 0) {
+			text::add_to_layout_box(state, layout, box, text::prettify_currency( change ), text::text_color::white);
+		} else {
+			text::add_to_layout_box(state, layout, box, text::prettify_currency(change), text::text_color::red);
 		}
-		text::close_layout_box(layout, box);
+		text::add_to_layout_box(state, layout, box, std::string(")"));
 
+		text::close_layout_box(layout, box);
 	}
 
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
@@ -410,117 +396,6 @@ public:
 				text::fp_two_places{ economy::estimate_daily_income(state, nation_id) });
 
 		*/
-
-		{
-			text::substitution_map sub{};
-			text::add_to_substitution_map(sub, text::variable_type::x, text::fp_currency{ state.world.nation_get_private_investment(state.local_player_nation) });
-			auto box = text::open_layout_box(contents, 0);
-			text::localised_format_box(state, contents, box, "investment_pool", sub);
-			text::close_layout_box(contents, box);
-		}
-		{
-			text::substitution_map sub{};
-			text::add_to_substitution_map(sub, text::variable_type::x, text::fp_currency{ state.ui_state.last_tick_investment_pool_change });
-			auto box = text::open_layout_box(contents, 0);
-			text::localised_format_box(state, contents, box, "investment_pool_income_1", sub);
-			text::close_layout_box(contents, box);
-		}
-		{
-			auto capitalists_investment_ratio = state.defines.alice_invest_capitalist + state.world.nation_get_modifier_values(state.local_player_nation, sys::national_mod_offsets::capitalist_reinvestment);
-			auto middle_class_investment_ratio = state.defines.alice_invest_middle_class + state.world.nation_get_modifier_values(state.local_player_nation, sys::national_mod_offsets::middle_class_reinvestment);
-			auto farmers_investment_ratio = state.defines.alice_invest_farmer + state.world.nation_get_modifier_values(state.local_player_nation, sys::national_mod_offsets::farmers_reinvestment);
-			auto landowners_investment_ratio = state.defines.alice_invest_aristocrat + state.world.nation_get_modifier_values(state.local_player_nation, sys::national_mod_offsets::aristocrat_reinvestment);
-
-			if(capitalists_investment_ratio > 0.f) {
-				text::add_line(state, contents, "capitalists_investment_ratio", text::variable_type::x, text::fp_percentage{ capitalists_investment_ratio }, 15);
-			}
-			if(landowners_investment_ratio > 0.f) {
-				text::add_line(state, contents, "landowners_investment_ratio", text::variable_type::x, text::fp_percentage{ landowners_investment_ratio }, 15);
-			}
-			if(middle_class_investment_ratio > 0.f) {
-				text::add_line(state, contents, "middle_class_investment_ratio", text::variable_type::x, text::fp_percentage{ middle_class_investment_ratio }, 15);
-			}
-			if(farmers_investment_ratio > 0.f) {
-				text::add_line(state, contents, "farmers_investment_ratio", text::variable_type::x, text::fp_percentage{ farmers_investment_ratio }, 15);
-			}
-		}
-		{
-			auto domestic_investment = economy::estimate_current_domestic_investment(state, state.local_player_nation);
-
-			if(domestic_investment > 0.f) {
-				text::substitution_map sub{};
-				text::add_to_substitution_map(sub, text::variable_type::x, text::fp_currency{ domestic_investment });
-				text::add_to_substitution_map(sub, text::variable_type::country, state.local_player_nation);
-				auto box = text::open_layout_box(contents, 0);
-				text::localised_format_box(state, contents, box, "investment_pool_income_3", sub);
-				text::close_layout_box(contents, box);
-			}
-		}
-		{
-			for(auto n : state.world.in_nation) {
-				auto rel = state.world.nation_get_overlord_as_subject(n);
-				auto overlord = state.world.overlord_get_ruler(rel);
-
-				if(overlord == state.local_player_nation) {
-					bool temp = false;
-					float est_private_const_spending = economy::estimate_private_construction_spendings(state, n);
-					auto craved_constructions = economy::estimate_private_investment_construct(state, n, true, est_private_const_spending, temp);
-					//auto upgrades = economy::estimate_private_investment_upgrade(state, n, est_private_const_spending);
-					auto constructions = economy::estimate_private_investment_construct(state, n, false, est_private_const_spending, temp);
-					auto province_constr = economy::estimate_private_investment_province(state, n, est_private_const_spending);
-
-					if(economy::estimate_private_construction_spendings(state, n) < 1.0f /* && upgrades.size() == 0 */ && constructions.size() == 0 && province_constr.size() == 0) {
-						auto amt = state.world.nation_get_private_investment(n) * state.defines.alice_privateinvestment_subject_transfer / 100.f;
-
-						text::substitution_map sub{};
-						text::add_to_substitution_map(sub, text::variable_type::x, text::fp_currency{ amt });
-						text::add_to_substitution_map(sub, text::variable_type::country, n);
-						auto box = text::open_layout_box(contents, 0);
-						text::localised_format_box(state, contents, box, "investment_pool_income_2", sub);
-						text::close_layout_box(contents, box);
-					}
-				}
-			}
-		}
-
-		text::add_line_break_to_layout(state, contents);
-		{
-			text::substitution_map sub{};
-			text::add_to_substitution_map(sub, text::variable_type::x, text::fp_currency{ economy::estimate_investment_pool_daily_loss(state, state.local_player_nation) });
-			auto box = text::open_layout_box(contents, 0);
-			text::localised_format_box(state, contents, box, "investment_pool_spending_1", sub);
-			text::close_layout_box(contents, box);
-		}
-
-		auto private_constr = economy::estimate_private_construction_spendings(state, state.local_player_nation);
-		{
-			text::substitution_map sub{};
-			text::add_to_substitution_map(sub, text::variable_type::x, text::fp_currency{ private_constr });
-			auto box = text::open_layout_box(contents, 15);
-			text::localised_format_box(state, contents, box, "investment_pool_spending_2", sub);
-			text::close_layout_box(contents, box);
-		}
-		{
-			bool temp = false;
-			float est_private_const_spending = economy::estimate_private_construction_spendings(state, state.local_player_nation);
-			auto craved_constructions = economy::estimate_private_investment_construct(state, state.local_player_nation, true, est_private_const_spending, temp);
-			//auto upgrades = economy::estimate_private_investment_upgrade(state, state.local_player_nation, est_private_const_spending);
-			auto constructions = economy::estimate_private_investment_construct(state, state.local_player_nation, false, est_private_const_spending, temp);
-			auto province_constr = economy::estimate_private_investment_province(state, state.local_player_nation, est_private_const_spending);
-
-			if(private_constr < 1.f /* && upgrades.size() == 0 */ && constructions.size() == 0 && province_constr.size() == 0) {
-				auto subjects = nations::nation_get_subjects(state, state.local_player_nation);
-				auto amt = state.world.nation_get_private_investment(state.local_player_nation) * state.defines.alice_privateinvestment_subject_transfer / 100.f;
-
-				if(subjects.size() > 0) {
-					text::substitution_map sub{};
-					text::add_to_substitution_map(sub, text::variable_type::x, text::fp_currency{ amt });
-					auto box = text::open_layout_box(contents, 15);
-					text::localised_format_box(state, contents, box, "investment_pool_spending_3", sub);
-					text::close_layout_box(contents, box);
-				}
-			}
-		}
 	}
 
 };
@@ -817,7 +692,17 @@ public:
 class topbar_nation_leadership_points_text : public nation_leadership_points_text {
 private:
 	float getResearchPointsFromPop(sys::state& state, dcon::pop_type_id pop, dcon::nation_id n) {
-		return military::calculate_monthly_leadership_points(state, n);
+		/*
+		Now imagine that Rock Hudson is standing at the top of the water slide hurling Nintendo consoles down the water slide.
+		If it weren't for the ladders, which allow the water to pass through but not the Nintendo consoles,
+		the Nintendo consoles could hit someone in the wave pool on the head, in which case the water park could get sued.
+		*/
+		// auto sum =  (fat_pop.get_research_points() * ((state.world.nation_get_demographics(n, demographics::to_key(state,
+		// fat_pop)) / state.world.nation_get_demographics(n, demographics::total)) / fat_pop.get_research_optimum() ));
+		auto sum = ((state.world.nation_get_demographics(n, demographics::to_key(state, pop)) /
+			state.world.nation_get_demographics(n, demographics::total)) /
+			state.world.pop_type_get_research_optimum(state.culture_definitions.officers));
+		return sum;
 	}
 
 public:
@@ -985,27 +870,6 @@ class topbar_date_text : public simple_text_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
 		set_text(state, text::date_to_string(state, state.current_date));
-	}
-	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
-		return tooltip_behavior::variable_tooltip;
-	}
-	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
-		if(state.network_mode == sys::network_mode_type::host) {
-			for(auto& pl : state.network_state.clients) {
-				if(!pl.is_active()) {
-					continue;
-				}
-				text::substitution_map sub{};
-
-				text::add_to_substitution_map(sub, text::variable_type::name, pl.hshake_buffer.nickname.to_string_view());
-				text::add_to_substitution_map(sub, text::variable_type::country, state.world.mp_player_get_nation_from_player_nation(pl.player_id));
-				text::add_to_substitution_map(sub, text::variable_type::date, pl.last_seen);
-
-				auto box = text::open_layout_box(contents);
-				text::localised_format_box(state, contents, box, "alice_player_date_sync", sub);
-				text::close_layout_box(contents, box);
-			}
-		}
 	}
 };
 
@@ -1232,9 +1096,9 @@ public:
 			} else if(economy::nation_is_constructing_factories(state, nation_id)) {
 				text::localised_format_box(state, contents, box, "countryalert_isbuildingfactories", text::substitution_map{});
 				auto nation_fat_id = dcon::fatten(state.world, nation_id);
-				nation_fat_id.for_each_factory_construction([&](dcon::factory_construction_id building_slim_id) {
+				nation_fat_id.for_each_state_building_construction([&](dcon::state_building_construction_id building_slim_id) {
 					auto building_fat_id = dcon::fatten(state.world, building_slim_id);
-					auto stateName = building_fat_id.get_province().get_name();
+					auto stateName = building_fat_id.get_state().get_definition().get_name();
 					auto factoryType = building_fat_id.get_type().get_name();
 
 					text::add_line_break_to_layout_box(state, contents, box);
@@ -1277,8 +1141,8 @@ public:
 					for(auto abstract : staat.get_abstract_state_membership()) {
 						auto prov = abstract.get_province();
 						for(auto factloc : prov.get_factory_location()) {
-							auto scale = economy::factory_total_desired_employment_score(state, factloc.get_factory());
-							if(scale < economy::factory_closed_threshold) {
+							auto scale = factloc.get_factory().get_production_scale();
+							if(scale < 0.05f) {
 								if(new_staat) {
 									text::add_to_layout_box(state, contents, box, staat.get_name(), text::text_color::yellow);
 									// text::add_divider_to_layout_box(state, contents, box);		// TODO - Parity needed!
@@ -1727,7 +1591,7 @@ public:
 			}
 			if(auto prov = provinces[index]; prov && prov.value < state.province_definitions.first_sea_province.value) {
 				sound::play_interface_sound(state, sound::get_click_sound(state), state.user_settings.interface_volume * state.user_settings.master_volume);
-				state.set_selected_province(prov);
+				state.map_state.set_selected_province(prov);
 				static_cast<ui::province_view_window*>(state.ui_state.province_window)->set_active_province(state, prov);
 				if(state.map_state.get_zoom() < map::zoom_very_close)
 					state.map_state.zoom = map::zoom_very_close;
@@ -1811,9 +1675,9 @@ public:
 class topbar_crisis_icon : public standard_nation_icon {
 public:
 	int32_t get_icon_frame(sys::state& state, dcon::nation_id nation_id) noexcept override {
-		if(state.current_crisis_state == sys::crisis_state::inactive) {
+		if(state.current_crisis == sys::crisis_type::none) {
 			return 2;
-		} else if(state.crisis_temperature > 80.f) {
+		} else if(state.crisis_temperature > 0.8f) {
 			return 1;
 		} else {
 			return 0;
@@ -1831,19 +1695,19 @@ public:
 		text::add_to_substitution_map(sub, text::variable_type::defender, state.primary_crisis_defender);
 		text::add_to_substitution_map(sub, text::variable_type::date, state.last_crisis_end_date);
 		text::add_to_substitution_map(sub, text::variable_type::time, int32_t(state.defines.crisis_cooldown_months));
-		if(state.current_crisis_state == sys::crisis_state::inactive) {
+		if(state.current_crisis_mode == sys::crisis_mode::inactive) {
 			auto box = text::open_layout_box(contents);
 			text::localised_format_box(state, contents, box, std::string_view("alice_crisis_inactive"), sub);
 			text::close_layout_box(contents, box);
-		} else if(state.current_crisis_state == sys::crisis_state::finding_attacker) {
+		} else if(state.current_crisis_mode == sys::crisis_mode::finding_attacker) {
 			auto box = text::open_layout_box(contents);
 			text::localised_format_box(state, contents, box, std::string_view("alice_crisis_finding_attacker"), sub);
 			text::close_layout_box(contents, box);
-		} else if(state.current_crisis_state == sys::crisis_state::finding_defender) {
+		} else if(state.current_crisis_mode == sys::crisis_mode::finding_defender) {
 			auto box = text::open_layout_box(contents);
 			text::localised_format_box(state, contents, box, std::string_view("alice_crisis_finding_defender"), sub);
 			text::close_layout_box(contents, box);
-		} else if(state.current_crisis_state == sys::crisis_state::heating_up) {
+		} else if(state.current_crisis_mode == sys::crisis_mode::heating_up) {
 			auto box = text::open_layout_box(contents);
 			text::localised_format_box(state, contents, box, std::string_view("alice_crisis_heating_up"), sub);
 			text::close_layout_box(contents, box);
@@ -2079,8 +1943,6 @@ private:
 	std::vector<topbar_commodity_amount_icon*> produced_icons;
 	simple_text_element_base* atpeacetext = nullptr;
 
-	army_management_window* army_mgmt_win = nullptr;
-
 public:
 	void on_create(sys::state& state) noexcept override {
 		window_element_base::on_create(state);
@@ -2088,24 +1950,14 @@ public:
 
 		auto bg_pic = make_element_by_type<background_image>(state, "bg_main_menus");
 		background_pic = bg_pic.get();
-		// Some mods might remove the background image
-		if(background_pic) {
-			background_pic->base_data.position.y -= 1;
-			add_child_to_back(std::move(bg_pic));
-		}
+		background_pic->base_data.position.y -= 1;
+		add_child_to_back(std::move(bg_pic));
 
 		auto dpi_win = make_element_by_type<ui::diplomatic_message_topbar_listbox>(state, "alice_diplomessageicons_window");
 		state.ui_state.request_topbar_listbox = dpi_win.get();
 		add_child_to_front(std::move(dpi_win));
 
 		state.ui_state.topbar_window = this;
-
-		auto new_win = make_element_by_type<army_management_window>(state,
-				state.ui_state.defs_by_name.find(state.lookup_key("army_management_window"))->second.definition);
-		army_mgmt_win = new_win.get();
-		army_mgmt_win->set_visible(state, false);
-		add_child_to_front(std::move(new_win));
-
 		on_update(state);
 	}
 
@@ -2124,9 +1976,7 @@ public:
 		} else if(name == "topbarbutton_budget") {
 			auto btn = make_element_by_type<topbar_budget_tab_button>(state, id);
 
-			//auto tab = make_element_by_type<budget_window>(state, "country_budget");
-			auto tab = alice_ui::make_budgetwindow_main(state);
-			tab->set_visible(state, false);
+			auto tab = make_element_by_type<budget_window>(state, "country_budget");
 			btn->topbar_subwindow = tab.get();
 			state.ui_state.root->add_child_to_back(std::move(tab));
 			return btn;
@@ -2149,9 +1999,7 @@ public:
 			return btn;
 		} else if(name == "topbarbutton_pops") {
 			auto btn = make_element_by_type<topbar_population_view_button>(state, id);
-			//auto tab = make_element_by_type<population_window>(state, "country_pop");
-			auto tab = alice_ui::make_demographicswindow_main(state);
-			tab->set_visible(state, false);
+			auto tab = make_element_by_type<population_window>(state, "country_pop");
 			btn->topbar_subwindow = tab.get();
 
 			state.ui_state.population_subwindow = tab.get();
@@ -2160,9 +2008,7 @@ public:
 		} else if(name == "topbarbutton_trade") {
 			auto btn = make_element_by_type<topbar_trade_tab_button>(state, id);
 
-			//auto tab = make_element_by_type<trade_window>(state, "alice_country_trade");
-			auto tab = alice_ui::make_trade_dashboard_main(state);
-			tab->set_visible(state, false);
+			auto tab = make_element_by_type<trade_window>(state, "alice_country_trade");
 			btn->topbar_subwindow = tab.get();
 
 			state.ui_state.trade_subwindow = tab.get();
@@ -2405,12 +2251,10 @@ public:
 	}
 
 	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
-		if(background_pic) {
-			if(state.ui_state.topbar_subwindow->is_visible()) {
-				background_pic->set_visible(state, true);
-			} else {
-				background_pic->set_visible(state, false);
-			}
+		if(state.ui_state.topbar_subwindow->is_visible()) {
+			background_pic->set_visible(state, true);
+		} else {
+			background_pic->set_visible(state, false);
 		}
 		window_element_base::render(state, x, y);
 	}

@@ -10,7 +10,6 @@
 #include "map.hpp"
 #include "map_modes.hpp"
 #include <glm/glm.hpp>
-#include "alice_ui.hpp"
 
 namespace ui {
 
@@ -92,7 +91,6 @@ public:
 	}
 };
 
-/*
 class macro_builder_template_name : public simple_text_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
@@ -370,7 +368,7 @@ public:
 				warn_active = true;
 			if(state.military_definitions.unit_base_definitions[utid].primary_culture)
 				warn_culture = true;
-			if(!state.military_definitions.unit_base_definitions[utid].can_build_overseas)
+			if(state.military_definitions.unit_base_definitions[utid].can_build_overseas)
 				warn_overseas = true;
 
 			reconnaissance_or_fire_range += state.world.nation_get_unit_stats(state.local_player_nation, utid).reconnaissance_or_fire_range * float(t.amounts[i]);
@@ -715,14 +713,11 @@ public:
 		return message_result::consumed;// window_element_base::impl_get(state, payload);
 	}
 };
-*/
 class minimap_macro_builder_button : public button_element_base {
 public:
 	void button_action(sys::state& state) noexcept override {
 		if(!state.ui_state.macro_builder_window) {
-			auto window = alice_ui::make_macrobuilder2_main(state);
-			//auto window = make_element_by_type<macro_builder_window>(state, "alice_macro_builder");
-			window->impl_on_update(state);
+			auto window = make_element_by_type<macro_builder_window>(state, "alice_macro_builder");
 			state.ui_state.macro_builder_window = window.get();
 			state.ui_state.root->add_child_to_front(std::move(window));
 		} else if(state.ui_state.macro_builder_window->is_visible()) {
@@ -909,26 +904,6 @@ public:
 		set_visible(state, false);
 	}
 };
-class minimap_open_economy_scene : public button_element_base {
-public:
-	void button_action(sys::state& state) noexcept override {
-		game_scene::switch_scene(state, game_scene::scene_id::in_game_economy_viewer);
-	}
-};
-class minimap_toggle_sun : public button_element_base {
-public:
-	void button_action(sys::state& state) noexcept override {
-		state.map_state.light_on = !state.map_state.light_on;
-		frame = state.map_state.light_on ? 0 : 1;
-	}
-};
-class minimap_toggle_sun_pause : public button_element_base {
-public:
-	void button_action(sys::state& state) noexcept override {
-		state.map_state.light_rotate = !state.map_state.light_rotate;
-		frame = state.map_state.light_rotate ? 1 : 0;
-	}
-};
 class minimap_zoom_in_button : public button_element_base {
 public:
 	void button_action(sys::state& state) noexcept override {
@@ -974,12 +949,6 @@ public:
 			ptr->base_data.position.y += 1; //nudge
 			open_btn = ptr.get();
 			return ptr;
-		} else if(name == "economy-scene-enter-button") {
-			return make_element_by_type<minimap_open_economy_scene>(state, id);
-		} else if(name == "sun-pause-button") {
-			return make_element_by_type<minimap_toggle_sun_pause>(state, id);
-		} else if(name == "sun-button") {
-			return make_element_by_type<minimap_toggle_sun>(state, id);
 		} else if(name == "menu_button") {
 			return make_element_by_type<minimap_menu_button>(state, id);
 		} else if(name == "button_macro") {

@@ -2,7 +2,6 @@
 
 #include <vector>
 #include <array>
-#include <chrono>
 #include "constants.hpp"
 #include "dcon_generated.hpp"
 #include "unordered_dense.h"
@@ -10,17 +9,12 @@
 #include "constants.hpp"
 #include "parsers.hpp"
 #include "cyto_any.hpp"
-#include "military.hpp"
 
 namespace parsers {
 struct building_gfx_context;
 }
 
 namespace ui {
-
-class context_menu_window;
-class factory_refit_window;
-
 enum class object_type : uint8_t {
 	generic_sprite = 0x00,
 	bordered_rect = 0x01,
@@ -39,10 +33,6 @@ struct xy_pair {
 	int16_t y = 0;
 };
 static_assert(sizeof(xy_pair) == 4);
-struct urect {
-	xy_pair top_left;
-	xy_pair size;
-};
 
 struct gfx_object {
 	constexpr static uint8_t always_transparent = 0x10;
@@ -53,7 +43,6 @@ struct gfx_object {
 	constexpr static uint8_t type_mask = 0x0F;
 
 	xy_pair size; // 4bytes
-	dcon::text_key name;
 	dcon::texture_id primary_texture_handle; // 6bytes
 	uint16_t type_dependent = 0; // secondary texture handle or border size -- 8bytes
 	uint8_t flags = 0; // 9bytes
@@ -75,7 +64,7 @@ struct gfx_object {
 		return (flags & do_transparency_check) != 0;
 	}
 };
-static_assert(sizeof(gfx_object) == 16);
+static_assert(sizeof(gfx_object) == 10);
 
 enum class element_type : uint8_t { // 3 bits
 	button = 0x01,
@@ -384,47 +373,19 @@ struct chat_message {
 	dcon::nation_id source{};
 	dcon::nation_id target{};
 	std::string body;
-	// the reason the sender name is a unique_ptr and not a string or simple array is cause the Cyto:Any has a space limit of 64 bytes which it becomes encapsulated in later, and together with the body the struct will overflow with a array of size 24.
-	std::unique_ptr<uint8_t> sender_name;
 
-	chat_message() {
-		sender_name = std::unique_ptr<uint8_t>(new uint8_t[24]);
-	}
-	chat_message(const chat_message& m) {
-		sender_name = std::unique_ptr<uint8_t>(new uint8_t[24]);
-		source = m.source;
-		target = m.target;
-		body = m.body;
-		memcpy(sender_name.get(), m.sender_name.get(), 24);
-	}
+	chat_message() = default;
+	chat_message(const chat_message&) = default;
 	chat_message(chat_message&&) = default;
-	chat_message& operator=(const chat_message& m) {
-		if(this == &m)
-			return *this;
-		source = m.source;
-		target = m.target;
-		body = m.body;
-		memcpy(sender_name.get(), m.sender_name.get(), 24);
-		return *this;
-	}
+	chat_message& operator=(const chat_message&) = default;
 	chat_message& operator=(chat_message&&) = default;
-	~chat_message() { }
+	~chat_message() = default;
 
 	bool operator==(chat_message const& o) const {
 		return source == o.source && target == o.target && body == o.body;
 	}
 	bool operator!=(chat_message const& o) const {
 		return !(*this == o);
-	}
-	void set_sender_name(const std::array<uint8_t, 24>& name) {
-		for(uint16_t i = 0; i < 24; i++) {
-			sender_name.get()[i] = name[i];
-		}
-	}
-	std::array<uint8_t, 24> get_sender_name() {
-		std::array<uint8_t, 24> result;
-		memcpy(&result, sender_name.get(), sizeof(result));
-		return result;
 	}
 };
 
@@ -450,15 +411,13 @@ struct state {
 	bool lazy_load_in_game = false;
 	element_base* scroll_target = nullptr;
 	element_base* drag_target = nullptr;
-	element_base* edit_target_internal = nullptr;
+	element_base* edit_target = nullptr;
 	element_base* last_tooltip = nullptr;
 	element_base* mouse_sensitive_target = nullptr;
 	xy_pair target_ul_bounds = xy_pair{ 0, 0 };
 	xy_pair target_lr_bounds = xy_pair{ 0, 0 };
-	int32_t last_tooltip_sub_index = -1;
+
 	uint32_t cursor_size = 16;
-	int32_t target_distance = 0;
-	edit_selection_mode selecting_edit_text = edit_selection_mode::none;
 
 	xy_pair relative_mouse_location = xy_pair{0, 0};
 	std::unique_ptr<element_base> units_root;
@@ -470,21 +429,13 @@ struct state {
 	std::unique_ptr<element_base> nation_picker;
 	std::unique_ptr<element_base> end_screen;
 	std::unique_ptr<element_base> select_states_legend;
-	std::unique_ptr<element_base> select_national_identity_root;
 
 	std::unique_ptr<element_base> army_group_selector_root;
 	std::unique_ptr<element_base> army_group_deselector_root;
 
-	std::unique_ptr<element_base> economy_viewer_root;
-
 	std::unique_ptr<tool_tip> tooltip;
 	std::unique_ptr<grid_box> unit_details_box;
 	ankerl::unordered_dense::map<dcon::text_key, element_target, hash_text_key> defs_by_name;
-	ankerl::unordered_dense::map<dcon::text_key, dcon::gfx_object_id, hash_text_key> gfx_by_name;
-	ankerl::unordered_dense::map<std::string, sys::aui_pending_bytes> new_ui_windows;
-	std::vector<simple_fs::file> held_open_ui_files;
-
-	std::vector<uint32_t> rebel_flags;
 
 	// elements we are keeping track of
 	element_base* main_menu = nullptr; // Settings window
@@ -502,7 +453,6 @@ struct state {
 	element_base* politics_subwindow = nullptr;
 	element_base* population_subwindow = nullptr;
 	element_base* production_subwindow = nullptr;
-	element_base* build_new_factory_subwindow = nullptr;
 	element_base* trade_subwindow = nullptr;
 	element_base* unit_window_army = nullptr;
 	element_base* unit_window_navy = nullptr;
@@ -538,11 +488,6 @@ struct state {
 	element_base* macro_builder_window = nullptr;
 	element_base* request_topbar_listbox = nullptr;
 	element_base* build_province_unit_window = nullptr;
-	element_base* disband_unit_window = nullptr;
-	element_base* gamerules_window = nullptr;
-
-	context_menu_window* context_menu = nullptr;
-	factory_refit_window* factory_refit_win = nullptr;
 
 	std::array<chat_message, 32> chat_messages;
 	std::vector<dcon::technology_id> tech_queue;
@@ -555,21 +500,13 @@ struct state {
 	std::vector<std::unique_ptr<element_base>> endof_navalcombat_windows;
 
 	int32_t held_game_speed = 1; // used to keep track of speed while paused
-	int32_t current_template = -1; // used as the currently edited template
+	sys::macro_builder_template current_template; // used as the currently edited template
+	sys::macro_builder_template main_template;
 	std::vector<sys::macro_builder_template> templates;
 	uint16_t tooltip_font = 0;
-	uint16_t default_header_font = 0;
-	uint16_t default_body_font = 0;
 	bool ctrl_held_down = false;
 	bool shift_held_down = false;
-	military::special_army_order selected_army_order;
-	ankerl::unordered_dense::map<dcon::gamerule_id, uint8_t, sys::gamerule_hash> gamerule_ui_settings;
-	bool recently_pressed_resync = false; // flag to prevent clicking the resync button again after already pressing it once
 
-	float last_tick_investment_pool_change;
-
-	void set_mouse_sensitive_target(sys::state& state, element_base* target);
-	void set_focus_target(sys::state& state, element_base* target);
 	state();
 	~state();
 };
@@ -595,6 +532,6 @@ void show_main_menu_nation_picker(sys::state& state);
 int32_t ui_width(sys::state const& state);
 int32_t ui_height(sys::state const& state);
 
-//void create_in_game_windows(sys::state& state);
+void create_in_game_windows(sys::state& state);
 
 } // namespace ui

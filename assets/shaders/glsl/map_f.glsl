@@ -1,11 +1,9 @@
 in vec2 tex_coord;
-in vec3 space_coords;
 out vec4 frag_color;
 
 uniform sampler2D provinces_texture_sampler;
 uniform sampler2D terrain_texture_sampler;
-uniform sampler2D terrainsheet_texture_sampler;
-uniform sampler2DArray terrainsheet_texture_sampler_array;
+uniform sampler2DArray terrainsheet_texture_sampler;
 uniform sampler2D water_normal;
 uniform sampler2D colormap_water;
 uniform sampler2D colormap_terrain;
@@ -15,21 +13,14 @@ uniform sampler2D colormap_political;
 uniform sampler2D province_highlight;
 uniform sampler2D stripes_texture;
 uniform sampler2D province_fow;
-uniform sampler2D provinces_sea_mask;
 uniform usampler2D diag_border_identifier;
 uniform uint subroutines_index_2;
-uniform uint graphics_mode;
 // location 0 : offset
 // location 1 : zoom
 // location 2 : screen_size
 uniform vec2 map_size;
-uniform vec2 screen_size;
 uniform float time;
 uniform float gamma;
-uniform vec3 light_direction;
-uniform float ignore_light;
-uniform int terrain_is_array;
-uniform int map_mode_is_data;
 vec4 gamma_correct(vec4 colour) {
 	return vec4(pow(colour.rgb, vec3(1.f / gamma)), colour.a);
 }
@@ -49,7 +40,7 @@ vec2 get_corrected_coords(vec2 coords) {
 // The water effect
 vec4 get_water_terrain()
 {
-	vec2 prov_id = texture(provinces_texture_sampler, gl_FragCoord.xy / screen_size).xy;
+	vec2 prov_id = texture(provinces_texture_sampler, tex_coord).xy;
 
 	// Water effect taken from Vic2 fx/water/PixelShader_HoiWater_2_0
 	const float WRAP = 0.8;
@@ -88,14 +79,8 @@ vec4 get_water_terrain()
 	coordD += vec2(0.02, -0.01) * time;
 	vec4 vBumpD = texture(water_normal, coordD);
 
-	vec3 vBumpTex = normalize(
-		WaveModOne * (
-			vBumpA.xyz
-			+ vBumpB.xyz
-			+ vBumpC.xyz
-			+ vBumpD.xyz
-		) - WaveModTwo
-	);
+	vec3 vBumpTex = normalize(WaveModOne * (vBumpA.xyz + vBumpB.xyz +
+	vBumpC.xyz + vBumpD.xyz) - WaveModTwo);
 
 	vec3 eyeDir = normalize(eyeDirection);
 	float NdotL = max(dot(eyeDir, (vBumpTex / 2)), 0);
@@ -135,32 +120,14 @@ vec4 get_water_political() {
 
 // The terrain color from the current texture coordinate offset with one pixel in the "corner" direction
 vec4 get_terrain(vec2 corner, vec2 offset) {
-	vec4 sample = texture(provinces_texture_sampler, gl_FragCoord.xy / screen_size);
-	vec2 prov_id = sample.xy;
 	float index = texture(terrain_texture_sampler, floor(tex_coord * map_size + vec2(0.5, 0.5)) / map_size + 0.5 * pix * corner).r;
 	index = floor(index * 256);
-
-	float is_water = 0.f; //step(64, index);
-
-	if (texture(provinces_sea_mask, prov_id).x > 0.0f || (prov_id.x == 0.f && prov_id.y == 0.f)) {
-		is_water = 1.f;
-	}
-
-	if (terrain_is_array == 0) {
-		vec2 sample_from = (mod(offset, 1.f) * 255.f / 256.f + 1.f / 256.f / 2.f) / 8.f  + vec2(mod(index, 8.f), floor(index / 8.f)) / 8.f;
-		vec4 colour = texture(terrainsheet_texture_sampler, vec2(sample_from.x, sample_from.y));
-		return mix(colour, vec4(0.), is_water);
-	} else {
-		vec4 colour = texture(terrainsheet_texture_sampler_array, vec3(offset, index));
-		return mix(colour, vec4(0.), is_water);
-	}
+	float is_water = step(64, index);
+	vec4 colour = texture(terrainsheet_texture_sampler, vec3(offset, index));
+	return mix(colour, vec4(0.), is_water);
 }
 
 vec4 get_terrain_mix() {
-	if (int(graphics_mode) == 0) {
-		return get_terrain(vec2(0.f, 0.f), vec2(0.f, 0.f));
-	}
-
 	// Pixel size on map texture
 	vec2 scaling = fract(tex_coord * map_size + vec2(0.5, 0.5));
 
@@ -192,7 +159,8 @@ vec4 get_land_political_close() {
 
 	// Make the terrain a gray scale color
 	const vec3 GREYIFY = vec3( 0.212671, 0.715160, 0.072169 );
-	float grey = dot( terrain.rgb, GREYIFY );
+    float grey = dot( terrain.rgb, GREYIFY );
+	terrain.rgb = vec3(grey);
 
 	vec2 tex_coords = tex_coord;
 	vec2 rounded_tex_coords = (floor(tex_coord * map_size) + vec2(0.5, 0.5)) / map_size;
@@ -203,19 +171,10 @@ vec4 get_land_political_close() {
 
 	rounded_tex_coords.y += ((int(test >> shift) & 1) != 0) && (abs(rel_coord.x) + abs(rel_coord.y) > 0.5) ? sign(rel_coord.y) / map_size.y : 0;
 
-	vec4 sample = texture(provinces_texture_sampler, gl_FragCoord.xy / screen_size);
-	vec2 prov_id = sample.xy;
-	float to_national_border = sample.z;
+	vec2 prov_id = texture(provinces_texture_sampler, rounded_tex_coords).xy;
 
 	// The primary and secondary map mode province colors
 	vec4 prov_color = texture(province_color, vec3(prov_id, 0.));
-
-	float sum_of_prov_colors = dot(prov_color, vec4(1.f, 1.f, 1.f, 0.f));
-	bool is_colonised = true;
-	if (sum_of_prov_colors > 2.99f) {
-		is_colonised = false;
-	}
-
 	vec4 stripe_color = texture(province_color, vec3(prov_id, 1.));
 
 	vec2 stripe_coord = tex_coord * vec2(512., 512. * map_size.y / map_size.x);
@@ -227,61 +186,22 @@ vec4 get_land_political_close() {
 	political *= texture(province_fow, prov_id).rgb;
 	political = political - 0.7;
 
-	// vec4 OverlayColor = texture(overlay, tex_coord * vec2(11., 11.*map_size.y/map_size.x));
-	vec3 OutColor;
-	OutColor.r = 0.5;
-	OutColor.g = 0.5;
-	OutColor.b = 0.5;
-
-	vec3 background = texture(colormap_political, get_corrected_coords(tex_coord)).rgb;
-
 	// Mix together the terrain and map mode color
-	if (int(graphics_mode) == 2) {
-		// if we display data, ignore pretty effects
-		if (map_mode_is_data == 0) {
-			terrain.rgb = mix(terrain.rgb, political, 0.2f + (1.f - to_national_border) * 0.3f);
-			if (is_colonised) {
-				OutColor.rgb = mix((grey + terrain.rgb) / 2.f, political + 0.5, 0.2f + (1.f - to_national_border) * 0.4f);
-				OutColor.rgb *= 1.05;
-			} else {
-				OutColor.rgb = (grey * 2.f + terrain.rgb) / 3.f + 0.1f;
-			}
-			terrain.rgb = OutColor.rgb;
-		} else {
-			vec3 province_raw = clamp(mix(prov_color, stripe_color, stripeFactor) + vec4(prov_highlight), 0.0, 1.0).rgb;
-			terrain.rgb = (province_raw * 0.9f) * 0.85f + grey * 0.15f;
-		}
-	} else {
-		terrain.rgb = mix(vec3(grey), political, 0.3f);
-		terrain.rgb *= 1.5;
-	}
-
+	terrain.rgb = mix(terrain.rgb, political, 0.3);
+	terrain.rgb *= 1.5;
 	//terrain.rgb += vec3((test * 255) == id);
 	//terrain.r += ((abs(rel_coord.y) + abs(rel_coord.x)) > 0.5 ? 6 : 0) * 0.3;
 	return terrain;
 }
 
 vec4 get_land_political_far() {
-	//vec4 terrain = get_terrain(vec2(0, 0), vec2(0));
-	vec4 terrain = get_terrain_mix();
-	const vec3 GREYIFY = vec3( 0.212671, 0.715160, 0.072169 );
-	float grey = dot( terrain.rgb, GREYIFY );
-
+	vec4 terrain = get_terrain(vec2(0, 0), vec2(0));
 	float is_land = terrain.a;
-
-	vec4 sample = texture(provinces_texture_sampler, gl_FragCoord.xy / screen_size);
-	vec2 prov_id = sample.xy;
-	float to_national_border = sample.z;
+	vec2 prov_id = texture(provinces_texture_sampler, tex_coord).xy;
 
 	// The primary and secondary map mode province colors
 	vec4 prov_color = texture(province_color, vec3(prov_id, 0.));
 	vec4 stripe_color = texture(province_color, vec3(prov_id, 1.));
-
-	float sum_of_prov_colors = dot(prov_color, vec4(1.f, 1.f, 1.f, 0.f));
-	bool is_colonised = true;
-	if (sum_of_prov_colors > 2.99f) {
-		is_colonised = false;
-	}
 
 	vec2 stripe_coord = tex_coord * vec2(512., 512. * map_size.y / map_size.x);
 
@@ -300,24 +220,9 @@ vec4 get_land_political_far() {
 	OutColor.a = OverlayColor.a;
 
 	vec3 background = texture(colormap_political, get_corrected_coords(tex_coord)).rgb;
+	OutColor.rgb = mix(background, OutColor.rgb, 0.3);
 
-	if (int(graphics_mode) == 2) {
-		if (map_mode_is_data == 0) {
-			if (is_colonised) {
-				OutColor.rgb = mix((grey + terrain.rgb) / 2.f, political + 0.5, 0.2f + (1.f - to_national_border) * 0.4f);
-				OutColor.rgb *= 1.05;
-			} else {
-				OutColor.rgb = (grey * 2.f + terrain.rgb) / 3.f + 0.1f;
-			}
-		} else {
-			vec3 political_raw = clamp(mix(prov_color, stripe_color, stripeFactor) + vec4(prov_highlight), 0.0, 1.0).rgb;
-			OutColor.rgb = (political_raw * 0.9f) * 0.85f + grey * 0.15f;
-		}
-	} else {
-		OutColor.rgb = mix(background, OutColor.rgb, 0.3);
-		OutColor.rgb *= 1.5;
-	}
-
+	OutColor.rgb *= 1.5;
 	OutColor.a = is_land;
 
 	return OutColor;
@@ -346,28 +251,8 @@ default: break;
 // No province color is used here
 void main() {
 	vec4 terrain = get_land();
-
-	vec4 water = vec4(0.5f, 0.5f, 0.8f, 1.f);
-	if (int(graphics_mode) > 0) {
-		water = get_water();
-	}
-
-	float light = max(0.f, dot(light_direction, space_coords));
-	float darkness = max(0.f, -dot(light_direction, space_coords));
-
-	if (int(graphics_mode) == 2) {
-		vec4 sample = texture(provinces_texture_sampler, gl_FragCoord.xy / screen_size);
-		float to_national_border = sample.z;
-		//light += (1.f - to_national_border) * 1.5f * darkness;
-		water.rgb = mix(water.rgb, vec3(0.0f, 0.0f, 0.0f), (1.f - to_national_border) * 0.5f);
-	}
-
+	vec4 water = get_water();
 	frag_color.rgb = mix(water.rgb, terrain.rgb, terrain.a);
-	if (ignore_light == 0.f) {
-		float darkness = max(0.f, -dot(light_direction, space_coords));
-		frag_color *= light;
-		frag_color.xyz += vec3(0.05f, 0.05f, 0.2f);
-	}
 	frag_color.a = 1.f;
 	frag_color = gamma_correct(frag_color);
 }

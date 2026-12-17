@@ -147,10 +147,6 @@ ef_change_party_position
 	ideology                       value     text                           member_fn
 	position                            value     text                           member_fn
 
-ef_change_factory_limit
-	trade_good                       value     text                           member_fn
-	value                            value     float                          member
-
 ef_random_list
 	#any                            extern      add_to_random_list  member_fn
 
@@ -174,7 +170,6 @@ effect_body
 	government                      value       text                member_fn
 	treasury                        value       float               member_fn
 	war_exhaustion                  value       float               member_fn
-	diplo_points                  value       float               member_fn
 	prestige                        value       float               member_fn
 	change_tag                      value       text                member_fn
 	change_tag_no_core_switch       value       text                member_fn
@@ -196,7 +191,6 @@ effect_body
 	change_controller               value       text                member_fn
 	infrastructure                  value       int                 member_fn
 	money                           value       float               member_fn
-	suppression_points              value       float               member_fn
 	prestige_factor                 value       float               member_fn
 	leadership                      value       int                 member_fn
 	create_vassal                   value       text                member_fn
@@ -291,7 +285,6 @@ effect_body
 	build_university_in_capital     group       ef_build_university_in_capital member_fn
 	change_party_name         group         ef_change_party_name       member_fn
 	change_party_position     group      ef_change_party_position    member_fn
-	change_factory_limit     group      ef_change_factory_limit    member_fn
 	hidden_tooltip                  extern      ef_scope_hidden_tooltip     discard
 	any_neighbor_province           extern      ef_scope_any_neighbor_province   discard
 	any_neighbor_country            extern      ef_scope_any_neighbor_country    discard
@@ -359,12 +352,3 @@ event_option
 	#base    effect_body
 	name                            value      text                              member_fn
 	ai_chance                       extern     make_option_ai_chance             member
-
-
-
-
-gamerule_option
-	name                  value      text								 member_fn
-	default_option                  value      bool								 member
-	on_select						extern	   make_gamerule_effect					 member
-	on_deselect						extern	   make_gamerule_effect					 member

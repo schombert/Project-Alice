@@ -122,19 +122,6 @@ static_assert(sizeof(event_option) ==
 	+ sizeof(event_option::ai_chance)
 	+ sizeof(event_option::effect));
 
-
-
-
-
-struct gamerule_option {
-	dcon::text_key name;
-	dcon::effect_key on_select;
-	dcon::effect_key on_deselect;
-
-};
-
-
-
 struct modifier_hash {
 	using is_avalanching = void;
 
@@ -146,53 +133,19 @@ struct modifier_hash {
 	}
 };
 
-struct province_hash {
-	using is_avalanching = void;
-
-	province_hash() {
-	}
-
-	auto operator()(dcon::province_id p) const noexcept -> uint64_t {
-		int32_t index = p.index();
-		return ankerl::unordered_dense::hash<int32_t>()(index);
-	}
+struct crisis_join_offer {
+	dcon::nation_id target;
+	dcon::state_definition_id wargoal_state;
+	dcon::national_identity_id wargoal_tag;
+	dcon::nation_id wargoal_secondary_nation;
+	dcon::cb_type_id wargoal_type;
 };
-
-struct pop_hash {
-	using is_avalanching = void;
-
-	pop_hash() {
-	}
-
-	auto operator()(dcon::pop_id p) const noexcept -> uint64_t {
-		int32_t index = p.index();
-		return ankerl::unordered_dense::hash<int32_t>()(index);
-	}
-};
-
-struct regiment_hash {
-	using is_avalanching = void;
-
-	regiment_hash() {
-	}
-
-	auto operator()(dcon::regiment_id p) const noexcept -> uint64_t {
-		int32_t index = p.index();
-		return ankerl::unordered_dense::hash<int32_t>()(index);
-	}
-};
-
-struct gamerule_hash {
-	using is_avalanching = void;
-
-	gamerule_hash() {
-	}
-
-	auto operator()(dcon::gamerule_id p) const noexcept -> uint64_t {
-		int32_t index = p.index();
-		return ankerl::unordered_dense::hash<int32_t>()(index);
-	}
-};
+static_assert(sizeof(crisis_join_offer) ==
+	sizeof(crisis_join_offer::target)
+	+ sizeof(crisis_join_offer::wargoal_type)
+	+ sizeof(crisis_join_offer::wargoal_state)
+	+ sizeof(crisis_join_offer::wargoal_tag)
+	+ sizeof(crisis_join_offer::wargoal_secondary_nation));
 
 } // namespace sys
 
@@ -344,67 +297,29 @@ struct checksum_key {
 };
 static_assert(sizeof(checksum_key) == sizeof(checksum_key::key));
 
-template<size_t _Size>
-struct player_value {
-	std::array<uint8_t, _Size> data = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+struct player_name {
+	std::array<uint8_t, 48> data = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
-	std::string_view to_string_view() const noexcept {
+	std::string_view to_string_view() noexcept {
 		for(uint32_t i = 0; i < sizeof(data); i++) {
 			if(data[i] == ' ' || data[i] == '\0') {
 				return std::string_view{ reinterpret_cast<const char*>(&data[0]), uint32_t(i) };
 			}
 		}
-		return std::string_view{ reinterpret_cast<const char*>(&data[0]), sizeof(data) };
+		return "???";
 	}
 
-	player_value<_Size> from_string_view(std::string_view sv) noexcept {
+	player_name from_string_view(std::string_view sv) noexcept {
 		size_t length_to_copy = std::min(sv.size(), data.size());
 		sv.copy(reinterpret_cast<char*>(data.data()), length_to_copy);
 		return *this;
 	}
 
-	bool is_equal(player_value<_Size> other) {
-		return other.data == data;
-	}
-
-	std::string to_string() const noexcept {
+	std::string to_string() noexcept {
 		return std::string(to_string_view());
 	}
-
-	bool empty() noexcept {
-		return data[0] == ' ' || data[0] == '\0';
-	}
-
-	void append(char c) noexcept {
-		for(uint32_t i = 0; i < sizeof(data); i++) {
-			if(data[i] == ' ' || data[i] == '\0') {
-				data[i] = c;
-				return;
-			}
-		}
-	}
-
-	char pop() noexcept {
-		for(uint32_t i = 1; i < sizeof(data); i++) {
-			if(data[i] == ' ' || data[i] == '\0') {
-				auto pop = data[i - 1];
-				data[i - 1] = ' ';
-				return pop;
-			}
-		}
-		return ' ';
-	}
 };
-
-using player_name = player_value<24>;
-using player_password_salt = player_value<24>;
-using player_password_hash = player_value<64>;
-using player_password_raw = player_value<24>;
-
 static_assert(sizeof(player_name) == sizeof(player_name::data));
-static_assert(sizeof(player_password_salt) == sizeof(player_password_salt::data));
-static_assert(sizeof(player_password_hash) == sizeof(player_password_hash::data));
-static_assert(sizeof(player_password_raw) == sizeof(player_password_raw::data));
 
 struct macro_builder_template {
 	static constexpr uint32_t max_types = 48;
@@ -456,9 +371,9 @@ void merge_sort_interior(IT first, IT end, PTR buffer_start, PTR buffer_end, CMP
 		}
 	}
 	if(temp_index == buffer_end) {
-		std::copy_n(buffer_start, (end - first), first);
+		memcpy(&(*first), &(*buffer_start), sizeof(std::remove_cvref_t<decltype(*first)>) * (end - first));
 	} else if(buffer_start == b_half_way) {
-		std::copy_n(temp_index, (end - first), first);
+		memcpy(&(*first), &(*temp_index), sizeof(std::remove_cvref_t<decltype(*first)>) * (end - first));
 	}
 }
 
@@ -476,23 +391,9 @@ void merge_sort(IT first, IT end, CMP const& cmp) noexcept {
 
 	using element_type = std::remove_cvref_t<decltype(*first)>;
 	auto buffer = new element_type[rng_size];
-	std::copy_n(first, rng_size, buffer);
+	memcpy(buffer, &(*first), sizeof(element_type) * rng_size);
 	merge_sort_interior(first, end, buffer, buffer + rng_size, cmp);
 	delete[] buffer;
 }
-
-struct full_wg {
-	dcon::nation_id added_by;
-	dcon::nation_id target_nation;
-	dcon::nation_id secondary_nation;
-	dcon::national_identity_id wg_tag;
-	dcon::state_definition_id state;
-	dcon::cb_type_id cb;
-};
-
-struct aui_pending_bytes {
-	char const* data = nullptr;
-	size_t size = 0;
-};
 
 } // namespace sys

@@ -22,7 +22,6 @@
 #include "gui_land_combat.hpp"
 #include "gui_chat_window.hpp"
 #include "gui_state_select.hpp"
-#include "gui_national_identity_select.hpp"
 #include "gui_error_window.hpp"
 #include "gui_diplomacy_request_topbar.hpp"
 #include "map_tooltip.hpp"
@@ -30,12 +29,6 @@
 #include "demographics.hpp"
 #include "rebels.hpp"
 #include "ai.hpp"
-#include "ai_alliances.hpp"
-#include "ai_focuses.hpp"
-#include "ai_economy.hpp"
-#include "ai_influence.hpp"
-#include "ai_campaign.hpp"
-#include "ai_war.hpp"
 #include "effects.hpp"
 #include "gui_leader_select.hpp"
 #include "gui_land_combat.hpp"
@@ -45,10 +38,6 @@
 #include "gui_unit_grid_box.hpp"
 #include "blake2.h"
 #include "fif_common.hpp"
-#include "gui_deserialize.hpp"
-#include "advanced_province_buildings.hpp"
-#include "military_templates.hpp"
-#include "economy_pops.hpp"
 
 namespace ui {
 
@@ -57,19 +46,9 @@ void create_in_game_windows(sys::state& state) {
 
 	state.ui_state.unit_details_box = ui::make_element_by_type<ui::grid_box>(state, state.ui_state.defs_by_name.find(state.lookup_key("alice_grid_panel"))->second.definition);
 	state.ui_state.unit_details_box->set_visible(state, false);
-
-	// dummy ui root for economy explorer
-	state.ui_state.economy_viewer_root = std::make_unique<ui::element_base>();
-
 	//
 	state.ui_state.select_states_legend = ui::make_element_by_type<ui::map_state_select_window>(state, state.ui_state.defs_by_name.find(state.lookup_key("alice_select_legend_window"))->second.definition);
-	// create UI for national identity selector
-	{
-		auto key = state.lookup_key("alice_select_legend_window");
-		auto def = state.ui_state.defs_by_name.find(key)->second.definition;
-		auto window = ui::make_element_by_type<ui::map_national_identity_select_window>(state, def);
-		state.ui_state.select_national_identity_root->add_child_to_front(std::move(window));
-	}
+
 	// create ui for army selector
 	{
 		{
@@ -136,12 +115,12 @@ void create_in_game_windows(sys::state& state) {
 			state.ui_state.units_root->add_child_to_front(std::move(ptr));
 		}
 	});
-
+	
 	state.world.for_each_province([&](dcon::province_id id) {
 		auto ptr = ui::make_element_by_type<ui::unit_counter_window>(state, "alice_map_unit");
 		static_cast<ui::unit_counter_window*>(ptr.get())->prov = id;
 		state.ui_state.units_root->add_child_to_front(std::move(ptr));
-	});
+	});	
 	state.world.for_each_province([&](dcon::province_id id) {
 		auto ptr = ui::make_element_by_type<ui::rgo_icon>(state, "alice_rgo_mapicon");
 		static_cast<ui::rgo_icon*>(ptr.get())->content = id;
@@ -158,7 +137,7 @@ void create_in_game_windows(sys::state& state) {
 		new_elm->base_data.position.y += 24; // nudge
 		new_elm->impl_on_update(state);
 		state.ui_state.tl_chat_list = new_elm.get();
-		state.ui_state.root->add_child_to_back(std::move(new_elm));
+		state.ui_state.root->add_child_to_front(std::move(new_elm));
 	}
 	{
 		auto new_elm = ui::make_element_by_type<ui::outliner_window>(state, "outliner");
@@ -212,7 +191,7 @@ void create_in_game_windows(sys::state& state) {
 		new_elm_navy->set_visible(state, false);
 		state.ui_state.root->add_child_to_front(std::move(new_elm_navy));
 	}
-
+	
 	{
 		auto mselection = ui::make_element_by_type<ui::mulit_unit_selection_panel>(state, "alice_multi_unitpanel");
 		state.ui_state.multi_unit_selection_window = mselection.get();
@@ -248,15 +227,6 @@ void create_in_game_windows(sys::state& state) {
 		auto new_elm = ui::make_element_by_type<ui::land_combat_window>(state, "alice_land_combat");
 		new_elm->set_visible(state, false);
 		state.ui_state.root->add_child_to_front(std::move(new_elm));
-	}
-	{
-		auto new_elem = make_element_by_type<disband_unit_confirmation>(state, "disband_window");
-		// set window to be movable
-		new_elem->base_data.data.window.flags |= new_elem->base_data.data.window.is_moveable_mask;
-		new_elem->set_visible(state, false);
-		state.ui_state.disband_unit_window = new_elem.get();
-		state.ui_state.root->add_child_to_front(std::move(new_elem));
-
 	}
 	{
 		auto new_elm = ui::make_element_by_type<ui::topbar_window>(state, "topbar");
@@ -317,6 +287,9 @@ void create_in_game_windows(sys::state& state) {
 namespace sys {
 
 void state::start_state_selection(state_selection_data& data) {
+	if(state_selection) {
+		state_selection->on_cancel(*this);
+	}	
 	state_selection = data;
 
 	game_scene::switch_scene(*this, game_scene::scene_id::in_game_state_selector);
@@ -326,26 +299,13 @@ void state::start_state_selection(state_selection_data& data) {
 	}
 }
 
-void state::start_national_identity_selection(national_identity_selection_data& data) {
-	national_identity_selection = data;
-
-	game_scene::switch_scene(*this, game_scene::scene_id::in_game_national_identity_selector);
-
-	if(ui_state.select_national_identity_root) {
-		ui_state.select_national_identity_root->impl_on_update(*this);
-	}
-	ui_state.root->impl_on_update(*this);
-}
-
 void state::state_select(dcon::state_definition_id sdef) {
 	assert(state_selection);
 	if(std::find(state_selection->selectable_states.begin(), state_selection->selectable_states.end(), sdef) != state_selection->selectable_states.end()) {
 		if(state_selection->single_state_select) {
-			game_scene::switch_scene(*this, game_scene::scene_id::in_game_basic);
 			state_selection->on_select(*this, sdef);
-			// Order of calls is important since callback can switch us to another scene with selector
+			game_scene::switch_scene(*this, game_scene::scene_id::in_game_basic);
 		} else {
-			// Multi-state selection is not supported
 			/*auto it = std::find(state.selected_states.begin(), state.selected_states.end(), sdef);
 			if(it == state.selected_states.end()) {
 				on_select(sdef);
@@ -353,33 +313,6 @@ void state::state_select(dcon::state_definition_id sdef) {
 				state.selected_states.erase(std::remove(state.selected_states.begin(), state.selected_states.end(), sdef), state.selected_states.end());
 			}*/
 			std::abort();
-		}
-	}
-	state_selection.reset();
-	map_state.update(*this);
-}
-
-// A national identity was selected from the legend
-void state::national_identity_select(dcon::national_identity_id ni) {
-	assert(national_identity_selection);
-
-	if(std::find(national_identity_selection->selectable_identities.begin(), national_identity_selection->selectable_identities.end(), ni) != national_identity_selection->selectable_identities.end()) {
-		national_identity_selection->on_select(*this, ni);
-		game_scene::switch_scene(*this, game_scene::scene_id::in_game_basic);
-	}
-	national_identity_selection.reset();
-	map_state.update(*this);
-}
-
-// A province was selected on the map
-void state::national_identity_select(dcon::province_id prov) {
-	assert(national_identity_selection);
-
-	for(auto core : world.province_get_core(prov)) {
-		auto ni = core.get_identity();
-		if(std::find(national_identity_selection->selectable_identities.begin(), national_identity_selection->selectable_identities.end(), ni) != national_identity_selection->selectable_identities.end()) {
-			national_identity_selection->on_select(*this, ni);
-			game_scene::switch_scene(*this, game_scene::scene_id::in_game_basic);
 		}
 	}
 	map_state.update(*this);
@@ -395,15 +328,12 @@ void state::on_rbutton_down(int32_t x, int32_t y, key_modifiers mod) {
 
 void state::on_mbutton_down(int32_t x, int32_t y, key_modifiers mod) {
 	// Lose focus on text
-	ui_state.set_focus_target(*this, nullptr);
+	ui_state.edit_target = nullptr;
 	map_state.on_mbuttom_down(x, y, x_size, y_size, mod);
 }
 
 void state::on_lbutton_down(int32_t x, int32_t y, key_modifiers mod) {
-	if(iui_state.over_ui)
-		iui_state.mouse_pressed = true;
-	else
-		game_scene::on_lbutton_down(*this, x, y, mod);
+	game_scene::on_lbutton_down(*this, x, y, mod);
 }
 
 void state::on_rbutton_up(int32_t x, int32_t y, key_modifiers mod) { }
@@ -427,15 +357,10 @@ void state::on_mouse_move(int32_t x, int32_t y, key_modifiers mod) {
 	if(ui_state.mouse_sensitive_target) {
 		auto mx = int32_t(x / user_settings.ui_scale);
 		auto my = int32_t(y / user_settings.ui_scale);
+		if(mx < ui_state.target_ul_bounds.x || mx > ui_state.target_lr_bounds.x || my < ui_state.target_ul_bounds.y || my > ui_state.target_lr_bounds.y) {
 
-		auto x_distance = std::max(std::max(ui_state.target_ul_bounds.x - mx, 0), std::max(mx - ui_state.target_lr_bounds.x, 0));
-		auto y_distance = std::max(std::max(ui_state.target_ul_bounds.y - my, 0), std::max(my - ui_state.target_lr_bounds.y, 0));
-		auto new_target_distance = std::max(x_distance, y_distance);
-		if(new_target_distance > ui_state.target_distance + 5) {
 			ui_state.mouse_sensitive_target->set_visible(*this, false);
 			ui_state.mouse_sensitive_target = nullptr;
-		} else {
-			ui_state.target_distance = std::min(ui_state.target_distance, new_target_distance);
 		}
 	}
 }
@@ -457,9 +382,6 @@ void state::on_resize(int32_t x, int32_t y, window::window_state win_state) {
 	ogl::deinitialize_msaa(*this);
 	ogl::initialize_msaa(*this, x, y);
 
-	ogl::deinitialize_framebuffer_for_province_indices(*this);
-	ogl::initialize_framebuffer_for_province_indices(*this, x, y);
-
 	if(win_state != window::window_state::minimized) {
 		ui_state.root->base_data.size.x = int16_t(x / user_settings.ui_scale);
 		ui_state.root->base_data.size.y = int16_t(y / user_settings.ui_scale);
@@ -470,13 +392,12 @@ void state::on_resize(int32_t x, int32_t y, window::window_state win_state) {
 }
 
 void state::on_mouse_wheel(int32_t x, int32_t y, key_modifiers mod, float amount) { // an amount of 1.0 is one "click" of the wheel
+	//update en demand
 	ui::element_base* root_elm = current_scene.get_root(*this);
-	auto probe_result = root_elm->impl_probe_mouse(*this,
+	ui_state.scroll_target = root_elm->impl_probe_mouse(*this,
 		int32_t(mouse_x_position / user_settings.ui_scale),
 		int32_t(mouse_y_position / user_settings.ui_scale),
-		ui::mouse_probe_type::scroll);
-
-	ui_state.scroll_target = probe_result.under_mouse;
+		ui::mouse_probe_type::scroll).under_mouse;
 
 	auto belongs_on_map = [&](ui::element_base* b) {
 		while(b != nullptr) {
@@ -487,10 +408,10 @@ void state::on_mouse_wheel(int32_t x, int32_t y, key_modifiers mod, float amount
 			b = b->parent;
 		}
 		return false;
-		};
+	};
 
 	if(ui_state.scroll_target != nullptr) {
-		ui_state.scroll_target->impl_on_scroll(*this, probe_result.relative_location.x, probe_result.relative_location.y, amount, mod);
+		ui_state.scroll_target->impl_on_scroll(*this, ui_state.relative_mouse_location.x, ui_state.relative_mouse_location.y, amount, mod);
 	} else if(ui_state.under_mouse == nullptr || belongs_on_map(ui_state.under_mouse)) {
 		map_state.on_mouse_wheel(x, y, x_size, y_size, mod, amount);
 
@@ -530,459 +451,16 @@ void state::on_key_up(virtual_key keycode, key_modifiers mod) {
 	map_state.on_key_up(keycode, mod);
 }
 void state::on_text(char32_t c) { // c is win1250 codepage value
-	if(ui_state.edit_target_internal)
-		ui_state.edit_target_internal->on_text(*this, c);
-}
-bool state::filter_tso_mouse_events(int32_t x, int32_t y, uint32_t buttons) {
-	if(ui_state.edit_target_internal && ui_state.edit_target_internal->edit_consume_mouse_event(*this, x, y, buttons))
-		return true;
-	return false;
-}
-void state::pass_edit_command(ui::edit_command command, sys::key_modifiers mod) {
-	if(ui_state.edit_target_internal)
-		ui_state.edit_target_internal->on_edit_command(*this, command, mod);
-}
-bool state::send_edit_mouse_move(int32_t x, int32_t y, bool extend_selection) {
-	if(ui_state.edit_target_internal) {
-		auto abs_pos = ui::get_absolute_location(*this, *ui_state.edit_target_internal);
-		auto posx = int32_t(x / user_settings.ui_scale);
-		auto posy = int32_t(y / user_settings.ui_scale);
-		if(posx < abs_pos.x || posy < abs_pos.y || posx > abs_pos.x + ui_state.edit_target_internal->base_data.size.x || posy > abs_pos.y + ui_state.edit_target_internal->base_data.size.y)
-			return false;
-
-		ui_state.edit_target_internal->edit_move_cursor_to_screen_point(*this, posx - abs_pos.x, posy - abs_pos.y, extend_selection);
-		return true;
-	}
-	return false;
-}
-text_mouse_test_result state::detailed_text_mouse_test(int32_t x, int32_t y) {
-	if(ui_state.edit_target_internal) {
-		auto abs_pos = ui::get_absolute_location(*this, *ui_state.edit_target_internal);
-		auto posx = int32_t(x / user_settings.ui_scale);
-		auto posy = int32_t(y / user_settings.ui_scale);
-		if(posx < abs_pos.x || posy < abs_pos.y || posx > abs_pos.x + ui_state.edit_target_internal->base_data.size.x || posy > abs_pos.y + ui_state.edit_target_internal->base_data.size.y)
-			return text_mouse_test_result{ 0,0 };
-
-		return ui_state.edit_target_internal->detailed_text_mouse_test(*this, posx - abs_pos.x, posy - abs_pos.y);
-	}
-	return text_mouse_test_result{0,0};
+	if(ui_state.edit_target)
+		ui_state.edit_target->on_text(*this, c);
 }
 
 inline constexpr int32_t tooltip_width = 400;
 
-int state::get_edit_x() {
-	if (ui_state.edit_target_internal) {
-		return ui::get_absolute_location(*this, *ui_state.edit_target_internal).x;
-	}
-	return 0;
-}
-int state::get_edit_y(){
-	if (ui_state.edit_target_internal) {
-		return ui::get_absolute_location(*this, *ui_state.edit_target_internal).y;
-	}
-	return 0;
-}
-
-
-bool commodity_per_nation_cache_slot::update(sys::state& state) {
-	if(progress >= state.world.nation_size()) return true;
-	if(!commodity) return true;
-
-	int64_t counter_start_before = state.tick_start_counter.load();
-	int64_t counter_end_before = state.tick_end_counter.load();
-
-	if(counter_start_before != counter_end_before) {
-		// check that we are not in the update
-		// otherwise redo the work later
-		progress = 0;
-		return false;
-	}
-
-	dcon::nation_id current_nation{ progress };
-	
-	// ACTUAL CALCULATIONS BEGIN
-
-	auto export_temp = economy::export_volume(state, current_nation, commodity);
-	auto import_temp = economy::import_volume(state, current_nation, commodity);
-	auto consumption_temp = economy::consumption(state, current_nation, commodity);
-	auto production_temp = std::max(0.f, economy::supply(state, current_nation, commodity) - economy::trade_supply(state, current_nation, commodity));
-
-	// ACTUAL CALCULATIONS END
-
-	int64_t counter_start_after = state.tick_start_counter.load();
-	if(counter_start_after != counter_start_before) {
-		// check that new update haven't started yet
-		// otherwise redo the work later
-		progress = 0;
-		return false;
-	}
-
-	// SAFE PLACE TO STORE RESULTS
-
-	export_volume.set(progress, export_temp);
-	import_volume.set(progress, import_temp);
-	production_volume.set(progress, production_temp);
-	consumption_volume.set(progress, consumption_temp);
-	
-	progress++;
-	return false;
-}
-
-bool nation_per_nation_cache_slot::update(sys::state& state) {
-	if(!nation) return true;
-
-	int64_t counter_start_before = state.tick_start_counter.load();
-	int64_t counter_end_before = state.tick_end_counter.load();
-	if(counter_start_before != counter_end_before) {
-		return false;
-	}
-
-	// ACTUAL CALCULATIONS BEGIN
-
-	auto import_temp = economy::trade_value_flow_all_to_nation(state, nation);
-	auto export_temp = economy::trade_value_flow_nation_to_all(state, nation);
-
-	// ACTUAL CALCULATIONS END
-
-
-	int64_t counter_start_after = state.tick_start_counter.load();
-	if(counter_start_after != counter_start_before) {
-		return false;
-	}
-
-	// SAFE PLACE TO STORE RESULTS
-
-	export_value.assign_data(export_temp);
-	import_value.assign_data(import_temp);
-
-	return true;
-}
-
-bool nation_per_commodity_cache_slot::update(sys::state& state) {
-	if(progress >= state.world.commodity_size()) return true;
-	if(!nation) return true;
-
-	int64_t counter_start_before = state.tick_start_counter.load();
-	int64_t counter_end_before = state.tick_end_counter.load();
-
-	if(counter_start_before != counter_end_before) {
-		progress = 0;
-		return false;
-	}
-
-	dcon::commodity_id current_item{ progress };
-
-	// ACTUAL CALCULATIONS BEGIN
-
-	auto export_temp = economy::export_volume(state, nation, current_item);
-	auto import_temp = economy::import_volume(state, nation, current_item);
-
-	// ACTUAL CALCULATIONS END
-
-	int64_t counter_start_after = state.tick_start_counter.load();
-	if(counter_start_after != counter_start_before) {
-		progress = 0;
-		return false;
-	}
-
-	// SAFE PLACE TO STORE RESULTS
-
-	export_volume.set(progress, export_temp);
-	import_volume.set(progress, import_temp);
-
-	progress++;
-	return false;
-}
-
-bool per_province_cache_slot::update(sys::state& state) {
-	// we can't create provinces thankfully
-	if(progress >= state.world.province_size()) {
-		// update sorting
-		std::sort(sorted_by_gdp_per_capita.unsafe_data.begin(), sorted_by_gdp_per_capita.unsafe_data.end(), [&](auto a, auto b) {
-			if(gdp.unsafe_data[a.index()].total_non_negative / (population.unsafe_data[a.index()] + 1) == gdp.unsafe_data[b.index()].total_non_negative / (population.unsafe_data[b.index()] + 1)) {
-				return a.index() > b.index();
-			} else {
-				return gdp.unsafe_data[a.index()].total_non_negative / (population.unsafe_data[a.index()] + 1) > gdp.unsafe_data[b.index()].total_non_negative / (population.unsafe_data[b.index()] + 1);
-			}
-		});
-
-		std::sort(sorted_by_gdp.unsafe_data.begin(), sorted_by_gdp.unsafe_data.end(), [&](auto a, auto b) {
-			if(gdp.unsafe_data[a.index()].total_non_negative == gdp.unsafe_data[b.index()].total_non_negative) {
-				return a.index() > b.index();
-			} else {
-				return gdp.unsafe_data[a.index()].total_non_negative > gdp.unsafe_data[b.index()].total_non_negative;
-			}
-		});
-		return true;
-	}
-
-	// validate size
-	if(gdp.unsafe_data.size() < state.world.province_size()) {
-		sorted_by_gdp.clear();
-		sorted_by_gdp_per_capita.clear();
-		state.world.for_each_province([&](auto pid) {
-			sorted_by_gdp.push_back(pid);
-		});
-		state.world.for_each_province([&](auto pid) {
-			sorted_by_gdp_per_capita.push_back(pid);
-		});
-	}
-
-	int64_t counter_start_before = state.tick_start_counter.load();
-	int64_t counter_end_before = state.tick_end_counter.load();
-
-	if(counter_start_before != counter_end_before) {
-		// check that we are not in the update
-		// otherwise redo the work later
-		progress = 0;
-		return false;
-	}
-
-	dcon::province_id current_item{ progress };
-
-	// ACTUAL CALCULATIONS BEGIN
-
-	auto gdp_value = economy::gdp::breakdown_province(state, current_item);
-	auto population_value = state.world.province_get_demographics(current_item, demographics::total);
-
-	// ACTUAL CALCULATIONS END
-
-	int64_t counter_start_after = state.tick_start_counter.load();
-	if(counter_start_after != counter_start_before) {
-		// check that new update haven't started yet
-		// otherwise redo the work later
-		progress = 0;
-		return false;
-	}
-
-	// SAFE PLACE TO STORE RESULTS
-
-	gdp.set(progress, gdp_value);
-	population.set(progress, population_value);
-
-	progress++;
-	return false;
-}
-
-bool per_nation_cache_slot::update(sys::state& state) {
-	if(progress >= state.world.nation_size() && progress_sphere >= state.world.nation_size()) return true;
-
-	int64_t counter_start_before = state.tick_start_counter.load();
-	int64_t counter_end_before = state.tick_end_counter.load();
-
-	if(counter_start_before != counter_end_before) {
-		reset_progress();
-		return false;
-	}
-
-	if(progress < state.world.nation_size()) {
-
-		dcon::nation_id current_item{ progress };
-
-		// ACTUAL CALCULATIONS BEGIN
-
-
-		auto gdp = std::max(0.f, economy::gdp::value_nation(state, current_item));
-
-		auto temp = current_item;
-		auto sphere = state.world.nation_get_in_sphere_of(temp);
-		while(!sphere) {
-			auto overlord = state.world.overlord_get_ruler(state.world.nation_get_overlord_as_subject(temp));
-			if(overlord) {
-				temp = overlord;
-				sphere = state.world.nation_get_in_sphere_of(temp);
-			} else {
-				break;
-			}
-		}
-
-		auto parent_of_current = current_item;
-		if(sphere) {
-			parent_of_current = sphere;
-		} else {
-			parent_of_current = temp;
-		}
-
-		// ACTUAL CALCULATIONS END
-
-		int64_t counter_start_after = state.tick_start_counter.load();
-		if(counter_start_after != counter_start_before) {
-			reset_progress();
-			return false;
-		}
-
-		// SAFE PLACE TO STORE RESULTS
-
-		national_gdp.set(progress, gdp);
-		sphere_parent.set(progress, parent_of_current);
-
-		progress++;
-		return false;
-	} else {
-		dcon::nation_id current_item{ progress_sphere };
-
-		// ACTUAL CALCULATIONS BEGIN
-
-		auto total = 0.f;
-		state.world.for_each_nation([&](auto nid) {
-			if(sphere_parent.unsafe_data[nid.index()] == current_item) {
-				auto value = national_gdp.unsafe_data[nid.index()];
-				total += value;
-			}
-		});
-
-		// ACTUAL CALCULATIONS END
-
-		int64_t counter_start_after = state.tick_start_counter.load();
-		if(counter_start_after != counter_start_before) {
-			reset_progress();
-			return false;
-		}
-
-		// SAFE PLACE TO STORE RESULTS
-
-		sphere_gdp.set(progress_sphere, total);
-
-		progress_sphere++;
-		return false;
-	}
-}
-
-bool commodity_per_province_cache_slot::update(sys::state& state) {
-	if(progress >= state.world.province_size()) {
-		// update sorting
-		std::sort(sorted_by_production.unsafe_data.begin(), sorted_by_production.unsafe_data.end(), [&](auto a, auto b) {
-			if(production_volume.unsafe_data[a.index()] == production_volume.unsafe_data[b.index()]) {
-				return a.index() > b.index();
-			} else {
-				return production_volume.unsafe_data[a.index()] > production_volume.unsafe_data[b.index()];
-			}
-		});
-
-		std::sort(sorted_by_consumption.unsafe_data.begin(), sorted_by_consumption.unsafe_data.end(), [&](auto a, auto b) {
-			if(consumption_volume.unsafe_data[a.index()] == consumption_volume.unsafe_data[b.index()]) {
-				return a.index() > b.index();
-			} else {
-				return consumption_volume.unsafe_data[a.index()] > consumption_volume.unsafe_data[b.index()];
-			}
-		});
-		return true;
-	}
-	// validate size
-	if(sorted_by_production.unsafe_data.size() < state.world.province_size()) {
-		sorted_by_production.clear();
-		sorted_by_consumption.clear();
-		state.world.for_each_province([&](auto pid) {
-			sorted_by_production.push_back(pid);
-		});
-		state.world.for_each_province([&](auto pid) {
-			sorted_by_consumption.push_back(pid);
-		});
-	}
-
-	int64_t counter_start_before = state.tick_start_counter.load();
-	int64_t counter_end_before = state.tick_end_counter.load();
-
-	if(counter_start_before != counter_end_before) {
-		// check that we are not in the update
-		// otherwise redo the work later
-		progress = 0;
-		return false;
-	}
-
-	dcon::province_id current_item{ progress };
-
-	// ACTUAL CALCULATIONS BEGIN
-
-	auto consumption_value = economy::estimate_intermediate_consumption(state, commodity, current_item) + economy::estimate_pops_consumption(state, commodity, current_item);
-	auto production_value = economy::estimate_production(state, commodity, current_item);
-
-	// ACTUAL CALCULATIONS END
-
-	int64_t counter_start_after = state.tick_start_counter.load();
-	if(counter_start_after != counter_start_before) {
-		// check that new update haven't started yet
-		// otherwise redo the work later
-		progress = 0;
-		return false;
-	}
-
-	// SAFE PLACE TO STORE RESULTS
-
-	production_volume.set(progress, production_value);
-	consumption_volume.set(progress, consumption_value);
-
-	progress++;
-	return false;
-}
-
-void ui_cache::update_ui(sys::state& state) {
-	state.game_state_updated.store(true, std::memory_order_release);
-}
-
-template<typename SLOT>
-void ui_cache::update_slot(sys::state& state, SLOT& slot, bool& updates_running) {
-	auto requested_update = slot.update_requested.exchange(false);
-	if(requested_update) {
-		slot.reset_progress();
-		updates_running = true;
-	}
-	if(!slot.update_completed) {
-		updates_running = true;
-		if(slot.update(state)) {
-			slot.update_completed = true;
-			update_ui(state);
-		}
-	}
-}
-
-void ui_cache::process_update(sys::state& state) {
-	while(state.quit_signaled.load(std::memory_order::acquire) == false) {
-		bool updates_running = false;
-		update_slot(state, commodity_per_nation, updates_running);
-		update_slot(state, per_province, updates_running);
-		update_slot(state, commodity_per_province, updates_running);
-		update_slot(state, nation_per_nation, updates_running);
-		update_slot(state, nation_per_commodity, updates_running);
-		update_slot(state, per_nation, updates_running);
-
-		if (!updates_running) {
-			std::this_thread::sleep_for(std::chrono::milliseconds(1));
-			sleep_iterations = std::min(1000, (sleep_iterations + 1));
-		} else {
-			sleep_iterations = 0;
-		}
-	}
-};
-
-GLuint request_query(std::vector<GLuint>& ids, std::vector<bool>& free_ids) {
-	unsigned int first_free_index = 0;
-	while(first_free_index < free_ids.size() && !free_ids[first_free_index]) first_free_index++;
-	if(first_free_index >= free_ids.size()) {
-		GLuint query_id;
-		glGenQueries(1, &query_id);
-		ids.push_back(query_id);
-		free_ids.push_back(true);
-	}
-	free_ids[first_free_index] = false;
-	return ids[first_free_index];
-}
-
 void state::render() { // called to render the frame may (and should) delay returning until the frame is rendered, including
 	// waiting for vsync
-	/*if(!render_semaphore.try_acquire()) {
-		return;
-	}*/
 	if(!current_scene.get_root)
 		return;
-
-
-	if(ui_state.fps_counter) {
-		if(ui_state.fps_counter->is_visible()) {
-			glBeginQuery(GL_TIME_ELAPSED, request_query(query_frame_time_other, query_frame_time_other_free));
-		}
-	}
-
 
 	auto game_state_was_updated = game_state_updated.exchange(false, std::memory_order::acq_rel);
 	if(game_state_was_updated && !current_scene.starting_scene && !ui_state.lazy_load_in_game) {
@@ -992,7 +470,6 @@ void state::render() { // called to render the frame may (and should) delay retu
 	}
 	auto ownership_update = province_ownership_changed.exchange(false, std::memory_order::acq_rel);
 	if(ownership_update) {
-		map_state.map_data.update_borders_mesh();
 		if(user_settings.map_label != sys::map_label_mode::none) {
 			map::update_text_lines(*this, map_state.map_data);
 		}
@@ -1041,12 +518,6 @@ void state::render() { // called to render the frame may (and should) delay retu
 	if(!mouse_probe.under_mouse && map_state.get_zoom() > map::zoom_close) {
 		mouse_probe = current_scene.recalculate_mouse_probe(*this, mouse_probe, tooltip_probe);
 		tooltip_probe = current_scene.recalculate_tooltip_probe(*this, mouse_probe, tooltip_probe);
-	}
-	ui::urect tooltip_bounds;
-	int32_t tooltip_sub_index = -1;
-	if(tooltip_probe.under_mouse) {
-		tooltip_probe.under_mouse->tooltip_position(*this, tooltip_probe.relative_location.x,
-		tooltip_probe.relative_location.y, tooltip_sub_index, tooltip_bounds);
 	}
 
 	if(game_state_was_updated) {
@@ -1330,9 +801,9 @@ void state::render() { // called to render the frame may (and should) delay retu
 
 		current_scene.on_game_state_update_update_ui(*this);
 
-		if(ui_state.last_tooltip == tooltip_probe.under_mouse && ui_state.last_tooltip_sub_index == tooltip_sub_index && ui_state.last_tooltip && ui_state.tooltip->is_visible()) {
+		if(ui_state.last_tooltip && ui_state.tooltip->is_visible()) {
 			auto type = ui_state.last_tooltip->has_tooltip(*this);
-			if(type != ui::tooltip_behavior::position_sensitive_tooltip) {
+			if(type == ui::tooltip_behavior::variable_tooltip || type == ui::tooltip_behavior::position_sensitive_tooltip) {
 				auto container = text::create_columnar_layout(*this, ui_state.tooltip->internal_layout,
 						text::layout_parameters{ 0, 0, tooltip_width, int16_t(root_elm->base_data.size.y - 20), ui_state.tooltip_font, 0,
 								text::alignment::left,
@@ -1361,13 +832,15 @@ void state::render() { // called to render the frame may (and should) delay retu
 					ui_state.tooltip->set_visible(*this, false);
 			}
 		}
-	} // END game state was updated
+	}
 
-	if(ui_state.last_tooltip != tooltip_probe.under_mouse || ui_state.last_tooltip_sub_index != tooltip_sub_index) {
+	if(ui_state.last_tooltip != tooltip_probe.under_mouse) {
 		ui_state.last_tooltip = tooltip_probe.under_mouse;
-		ui_state.last_tooltip_sub_index = tooltip_sub_index;
 
 		if(tooltip_probe.under_mouse) {
+			if(tooltip_probe.under_mouse->base_data.get_element_type() == ui::element_type::button) {
+				sound::play_interface_sound(*this, sound::get_hover_sound(*this), user_settings.interface_volume * user_settings.master_volume);
+			}
 			auto type = ui_state.last_tooltip->has_tooltip(*this);
 			if(type != ui::tooltip_behavior::no_tooltip) {
 				auto container = text::create_columnar_layout(*this, ui_state.tooltip->internal_layout,
@@ -1428,33 +901,34 @@ void state::render() { // called to render the frame may (and should) delay retu
 
 	if(ui_state.last_tooltip && ui_state.tooltip->is_visible()) {
 		// reposition tooltip
-		if(ui_state.tooltip->base_data.size.y <= root_elm->base_data.size.y - (tooltip_bounds.top_left.y + tooltip_bounds.size.y)) {
-			ui_state.tooltip->base_data.position.y = int16_t(tooltip_bounds.top_left.y + tooltip_bounds.size.y);
+		auto target_location = ui::get_absolute_location(*this, *ui_state.last_tooltip);
+		if(ui_state.tooltip->base_data.size.y <= root_elm->base_data.size.y - (target_location.y + ui_state.last_tooltip->base_data.size.y)) {
+			ui_state.tooltip->base_data.position.y = int16_t(target_location.y + ui_state.last_tooltip->base_data.size.y);
 			ui_state.tooltip->base_data.position.x = std::clamp(
-					int16_t(tooltip_bounds.top_left.x + (tooltip_bounds.size.x / 2) - (ui_state.tooltip->base_data.size.x / 2)),
+					int16_t(target_location.x + (ui_state.last_tooltip->base_data.size.x / 2) - (ui_state.tooltip->base_data.size.x / 2)),
 					int16_t(0), int16_t(std::max(root_elm->base_data.size.x - ui_state.tooltip->base_data.size.x, 0)));
-		} else if(ui_state.tooltip->base_data.size.x <= root_elm->base_data.size.x - (tooltip_bounds.top_left.x + tooltip_bounds.size.x)) {
-			ui_state.tooltip->base_data.position.x = int16_t(tooltip_bounds.top_left.x + tooltip_bounds.size.x);
+		} else if(ui_state.tooltip->base_data.size.x <= root_elm->base_data.size.x - (target_location.x + ui_state.last_tooltip->base_data.size.x)) {
+			ui_state.tooltip->base_data.position.x = int16_t(target_location.x + ui_state.last_tooltip->base_data.size.x);
 			ui_state.tooltip->base_data.position.y = std::clamp(
-					int16_t(tooltip_bounds.top_left.y + (tooltip_bounds.size.y / 2) - (ui_state.tooltip->base_data.size.y / 2)),
+					int16_t(target_location.y + (ui_state.last_tooltip->base_data.size.y / 2) - (ui_state.tooltip->base_data.size.y / 2)),
 					int16_t(0),
 					int16_t(std::max(root_elm->base_data.size.y - ui_state.tooltip->base_data.size.y, 0)));
-		} else if(ui_state.tooltip->base_data.size.x <= tooltip_bounds.top_left.x) {
-			ui_state.tooltip->base_data.position.x = int16_t(tooltip_bounds.top_left.x - ui_state.tooltip->base_data.size.x);
+		} else if(ui_state.tooltip->base_data.size.x <= target_location.x) {
+			ui_state.tooltip->base_data.position.x = int16_t(target_location.x - ui_state.tooltip->base_data.size.x);
 			ui_state.tooltip->base_data.position.y = std::clamp(
-					int16_t(tooltip_bounds.top_left.y + (tooltip_bounds.size.y / 2) - (ui_state.tooltip->base_data.size.y / 2)),
+					int16_t(target_location.y + (ui_state.last_tooltip->base_data.size.y / 2) - (ui_state.tooltip->base_data.size.y / 2)),
 					int16_t(0), int16_t(std::max(root_elm->base_data.size.y - ui_state.tooltip->base_data.size.y, 0)));
-		} else if(ui_state.tooltip->base_data.size.y <= tooltip_bounds.top_left.y) {
-			ui_state.tooltip->base_data.position.y = int16_t(tooltip_bounds.top_left.y - ui_state.tooltip->base_data.size.y);
+		} else if(ui_state.tooltip->base_data.size.y <= target_location.y) {
+			ui_state.tooltip->base_data.position.y = int16_t(target_location.y - ui_state.tooltip->base_data.size.y);
 			ui_state.tooltip->base_data.position.x = std::clamp(
-					int16_t(tooltip_bounds.top_left.x + (tooltip_bounds.size.x / 2) - (ui_state.tooltip->base_data.size.x / 2)),
+					int16_t(target_location.x + (ui_state.last_tooltip->base_data.size.x / 2) - (ui_state.tooltip->base_data.size.x / 2)),
 					int16_t(0), int16_t(std::max(root_elm->base_data.size.x - ui_state.tooltip->base_data.size.x, 0)));
 		} else {
 			ui_state.tooltip->base_data.position.x = std::clamp(
-					int16_t(tooltip_bounds.top_left.x + (tooltip_bounds.size.x / 2) - (ui_state.tooltip->base_data.size.x / 2)),
+					int16_t(target_location.x + (ui_state.last_tooltip->base_data.size.x / 2) - (ui_state.tooltip->base_data.size.x / 2)),
 					int16_t(0), int16_t(std::max(root_elm->base_data.size.x - ui_state.tooltip->base_data.size.x, 0)));
 			ui_state.tooltip->base_data.position.y = std::clamp(
-					int16_t(tooltip_bounds.top_left.y + (tooltip_bounds.size.y / 2) - (ui_state.tooltip->base_data.size.y / 2)),
+					int16_t(target_location.y + (ui_state.last_tooltip->base_data.size.y / 2) - (ui_state.tooltip->base_data.size.y / 2)),
 					int16_t(0), int16_t(std::max(root_elm->base_data.size.y - ui_state.tooltip->base_data.size.y, 0)));
 		}
 	}
@@ -1465,24 +939,18 @@ void state::render() { // called to render the frame may (and should) delay retu
 			prov = dcon::province_id{};
 		if(prov) {
 			if(!drag_selecting && (selected_armies.size() > 0 || selected_navies.size() > 0)) {
-				bool can_move = [this, prov]() {
-					for(auto a : selected_armies) {
-						auto army_loc = world.army_get_location_from_army_location(a);
-						if(!command::can_move_or_stop_army(*this, local_player_nation, a, prov)) {
-							return false;
-						}
+				bool fail = false;
+				for(auto a : selected_armies) {
+					if(command::can_move_army(*this, local_player_nation, a, prov).empty()) {
+						fail = true;
 					}
-					for(auto a : selected_navies) {
-						auto navy_loc = world.navy_get_location_from_navy_location(a);
-						if(!command::can_move_retreat_or_stop_navy(*this, local_player_nation, a, prov)) {
-							return false;
-						}
+				}
+				for(auto a : selected_navies) {
+					if(command::can_move_navy(*this, local_player_nation, a, prov).empty()) {
+						fail = true;
 					}
-					return true;
-
-				}();
-
-				if(can_move) {
+				}
+				if(!fail) {
 					auto c = world.province_get_nation_from_province_control(prov);
 					if(c != local_player_nation && military::are_at_war(*this, c, local_player_nation)) {
 						window::change_cursor(*this, window::cursor_type::hostile_move);
@@ -1508,9 +976,9 @@ void state::render() { // called to render the frame may (and should) delay retu
 				(
 					map_state.active_map_mode == map_mode::mode::political
 					&& !current_scene.overwrite_map_tooltip
-					)
-				|| map_state.active_map_mode == map_mode::mode::terrain
 				)
+				|| map_state.active_map_mode == map_mode::mode::terrain
+			)
 			&& map_state.get_zoom() <= map::zoom_close
 		) {
 			prov = dcon::province_id{};
@@ -1541,7 +1009,7 @@ void state::render() { // called to render the frame may (and should) delay retu
 				auto screen_size =
 					glm::vec2{ float(x_size / user_settings.ui_scale), float(y_size / user_settings.ui_scale) };
 				glm::vec2 screen_pos;
-				if(!map_state.map_to_screen(*this, map_pos, screen_size, screen_pos, { 200.f, 200.f })) {
+				if(!map_state.map_to_screen(*this, map_pos, screen_size, screen_pos)) {
 					ui_state.tooltip->set_visible(*this, false);
 				} else {
 					ui_state.tooltip->base_data.position =
@@ -1556,14 +1024,6 @@ void state::render() { // called to render the frame may (and should) delay retu
 		} else {
 			ui_state.tooltip->set_visible(*this, false);
 		}
-	}
-
-	if(ui_state.under_mouse != mouse_probe.under_mouse) {
-		if(ui_state.under_mouse)
-			ui_state.under_mouse->on_hover_end(*this);
-		ui_state.under_mouse = mouse_probe.under_mouse;
-		if(ui_state.under_mouse)
-			ui_state.under_mouse->on_hover(*this);
 	}
 
 	glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
@@ -1604,62 +1064,60 @@ void state::render() { // called to render the frame may (and should) delay retu
 	glViewport(0, 0, x_size, y_size);
 	glDepthRange(-1.0f, 1.0f);
 
+	ui_state.under_mouse = mouse_probe.under_mouse;
 	ui_state.relative_mouse_location = mouse_probe.relative_location;
 
 	current_scene.render_ui(*this);
 
 	root_elm->impl_render(*this, 0, 0);
-	ui_animation.render(*this);
 
 	if(ui_state.tooltip->is_visible()) {
-		//floating by mouse
-		if(user_settings.bind_tooltip_mouse) {
-			int32_t aim_x = int32_t(mouse_x_position / user_settings.ui_scale) + ui_state.cursor_size;
-			int32_t aim_y = int32_t(mouse_y_position / user_settings.ui_scale) + ui_state.cursor_size;
-			int32_t wsize_x = int32_t(x_size / user_settings.ui_scale);
-			int32_t wsize_y = int32_t(y_size / user_settings.ui_scale);
-			//this only works if the tooltip isnt bigger than the entire window, wont crash though
-			if(aim_x + ui_state.tooltip->base_data.size.x > wsize_x) {
-				aim_x = wsize_x - ui_state.tooltip->base_data.size.x;
+		//TODO: make this accessible by in-game settings
+		constexpr static auto tooltip_delay = std::chrono::milliseconds{ 0 };
+		//show tooltip if timer going for longer than delay ( currently 0(zero) milliseconds )
+		if((std::chrono::steady_clock::now() - tooltip_timer) > tooltip_delay) {
+			//floating by mouse
+			if(user_settings.bind_tooltip_mouse) {
+				int32_t aim_x = int32_t(mouse_x_position / user_settings.ui_scale) + ui_state.cursor_size;
+				int32_t aim_y = int32_t(mouse_y_position / user_settings.ui_scale) + ui_state.cursor_size;
+				int32_t wsize_x = int32_t(x_size / user_settings.ui_scale);
+				int32_t wsize_y = int32_t(y_size / user_settings.ui_scale);
+				//this only works if the tooltip isnt bigger than the entire window, wont crash though
+				if(aim_x + ui_state.tooltip->base_data.size.x > wsize_x) {
+					aim_x = wsize_x - ui_state.tooltip->base_data.size.x;
+				}
+				if(aim_y + ui_state.tooltip->base_data.size.y > wsize_y) {
+					aim_y = wsize_y - ui_state.tooltip->base_data.size.y;
+				}
+				ui_state.tooltip->impl_render(*this, aim_x, aim_y);
+			} else {//tooltip centered over ui element
+				ui_state.tooltip->impl_render(*this, ui_state.tooltip->base_data.position.x, ui_state.tooltip->base_data.position.y);
 			}
-			if(aim_y + ui_state.tooltip->base_data.size.y > wsize_y) {
-				aim_y = wsize_y - ui_state.tooltip->base_data.size.y;
+		} else { //this branch currently can't be taken since tooltip delay is hardcoded to 0ms.
+			//this branch is taken if tooltip timer hasn't surpassed tooltip delay.
+			//only start showing tooltip once mouse is hovered over same ui element for time period of tooltip_delay.
+			//all province tooltips are the same tooltip so first checks tooltip pointer and
+			//	then province id if hovering over province.
+			//this resets tooltip_timer if mouse has moved to a different ui element.
+			static auto last_tooltip = ui_state.last_tooltip;
+			static auto last_prov_id = map_state.get_province_under_mouse(*this, mouse_x_position, mouse_y_position, x_size, y_size);
+			if(last_tooltip != ui_state.last_tooltip) {
+				tooltip_timer = std::chrono::steady_clock::now();
+			} else if(!mouse_probe.under_mouse && !tooltip_probe.under_mouse) {
+				auto now_prov_id = map_state.get_province_under_mouse(*this, mouse_x_position, mouse_y_position, x_size, y_size);
+				if(last_prov_id != now_prov_id) {
+					tooltip_timer = std::chrono::steady_clock::now();
+				}
+				last_prov_id = now_prov_id;
 			}
-			ui_state.tooltip->impl_render(*this, aim_x, aim_y);
-		} else {//tooltip centered over ui element
-			ui_state.tooltip->impl_render(*this, ui_state.tooltip->base_data.position.x, ui_state.tooltip->base_data.position.y);
+			last_tooltip = ui_state.last_tooltip;
 		}
+	} else { //if there is no tooltip to display, reset tooltip_timer
+		tooltip_timer = std::chrono::steady_clock::now();
 	}
-
-	if(ui_state.fps_counter) {
-		if(ui_state.fps_counter->is_visible()) {
-			glEndQuery(GL_TIME_ELAPSED);
-		}
-	}
-
-	/*render_semaphore.release();*/
 }
 
 void state::on_create() {
-	ui_state.tooltip_font = text::name_into_font_id(*this, "ToolTip_Font");
-	ui_state.default_header_font = text::name_into_font_id(*this, "vic_22");
-	ui_state.default_body_font = text::name_into_font_id(*this, "vic_18");
-
-	// Load late ui defs
-	auto root = get_root(common_fs);
-	auto assets = simple_fs::open_directory(root, NATIVE("assets"));
-	for(auto gui_file : list_files(assets, NATIVE(".aui"))) {
-		auto file_name = simple_fs::get_file_name(gui_file);
-		auto opened_file = open_file(gui_file);
-		if(opened_file) {
-			file_name.pop_back(); file_name.pop_back(); file_name.pop_back(); file_name.pop_back();
-			auto afile_name = simple_fs::native_to_utf8(file_name);
-			auto content = view_contents(*opened_file);
-			bytes_to_windows(content.data, content.file_size, afile_name, ui_state.new_ui_windows);
-			ui_state.held_open_ui_files.emplace_back(std::move(*opened_file));
-		}
-	}
-
 	// Clear "center" property so they don't look messed up!
 	{
 		static const std::string_view elem_names[] = {
@@ -1698,7 +1156,6 @@ void state::on_create() {
 			"endofnavalcombatpopup",
 			"endoflandcombatpopup",
 			"ingame_lobby_window",
-			"build_factory"
 		};
 		for(const auto& elem_name : elem_names) {
 			auto it = ui_state.defs_by_name.find(lookup_key(elem_name));
@@ -1712,16 +1169,8 @@ void state::on_create() {
 	}
 	// Nudge, overriden by V2 to be 0 always
 	ui_defs.gui[ui_state.defs_by_name.find(lookup_key("decision_entry"))->second.definition].position = ui::xy_pair{ 0, 0 };
-	// Find the object id for the main_bg displayed (so we display it before the map).
-	// It is the background from topbar windows
-	if(ui_state.defs_by_name.find(lookup_key("bg_main_menus")) != ui_state.defs_by_name.end()) {
-		ui_state.bg_gfx_id = ui_defs.gui[ui_state.defs_by_name.find(lookup_key("bg_main_menus"))->second.definition].data.image.gfx_object;
-	}
-	else if (ui_state.gfx_by_name.find(lookup_key("GFX_bg_main_menus")) != ui_state.gfx_by_name.end()){
-		// If some mod has removed the GUI element of background in topbar windows, resort to searching for the GFX by name
-		ui_state.bg_gfx_id = ui_state.gfx_by_name.find(lookup_key("GFX_bg_main_menus"))->second;
-	}
-	// Otherwise the map will be floating in the void
+	// Find the object id for the main_bg displayed (so we display it before the map)
+	ui_state.bg_gfx_id = ui_defs.gui[ui_state.defs_by_name.find(lookup_key("bg_main_menus"))->second.definition].data.image.gfx_object;
 
 	ui_state.nation_picker = ui::make_element_by_type<ui::nation_picker_container>(*this, ui_state.defs_by_name.find(lookup_key("lobby"))->second.definition);
 	{
@@ -1737,6 +1186,8 @@ void state::on_create() {
 		ui_state.nation_picker->add_child_to_front(std::move(new_elm));
 	}
 	map_mode::set_map_mode(*this, map_mode::mode::political);
+	
+	ui_state.tooltip_font = text::name_into_font_id(*this, "ToolTip_Font");
 }
 //
 // string pool functions
@@ -1776,16 +1227,11 @@ void state::reset_locale_pool() {
 
 void state::load_locale_strings(std::string_view locale_name) {
 	auto root_dir = get_root(common_fs);
-	auto assets_dir = open_directory(root_dir, NATIVE("assets/localisation"));
+    auto assets_dir = open_directory(root_dir, NATIVE("assets/localisation"));
 
 	auto load_base_files = [&](int32_t column) {
 		auto text_dir = open_directory(root_dir, NATIVE("localisation"));
-		// sort list of files so that it will read them in alphabetical order from A-Z, to conform with modding expactations.
-		auto loc_files = list_files(text_dir, NATIVE(".csv"));
-		std::sort(loc_files.begin(), loc_files.end(), [](const simple_fs::unopened_file& a, const simple_fs::unopened_file& b) {
-			return simple_fs::get_file_name(a) > simple_fs::get_file_name(b);
-		});
-		for(auto& file : loc_files) {
+		for(auto& file : list_files(text_dir, NATIVE(".csv"))) {
 			if(auto ofile = open_file(file); ofile) {
 				auto content = view_contents(*ofile);
 				text::consume_csv_file(*this, content.data, content.file_size, column, false);
@@ -1797,7 +1243,7 @@ void state::load_locale_strings(std::string_view locale_name) {
 				text::consume_csv_file(*this, content.data, content.file_size, column, false);
 			}
 		}
-		};
+	};
 
 	if(locale_name.starts_with("en")) {
 		load_base_files(1);
@@ -2070,7 +1516,7 @@ void state::save_user_settings() const {
 	ptr += 98;
 	std::memcpy(ptr, user_settings.other_message_settings, lower_half_count);
 	ptr += 98;
-	US_SAVE(UNUSED_BOOL);
+	US_SAVE(fow_enabled);
 	constexpr size_t upper_half_count = 128 - 98;
 	std::memcpy(ptr, &user_settings.self_message_settings[98], upper_half_count);
 	ptr += upper_half_count;
@@ -2099,8 +1545,6 @@ void state::save_user_settings() const {
 	US_SAVE(color_blind_mode);
 	US_SAVE(UNUSED_UINT32_T);
 	US_SAVE(locale);
-	US_SAVE(graphics_mode);
-	US_SAVE(unit_disband_confirmation);
 #undef US_SAVE
 
 	simple_fs::write_file(settings_location, NATIVE("user_settings.dat"), &buffer[0], uint32_t(ptr - buffer));
@@ -2140,7 +1584,7 @@ void state::load_user_settings() {
 			std::memcpy(&user_settings.other_message_settings, ptr, std::min(lower_half_count, size_t(std::max(ptrdiff_t(0), (content.data + content.file_size) - ptr))));
 			ptr += 98;
 
-			US_LOAD(UNUSED_BOOL);
+			US_LOAD(fow_enabled);
 			constexpr size_t upper_half_count = 128 - 98;
 			std::memcpy(&user_settings.self_message_settings[98], ptr, std::min(upper_half_count, size_t(std::max(ptrdiff_t(0), (content.data + content.file_size) - ptr))));
 			ptr += upper_half_count;
@@ -2169,32 +1613,30 @@ void state::load_user_settings() {
 			US_LOAD(color_blind_mode);
 			US_LOAD(UNUSED_UINT32_T);
 			US_LOAD(locale);
-			US_LOAD(graphics_mode);
-			US_LOAD(unit_disband_confirmation);
 #undef US_LOAD
 		} while(false);
 
 		//NaN will not get clamped, so use special std::isfinite test to set to reasonable values
 		if(!std::isfinite(user_settings.interface_volume)) user_settings.interface_volume = 0.0f;
 		user_settings.interface_volume = std::clamp(user_settings.interface_volume, 0.0f, 1.0f);
-
+		
 		if(!std::isfinite(user_settings.music_volume)) user_settings.music_volume = 0.0f;
 		user_settings.music_volume = std::clamp(user_settings.music_volume, 0.0f, 1.0f);
-
+		
 		if(!std::isfinite(user_settings.effects_volume)) user_settings.effects_volume = 0.0f;
 		user_settings.effects_volume = std::clamp(user_settings.effects_volume, 0.0f, 1.0f);
-
+		
 		if(!std::isfinite(user_settings.master_volume)) user_settings.master_volume = 0.0f;
 		user_settings.master_volume = std::clamp(user_settings.master_volume, 0.0f, 1.0f);
-
+		
 		if(user_settings.antialias_level > 16) user_settings.antialias_level = 0;
-
+		
 		if(!std::isfinite(user_settings.gaussianblur_level)) user_settings.gaussianblur_level = 1.0f;
 		user_settings.gaussianblur_level = std::clamp(user_settings.gaussianblur_level, 1.0f, 1.5f);
-
+		
 		if(!std::isfinite(user_settings.gamma)) user_settings.gamma = 0.5f;
 		user_settings.gamma = std::clamp(user_settings.gamma, 0.5f, 2.5f);
-
+		
 		if(!std::isfinite(user_settings.zoom_speed)) user_settings.zoom_speed = 15.0f;
 		user_settings.zoom_speed = std::clamp(user_settings.zoom_speed, 15.f, 25.f);
 	}
@@ -2261,40 +1703,6 @@ void state::load_user_settings() {
 		font_collection.change_locale(*this, dcon::locale_id{ 0 });
 	}
 }
-
-void state::load_gamerule_settings() {
-	auto sdir = simple_fs::get_or_create_gamerules_directory();
-	auto f = simple_fs::open_file(sdir, loaded_scenario_file);
-	if(f) {
-		auto contents = simple_fs::view_contents(*f);
-		auto data_ptr = reinterpret_cast<const uint8_t*>(contents.data);
-		uint32_t num_gamerule_settings = contents.file_size / sizeof(uint8_t);
-		//Corruption protection
-		if(num_gamerule_settings >= 8192 * 4)
-			num_gamerule_settings = 8192 * 4;
-
-		for(uint32_t i = 0; i < num_gamerule_settings; i++) {
-			uint8_t setting = data_ptr[i];
-			dcon::gamerule_id gamerule{ dcon::gamerule_id::value_base_t{ uint8_t(i) } };
-			if(world.gamerule_is_valid(gamerule) && world.gamerule_get_settings_count(gamerule) > setting) {
-				gamerule::set_gamerule(*this, gamerule, setting);
-			}
-		}
-	}
-}
-
-
-void state::save_gamerule_settings() const {
-	auto sdir = simple_fs::get_or_create_gamerules_directory();
-	std::vector<uint8_t> current_gamerule_settings;
-	current_gamerule_settings.reserve(world.gamerule_size());
-	for(auto gr : world.in_gamerule) {
-		current_gamerule_settings.push_back(gr.get_current_setting());
-	}
-	simple_fs::write_file(sdir, loaded_scenario_file, reinterpret_cast<const char*>(current_gamerule_settings.data()), uint32_t(current_gamerule_settings.size()));
-	
-}
-
 
 void state::update_ui_scale(float new_scale) {
 	user_settings.ui_scale = new_scale;
@@ -2487,21 +1895,16 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 			assert(money_id.index() == 0);
 		}
 		auto goods = open_file(common, NATIVE("goods.txt"));
-		err.file_name = "goods.txt";
-		if(!goods) {
-			goods = open_file(common, NATIVE("tradegoods"));
-			err.file_name = "tradegoods.txt";
-		}
 		if(goods) {
 			auto content = view_contents(*goods);
+			err.file_name = "goods.txt";
 			parsers::token_generator gen(content.data, content.data + content.file_size);
 			parsers::parse_goods_file(gen, err, context);
 		} else {
 			err.fatal = true;
-			err.accumulated_errors += "File common/goods.txt nor common/tradegoods.txt could be opened\n";
+			err.accumulated_errors += "File common/goods.txt could not be opened\n";
 		}
 	}
-
 	// read buildings.text
 	// world.factory_type_resize_construction_costs(world.commodity_size());
 	{
@@ -2676,29 +2079,6 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 		}
 		current_date = sys::date(bookmark_date, start_date); //relative to start date
 	}
-
-	// create the hardcoded gamerules
-	gamerule::load_hardcoded_gamerules(context);
-	// pre parse scripted gamerules
-	{
-
-		auto gamerule_file = open_file(common, NATIVE("gamerules.txt"));
-		if(gamerule_file) {
-
-			err.file_name = simple_fs::native_to_utf8(simple_fs::get_full_name(*gamerule_file));
-			auto content = view_contents(*gamerule_file);
-			parsers::token_generator gen(content.data, content.data + content.file_size);
-			parsers::parse_scan_gamerule_file(gen, err, context);
-		}
-		// some sanity checks
-		for(auto gamerule : context.state.world.in_gamerule) {
-			if(gamerule.get_settings_count() == uint8_t(0)) {
-				err.accumulated_errors += "Gamerule with name " + text::produce_simple_string(context.state, gamerule.get_name()) + " has no defined options\n";
-			}
-		}
-
-	}
-
 	// gather names of poptypes
 	list_pop_types(*this, context);
 	// pre parse rebel_types.txt
@@ -2844,6 +2224,9 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 			}
 		}
 
+		if(!bool(military_definitions.infantry)) {
+			err.accumulated_errors += "No infantry (or equivalent unit type) found\n";
+		}
 		if(!bool(military_definitions.irregular)) {
 			err.accumulated_errors += "No irregular (or equivalent unit type) found\n";
 		}
@@ -2932,20 +2315,13 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 		}
 	});
 
-	world.province_resize_rgo_size(world.commodity_size());
-	world.province_resize_rgo_potential(world.commodity_size());
-	world.province_resize_rgo_efficiency(world.commodity_size());
-	world.province_resize_rgo_target_employment(world.commodity_size());
-	world.province_resize_rgo_output(world.commodity_size());
-	world.province_resize_rgo_output_per_worker(world.commodity_size());
-	world.province_resize_rgo_max_size(world.commodity_size());
-	world.province_resize_factory_max_size(world.commodity_size());
+	world.province_resize_rgo_max_size_per_good(world.commodity_size());
 
 	// load province history files
 	auto history = open_directory(root, NATIVE("history"));
 	{
 		auto prov_history = open_directory(history, NATIVE("provinces"));
-		auto const load_from_dir = [&](auto const subdir) {
+		for(auto subdir : list_subdirectories(prov_history)) {
 			// Modding extension:
 			for(auto province_file : list_files(subdir, NATIVE(".csv"))) {
 				auto opened_file = open_file(province_file);
@@ -2955,6 +2331,7 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 					parsers::parse_csv_province_history_file(*this, content.data, content.data + content.file_size, err, context);
 				}
 			}
+
 			for(auto prov_file : list_files(subdir, NATIVE(".txt"))) {
 				auto file_name = simple_fs::native_to_utf8(get_file_name(prov_file));
 				auto name_start = file_name.c_str();
@@ -2975,7 +2352,7 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 				}
 
 				err.file_name = simple_fs::native_to_utf8(get_full_name(prov_file));
-				auto province_id = parsers::parse_uint(std::string_view(value_start, value_end), 0, err);
+				auto province_id = parsers::parse_int(std::string_view(value_start, value_end), 0, err);
 				if(province_id > 0 && uint32_t(province_id) < context.original_id_to_prov_id_map.size()) {
 					auto opened_file = open_file(prov_file);
 					if(opened_file) {
@@ -2984,18 +2361,11 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 						auto content = view_contents(*opened_file);
 						parsers::token_generator gen(content.data, content.data + content.file_size);
 						parsers::parse_province_history_file(gen, err, pf_context);
-						context.state.world.province_set_provid(pid, province_id);
-
 					}
 				}
 			}
-			};
-		load_from_dir(prov_history);
-		for(auto const& subdir : list_subdirectories(prov_history)) {
-			load_from_dir(subdir);
 		}
 	}
-
 	culture::set_default_issue_and_reform_options(*this);
 	// load pop history files
 	{
@@ -3003,30 +2373,13 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 		auto startdate = current_date.to_ymd(start_date);
 		auto start_dir_name = std::to_string(startdate.year) + "." + std::to_string(startdate.month) + "." + std::to_string(startdate.day);
 		auto date_directory = open_directory(pop_history, simple_fs::utf8_to_native(start_dir_name));
-		// NICK:
+		// NICK: 
 		// Attempts to look through the start date as defined by the mod.
 		// If it does not find any pop files there, it defaults to looking through 1836.1.1
 		// This is to deal with mods that have their start date defined as something else, but have pop history within 1836.1.1 (converters).
 		auto directory_file_count = list_files(date_directory, NATIVE(".txt")).size();
-		// assert(directory_file_count > 0); // Since we expect to test on vanilla and proper mods - this is a useful test.
-		// // Zombie:
-		// if there is no exact match, check if any subdirs match with just the year. If none of those exist, use 1836.1.1 default (Vanilla files does this)
-		if(directory_file_count == 0) {
-			bool found_dir = false;
-			auto potential_dirs = simple_fs::list_subdirectories(pop_history);
-			for(simple_fs::directory dir : potential_dirs) {
-				auto dir_name = get_dir_name(dir);
-				auto year = to_native_string(startdate.year);
-				if(dir_name.starts_with(year.c_str())) {
-					date_directory = open_directory(pop_history, dir_name);
-					found_dir = true;
-					break;
-				}
-			}
-			if(!found_dir) {
-				date_directory = open_directory(pop_history, simple_fs::utf8_to_native("1836.1.1"));
-			}
-		}
+		if(directory_file_count == 0)
+			date_directory = open_directory(pop_history, simple_fs::utf8_to_native("1836.1.1"));
 		for(auto pop_file : list_files(date_directory, NATIVE(".txt"))) {
 			auto opened_file = open_file(pop_file);
 			if(opened_file) {
@@ -3297,16 +2650,46 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 	// load oob
 	{
 		auto oob_dir = open_directory(history, NATIVE("units"));
+		
+		for(auto oob_file : list_files(oob_dir, NATIVE(".txt"))) {
+			auto file_name = get_full_name(oob_file);
+			if(file_name == NATIVE("v2dd2.txt")) // discard junk file
+				continue;
+			auto last = file_name.c_str() + file_name.length();
+			auto first = file_name.c_str();
+			auto start_of_name = last;
+			for(; start_of_name >= first; --start_of_name) {
+				if(*start_of_name == NATIVE('\\') || *start_of_name == NATIVE('/')) {
+					++start_of_name;
+					break;
+				}
+			}
+			if(last - start_of_name >= 3) {
+				auto utf8name = simple_fs::native_to_utf8(native_string_view(start_of_name, last - start_of_name));
+				if(auto it = context.map_of_ident_names.find(nations::tag_to_int(utf8name[0], utf8name[1], utf8name[2])); it != context.map_of_ident_names.end()) {
+					auto holder = context.state.world.national_identity_get_nation_from_identity_holder(it->second);
+					if(holder) {
+						parsers::oob_file_context new_context{ context, holder };
+						auto opened_file = open_file(oob_file);
+						if(opened_file) {
+							err.file_name = utf8name;
+							auto content = view_contents(*opened_file);
+							parsers::token_generator gen(content.data, content.data + content.file_size);
+							parsers::parse_oob_file(gen, err, new_context);
+						}
+					} else {
+						err.accumulated_warnings += "dead tag " + utf8name.substr(0, 3) + " encountered while scanning oob files\n";
+					}
+				} else {
+					err.accumulated_warnings += "invalid tag " + utf8name.substr(0, 3) + " encountered while scanning oob files\n";
+				}
+			}
+		}
 
 		auto startdate = current_date.to_ymd(start_date);
 		auto start_dir_name = std::to_string(startdate.year);
 		auto date_directory = open_directory(oob_dir, simple_fs::utf8_to_native(start_dir_name));
-		auto files = list_files(date_directory, NATIVE(".txt"));
-		// if it cant find a bookmark specific dir, read files directly from the "unit" directory
-		if(files.empty()) {
-			files = list_files(oob_dir, NATIVE(".txt"));
-		}
-		for(auto oob_file : files) {
+		for(auto oob_file : list_files(date_directory, NATIVE(".txt"))) {
 			auto file_name = get_full_name(oob_file);
 			auto last = file_name.c_str() + file_name.length();
 			auto first = file_name.c_str();
@@ -3322,21 +2705,14 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 				if(auto it = context.map_of_ident_names.find(nations::tag_to_int(utf8name[0], utf8name[1], utf8name[2])); it != context.map_of_ident_names.end()) {
 					auto holder = context.state.world.national_identity_get_nation_from_identity_holder(it->second);
 					if(holder) {
-						// if the nation has no owned provinces, and it isnt rebels, don't spawn their oob and write warning
-						if(context.state.world.nation_get_province_ownership(holder).begin() != context.state.world.nation_get_province_ownership(holder).end() || it->second == context.state.national_definitions.rebel_id) {
-							parsers::oob_file_context new_context{ context, holder };
-							auto opened_file = open_file(oob_file);
-							if(opened_file) {
-								err.file_name = utf8name;
-								auto content = view_contents(*opened_file);
-								parsers::token_generator gen(content.data, content.data + content.file_size);
-								parsers::parse_oob_file(gen, err, new_context);
-							}
+						parsers::oob_file_context new_context{ context, holder };
+						auto opened_file = open_file(oob_file);
+						if(opened_file) {
+							err.file_name = utf8name;
+							auto content = view_contents(*opened_file);
+							parsers::token_generator gen(content.data, content.data + content.file_size);
+							parsers::parse_oob_file(gen, err, new_context);
 						}
-						else {
-							err.accumulated_warnings += "tag with no owned provinces " + utf8name.substr(0, 3) + " encountered while scanning oob files\n";
-						}
-
 					} else {
 						err.accumulated_warnings += "dead tag " + utf8name.substr(0, 3) + " encountered while scanning oob files\n";
 					}
@@ -3442,86 +2818,11 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 		}
 	});
 
-	// load scripted gamerules
-	{
-
-		auto gamerule_file = open_file(common, NATIVE("gamerules.txt"));
-		if(gamerule_file) {
-
-			err.file_name = simple_fs::native_to_utf8(simple_fs::get_full_name(*gamerule_file));
-			auto content = view_contents(*gamerule_file);
-			parsers::token_generator gen(content.data, content.data + content.file_size);
-			parsers::parse_gamerule_file(gen, err, context);
-		}
-	}
-
-
-	// apply pops which are set to start in a rebel facion, and create those rebel factions if needed
-	for(auto pop_reb : context.map_of_pop_rebel_affiliation) {
-		auto pop_loc = context.state.world.pop_get_province_from_pop_location(pop_reb.first);
-		auto pop_owner = context.state.world.province_get_nation_from_province_ownership(pop_loc);
-		auto reb_fac = rebel::find_or_create_faction_for_pop(context.state, pop_owner, pop_reb.second, pop_reb.first);
-		context.state.world.try_create_pop_rebellion_membership(pop_reb.first, reb_fac);
-	}
-	// apply provinces which are set to be under rebel control at start date. Does not create new rebel factions, but uses existing ones
-	for(auto prov_reb : context.map_of_province_rebel_control) {
-		auto prov = prov_reb.first;
-		auto rebel_type = prov_reb.second;
-		auto prov_owner = context.state.world.province_get_nation_from_province_ownership(prov);
-		auto matching_reb_faction = rebel::find_faction_for_prov_occupation(context.state, prov_owner, rebel_type, prov);
-		if(bool(matching_reb_faction)) {
-			context.state.world.province_set_nation_from_province_control(prov, dcon::nation_id{ });
-			context.state.world.province_set_rebel_faction_from_province_rebel_control(prov, matching_reb_faction);
-		}
-		else {
-			err.accumulated_errors += "Could not find available rebel faction for revolt in province ID " + std::to_string(context.prov_id_to_original_id_map[prov].id) + ", has any compatible pops been assigned to the rebel type yet?";
-		}
-
-	}
-
-	// apply regiments which are set to be under rebel control at start date. Does not create new rebel factions, but uses existing ones
-	for(auto reg_prov : context.map_of_rebel_regiment_homes) {
-		auto rebel_reg = reg_prov.first;
-		auto prov = reg_prov.second.home_prov;
-		auto reb_army = context.state.world.regiment_get_army_from_army_membership(rebel_reg);
-		auto reb_army_fac = context.state.world.army_get_controller_from_army_rebel_control(reb_army);
-
-		auto rebel_pop = military::find_available_soldier_parsing(context.state, prov, [&](sys::state& state, dcon::pop_id pop) {
-
-			auto reb_fac = state.world.pop_get_rebel_faction_from_pop_rebellion_membership(pop);
-			// if the army rebel faction is not set yet, or the pop rebel faction is the same as the army one, proceed and attempt to use this pop as pop source
-			return bool(reb_fac) && (!bool(reb_army_fac) || reb_fac == reb_army_fac);
-		});
-		if(bool(rebel_pop)) {
-			context.state.world.force_create_regiment_source(rebel_reg, rebel_pop);
-			if(!bool(reb_army_fac)) {
-				auto pop_rebel_faction = context.state.world.pop_get_rebel_faction_from_pop_rebellion_membership(rebel_pop);
-				context.state.world.army_set_controller_from_army_rebel_control(reb_army, pop_rebel_faction);
-			}
-		}
-		// no rebel pop available
-		else {
-			context.state.world.delete_regiment(rebel_reg);
-			err.accumulated_warnings +=
-				"Not enough available pops in province are a member of a rebel faction to spawn a rebel brigade (" + reg_prov.second.file_name + " line " + std::to_string(reg_prov.second.line_num) + ")\n";
-		}
-
-	}
-
-	//cleanup regiments with no pop attached
-	for(uint32_t i = world.regiment_size(); i-- > 0; ) {
-		dcon::regiment_id n{ dcon::regiment_id::value_base_t(i) };
-		if(!world.regiment_get_pop_from_regiment_source(n)) {
-			world.delete_regiment(n);
-		}
-	}
-
 	world.nation_resize_modifier_values(sys::national_mod_offsets::count);
 	world.nation_resize_rgo_goods_output(world.commodity_size());
 	world.nation_resize_factory_goods_output(world.commodity_size());
 	world.nation_resize_factory_goods_throughput(world.commodity_size());
 	world.nation_resize_rgo_size(world.commodity_size());
-	world.nation_resize_unlocked_commodities(world.commodity_size());
 	world.nation_resize_rebel_org_modifier(world.rebel_type_size());
 	world.nation_resize_active_unit(uint32_t(military_definitions.unit_base_definitions.size()));
 	world.nation_resize_active_crime(uint32_t(culture_definitions.crimes.size()));
@@ -3532,11 +2833,12 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 	world.nation_resize_demographics(demographics::size(*this));
 	world.state_instance_resize_demographics(demographics::size(*this));
 	world.province_resize_demographics(demographics::size(*this));
+	world.province_resize_rgo_profit_per_good(world.commodity_size());
+	world.province_resize_rgo_actual_production_per_good(world.commodity_size());
+	world.province_resize_rgo_employment_per_good(world.commodity_size());
+	world.province_resize_rgo_target_employment_per_good(world.commodity_size());
 
 	world.trade_route_resize_volume(world.commodity_size());
-	world.nation_resize_factory_type_experience(world.factory_type_size());
-	world.nation_resize_factory_type_experience_priority_national(world.factory_type_size());
-	world.nation_resize_factory_type_experience_priority_private(world.factory_type_size());
 
 	world.market_resize_price(world.commodity_size());
 	world.market_resize_supply(world.commodity_size());
@@ -3563,20 +2865,9 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 	world.market_resize_private_construction_demand(world.commodity_size());
 	world.market_resize_demand_satisfaction(world.commodity_size());
 	world.market_resize_direct_demand_satisfaction(world.commodity_size());
-	world.market_resize_supply_sold_ratio(world.commodity_size());
 	world.market_resize_life_needs_weights(world.commodity_size());
 	world.market_resize_everyday_needs_weights(world.commodity_size());
 	world.market_resize_luxury_needs_weights(world.commodity_size());
-
-	world.province_resize_labor_price(economy::labor::total);
-	world.province_resize_labor_supply(economy::labor::total);
-	world.province_resize_labor_demand(economy::labor::total);
-	world.province_resize_labor_demand_satisfaction(economy::labor::total);
-	world.province_resize_labor_supply_sold(economy::labor::total);
-	world.province_resize_pop_labor_distribution(economy::pop_labor::total);
-
-	services::initialize_size_of_dcon_arrays(*this);
-	advanced_province_buildings::initialize_size_of_dcon_arrays(*this);
 
 	world.nation_resize_stockpile_targets(world.commodity_size());
 	world.nation_resize_drawing_on_stockpiles(world.commodity_size());
@@ -3588,12 +2879,6 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 	nations_by_military_score.resize(2000);
 	nations_by_prestige_score.resize(2000);
 	crisis_participants.resize(2000);
-	crisis_attacker_wargoals.resize(2000);
-	crisis_defender_wargoals.resize(2000);
-
-	selected_regiments.resize(const_max_selected_units);
-	selected_ships.resize(const_max_selected_units);
-
 
 	for(auto t : world.in_technology) {
 		for(auto n : world.in_nation) {
@@ -3621,15 +2906,15 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 		auto prov_a = frel.get_connected_provinces(0);
 		auto prov_b = frel.get_connected_provinces(1);
 		if(prov_a.id.index() < province_definitions.first_sea_province.index() && prov_b.id.index() >= province_definitions.first_sea_province.index()) {
-			frel.set_type(uint8_t(frel.get_type() | province::border::coastal_bit));
+			frel.get_type() |= province::border::coastal_bit;
 		} else if(prov_a.id.index() >= province_definitions.first_sea_province.index() && prov_b.id.index() < province_definitions.first_sea_province.index()) {
-			frel.set_type(uint8_t(frel.get_type() | province::border::coastal_bit));
+			frel.get_type() |= province::border::coastal_bit;
 		}
 		if(prov_a.get_state_from_abstract_state_membership() != prov_b.get_state_from_abstract_state_membership()) {
-			frel.set_type(uint8_t(frel.get_type() | province::border::state_bit));
+			frel.get_type() |= province::border::state_bit;
 		}
 		if(prov_a.get_nation_from_province_ownership() != prov_b.get_nation_from_province_ownership()) {
-			frel.set_type(uint8_t(frel.get_type() | province::border::national_bit));
+			frel.get_type() |= province::border::national_bit;
 		}
 	});
 
@@ -3710,7 +2995,7 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 						auto other = adj.get_connected_provinces(0) != p ? adj.get_connected_provinces(0) : adj.get_connected_provinces(1);
 						other.set_is_coast(false);
 						other.set_port_to(dcon::province_id{});
-						adj.set_type(uint8_t(adj.get_type() | province::border::impassible_bit));
+						adj.get_type() |= province::border::impassible_bit;
 					}
 				}
 			}
@@ -3719,31 +3004,20 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 
 	for(auto ip : context.special_impassible) {
 		for(auto adj : world.province_get_province_adjacency(ip)) {
-			adj.set_type(uint8_t(adj.get_type() | province::border::impassible_bit));
+			adj.get_type() |= province::border::impassible_bit;
 		}
 	}
 
 	// make ports
 	province::for_each_land_province(*this, [&](dcon::province_id p) {
-
-		auto best_port = dcon::province_id{ };
-		auto best_border_length = 0;
-
 		for(auto adj : world.province_get_province_adjacency(p)) {
-			auto& border = map_state.map_data.borders[adj.id.index()];
 			auto other = adj.get_connected_provinces(0) != p ? adj.get_connected_provinces(0) : adj.get_connected_provinces(1);
 			auto bits = adj.get_type();
 			if(other && (bits & province::border::coastal_bit) != 0 && (bits & province::border::impassible_bit) == 0) {
+				world.province_set_port_to(p, other.id);
 				world.province_set_is_coast(p, true);
-				if(best_border_length < border.count) {
-					best_port = other.id;
-					best_border_length = border.count;
-				}
+				return;
 			}
-		}
-
-		if(best_port) {
-			world.province_set_port_to(p, best_port);
 		}
 	});
 
@@ -3848,60 +3122,44 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 			if(auto f = simple_fs::peek_file(flags_dir, tag_native + NATIVE(".tga")); !f) {
 				err.accumulated_warnings += "Flag missing " + simple_fs::native_to_utf8(tag_native) + ".tga\n";
 			}
-			// TODO: handle max size better
-			std::array<bool, 500> has_reported;
+			std::array<bool, size_t(culture::flag_type::count)> has_reported;
 			std::fill(has_reported.begin(), has_reported.end(), false);
 			for(auto g : world.in_government_type) {
-				if(!has_reported[g.get_flag().id.value]) {
+				if(!has_reported[g.get_flag()]) {
 					native_string file_str = tag_native;
-					file_str += ogl::flag_type_to_name(*this, g.get_flag());
+					file_str += ogl::flag_type_to_name(*this, culture::flag_type(g.get_flag()));
 					file_str += NATIVE(".tga");
 					if(auto f = simple_fs::peek_file(flags_dir, file_str); !f) {
 						err.accumulated_warnings += "Flag missing " + simple_fs::native_to_utf8(file_str) + "\n";
 					}
-					has_reported[g.get_flag().id.value] = true;
+					has_reported[g.get_flag()] = true;
 				}
+			}
+		}
+	}
+
+	//Fixup armies defined on a different place
+	for(auto p : world.in_pop_location) {
+		for(const auto src : p.get_pop().get_regiment_source()) {
+			if(src.get_regiment().get_army_from_army_membership().get_controller_from_army_control() == p.get_province().get_nation_from_province_ownership())
+				continue;
+			err.accumulated_warnings += "Army defined in " + text::produce_simple_string(*this, p.get_province().get_name()) + "; but regiment comes from a province owned by someone else\n";
+			if(!src.get_regiment().get_army_from_army_membership().get_is_retreating()
+			&& !src.get_regiment().get_army_from_army_membership().get_navy_from_army_transport()
+			&& !src.get_regiment().get_army_from_army_membership().get_battle_from_army_battle_participation()
+			&& !src.get_regiment().get_army_from_army_membership().get_controller_from_army_rebel_control()) {
+				auto new_u = world.create_army();
+				world.army_set_controller_from_army_control(new_u, p.get_province().get_nation_from_province_ownership());
+				src.get_regiment().set_army_from_army_membership(new_u);
+				military::army_arrives_in_province(*this, new_u, p.get_province(), military::crossing_type::none);
+			} else {
+				src.get_regiment().set_strength(0.f);
 			}
 		}
 	}
 
 	nations::update_revanchism(*this);
 	fill_unsaved_data(); // we need this to run triggers
-
-	// Clean up and fixup armies and navies
-	for(uint32_t i = world.navy_size(); i-- > 0; ) {
-		dcon::navy_id n{ dcon::navy_id::value_base_t(i) };
-		if(world.navy_is_valid(n)) {
-			auto rng = world.navy_get_navy_membership(n);
-			if(!world.navy_get_battle_from_navy_battle_participation(n)) {
-				if(rng.begin() == rng.end() || !world.navy_get_controller_from_navy_control(n)) {
-					world.delete_navy(n);
-				}
-			}
-		}
-	}
-	for(uint32_t i = world.army_size(); i-- > 0; ) {
-		dcon::army_id n{ dcon::army_id::value_base_t(i) };
-		auto army_controller = world.army_get_controller_from_army_control(n);
-		auto army_location = world.army_get_location_from_army_location(n);
-		if(world.army_is_valid(n)) {
-			auto rng = world.army_get_army_membership(n);
-			if(!world.army_get_battle_from_army_battle_participation(n)) {
-				if(rng.begin() == rng.end() || (!world.army_get_controller_from_army_rebel_control(n) && !world.army_get_controller_from_army_control(n))) {
-					world.delete_army(n);
-				}
-				// if the defined army does not have access to its starting location, allow it to move with blackflag
-				else if(!province::has_access_to_province(*this, army_controller, army_location)) {
-					world.army_set_black_flag(n, true);
-				}
-				// if the army is defined inside enemy controlled territory, set siege to be in progress
-				else if(military::are_enemies(*this, army_controller, world.province_get_nation_from_province_control(army_location))) {
-					world.province_set_siege_progress(army_location, 0.01f);
-				}
-			}
-
-		}
-	}
 
 	for(auto n : world.in_nation) {
 		auto g = n.get_government_type();
@@ -3916,25 +3174,6 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 			if(!(!ng || uint32_t(ng.id.index()) < world.government_type_size())) {
 				err.accumulated_errors += "Government change for rebel type '" + text::produce_simple_string(*this, rt.get_name()) + "' with government '" + text::produce_simple_string(*this, g.get_name()) + "' is not valid\n";
 			}
-		}
-	}
-
-	// Sanity check for invalid factories in provinces
-	for(auto f : context.state.world.in_factory) {
-		if(!context.state.world.commodity_get_uses_potentials(f.get_building_type().get_output())) {
-			continue;
-		}
-		auto p = f.get_province_from_factory_location();
-
-		if(f.get_size() > p.get_factory_max_size(f.get_building_type().get_output())) {
-			err.accumulated_warnings += "Province" + std::to_string(context.prov_id_to_original_id_map[p].id) + " has state_building of size exceeding its factory_max_size\n";
-		}
-	}
-	// apply effects from gamerule options which are on by default
-	for(auto gamerule : context.state.world.in_gamerule) {
-		if(gamerule.get_settings_count() > 0) {
-			auto default_selection_effect = gamerule.get_options()[gamerule.get_default_setting()].on_select;
-			effect::execute(*this, default_selection_effect, 0, 0, 0, uint32_t(current_date.value), uint32_t(gamerule.id.index() << 4 ^ gamerule.get_default_setting()));
 		}
 	}
 
@@ -3958,14 +3197,13 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 	military::reinforce_regiments(*this);
 	military::repair_ships(*this);
 
-
-	nations::update_national_administrative_efficiency(*this);
 	nations::update_administrative_efficiency(*this);
 	military::regenerate_land_unit_average(*this);
 	military::regenerate_ship_scores(*this);
 	nations::update_industrial_scores(*this);
 	military::update_naval_supply_points(*this);
-	economy::update_employment(*this);
+	economy::update_rgo_employment(*this);
+	economy::update_factory_employment(*this);
 	nations::update_military_scores(*this); // depends on ship score, land unit average
 	nations::update_rankings(*this);		// depends on industrial score, military scores
 
@@ -4020,70 +3258,11 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 	military::set_initial_leaders(*this);
 }
 
-void state::reset_state() {
-
-	/*unit_names.clear();
-	unit_names_indices.clear();
-	local_player_nation = dcon::nation_id{ };
-	current_date = sys::date();
-	game_seed = 0;
-	current_crisis_state = crisis_state::inactive;
-	crisis_participants.clear();
-	crisis_temperature = 0;
-	primary_crisis_attacker = dcon::nation_id{ };
-	primary_crisis_defender = dcon::nation_id{ };
-	crisis_state_instance = dcon::state_instance_id{ };
-	crisis_last_checked_gp = 0;
-	crisis_war = dcon::war_id{ };
-	last_crisis_end_date = sys::date();
-	crisis_defender_wargoals.clear();
-	crisis_attacker_wargoals.clear();
-	inflation = 0;
-	great_nations.clear();
-	pending_n_event.clear();
-	pending_f_n_event.clear();
-	pending_p_event.clear();
-	pending_f_p_event.clear();*/
-	/*pending_messages.
-	player_data_cache
-	future_n_event
-	future_p_event*/
-
-	adjacency_data_out_of_date = true;
-
-	dcon::load_record loaded;
-	scenario_size scenario_sz = sizeof_scenario_section(*this);
-
-	auto scenario_buffer = std::unique_ptr<uint8_t[]>(new uint8_t[scenario_sz.total_size]);
-
-	write_scenario_section(scenario_buffer.get(), *this);
-
-
-	dcon::load_record protected_loadmask = world.make_serialize_record_store_reload_protected_state();
-	size_t protected_size = world.serialize_size(protected_loadmask);
-	auto protected_buffer = std::unique_ptr<uint8_t[]>(new uint8_t[protected_size]);
-	std::byte* start = reinterpret_cast<std::byte*>(protected_buffer.get());
-	world.serialize(start, protected_loadmask);
-	std::byte const* const_start = reinterpret_cast<std::byte const*>(protected_buffer.get());
-
-	world.reset();
-	//deserialize scenario state
-	read_scenario_section(scenario_buffer.get(), scenario_buffer.get() + scenario_sz.total_size, *this);
-
-	/*try_read_scenario_file(*this, loaded_scenario_file);*/
-
-
-	//deserialize protected state
-	world.deserialize(const_start, reinterpret_cast<std::byte const*>(protected_buffer.get() + protected_size), loaded);
-
-}
-
 void state::preload() {
-
 	adjacency_data_out_of_date = true;
 	for(auto si : world.in_state_instance) {
 		si.set_naval_base_is_taken(false);
-		//si.set_capital(dcon::province_id{});
+		si.set_capital(dcon::province_id{});
 	}
 	for(auto n : world.in_nation) {
 		n.set_combined_issue_rules(0);
@@ -4121,15 +3300,12 @@ void state::preload() {
 	for(auto r : world.in_regiment) {
 		r.set_pending_split(false);
 	}
-
 }
 
 void state::on_scenario_load() {
 	world.pop_type_resize_issues_fns(world.issue_option_size());
 	world.pop_type_resize_ideology_fns(world.ideology_size());
 	world.pop_type_resize_promotion_fns(world.pop_type_size());
-
-	ui_state.rebel_flags.resize(world.ideology_size(), 0);
 
 	if(network_mode != network_mode_type::single_player)
 		return;
@@ -4431,17 +3607,13 @@ void state::on_scenario_load() {
 }
 
 void state::fill_unsaved_data() { // reconstructs derived values that are not directly saved after a save has been loaded
-	// reset ui gamerule settings to match the actual setting of the save
-	gamerule::restore_gamerule_ui_settings(*this);
 	great_nations.reserve(int32_t(defines.great_nations_count));
-
 
 	world.nation_resize_modifier_values(sys::national_mod_offsets::count);
 	world.nation_resize_rgo_goods_output(world.commodity_size());
 	world.nation_resize_factory_goods_output(world.commodity_size());
 	world.nation_resize_factory_goods_throughput(world.commodity_size());
 	world.nation_resize_rgo_size(world.commodity_size());
-	world.nation_resize_unlocked_commodities(world.commodity_size());
 	world.nation_resize_rebel_org_modifier(world.rebel_type_size());
 	world.nation_resize_active_unit(uint32_t(military_definitions.unit_base_definitions.size()));
 	world.nation_resize_active_crime(uint32_t(culture_definitions.crimes.size()));
@@ -4465,13 +3637,8 @@ void state::fill_unsaved_data() { // reconstructs derived values that are not di
 	nations_by_rank.resize(2000); // TODO: take this value directly from the data container: max number of nations
 	nations_by_industrial_score.resize(2000);
 	nations_by_military_score.resize(2000);
-	crisis_attacker_wargoals.resize(2000);
-	crisis_defender_wargoals.resize(2000);
 	nations_by_prestige_score.resize(2000);
 	crisis_participants.resize(2000);
-
-	selected_regiments.resize(const_max_selected_units);
-	selected_ships.resize(const_max_selected_units);
 
 	world.for_each_issue([&](dcon::issue_id id) {
 		for(auto& opt : world.issue_get_options(id)) {
@@ -4524,7 +3691,7 @@ void state::fill_unsaved_data() { // reconstructs derived values that are not di
 
 	pop_demographics::regenerate_is_primary_or_accepted(*this);
 
-	nations::update_national_administrative_efficiency(*this);
+	nations::update_administrative_efficiency(*this);
 	rebel::update_movement_values(*this);
 
 	economy::regenerate_unsaved_values(*this);
@@ -4613,8 +3780,14 @@ void state::fill_unsaved_data() { // reconstructs derived values that are not di
 	ai::update_ai_general_status(*this);
 	ai::refresh_home_ports(*this);
 
+	military_definitions.pending_blackflag_update = true;
+	military::update_blackflag_status(*this);
+
+	
+
+
 #ifndef NDEBUG
-	/*for(auto p : world.in_pop) {
+	for(auto p : world.in_pop) {
 		float total = 0.0f;
 		for(auto i : world.in_ideology) {
 			auto val = pop_demographics::get_demo(*this, p, pop_demographics::to_key(*this, i));
@@ -4658,7 +3831,7 @@ void state::fill_unsaved_data() { // reconstructs derived values that are not di
 				sin_battle.push_back(slot.ship);
 			}
 		}
-	}*/
+	}
 
 #endif // ! NDEBUG
 
@@ -4669,7 +3842,6 @@ void state::single_game_tick() {
 	// do update logic
 
 	current_date += 1;
-	tick_start_counter.fetch_add(1, std::memory_order::seq_cst);
 
 	if(!is_playable_date(current_date, start_date, end_date)) {
 		game_scene::switch_scene(*this, game_scene::scene_id::end_screen);
@@ -4760,7 +3932,7 @@ void state::single_game_tick() {
 	});
 
 	// apply in parallel where we can
-	concurrency::parallel_for(0, 7, [&](int32_t index) {
+	concurrency::parallel_for(0, 8, [&](int32_t index) {
 		switch(index) {
 		case 0:
 		{
@@ -4796,17 +3968,25 @@ void state::single_game_tick() {
 		}
 		case 4:
 		{
+			auto o = uint32_t(ymd_date.day + 4);
+			if(o >= days_in_month)
+				o -= days_in_month;
+			demographics::update_literacy(*this, o, days_in_month);
+			break;
+		}
+		case 5:
+		{
 			auto o = uint32_t(ymd_date.day + 5);
 			if(o >= days_in_month)
 				o -= days_in_month;
 			demographics::update_growth(*this, o, days_in_month);
 			break;
 		}
-		case 5:
+		case 6:
 			province::ve_for_each_land_province(*this,
 					[&](auto ids) { world.province_set_daily_net_migration(ids, ve::fp_vector{}); });
 			break;
-		case 6:
+		case 7:
 			province::ve_for_each_land_province(*this,
 					[&](auto ids) { world.province_set_daily_net_immigration(ids, ve::fp_vector{}); });
 			break;
@@ -4859,10 +4039,10 @@ void state::single_game_tick() {
 	//
 	// ALTERNATE PAR DEMO START POINT A
 	//
-
+		
 	concurrency::parallel_invoke([&]() {
 		// values updates pass 1 (mostly trivial things, can be done in parallel)
-		concurrency::parallel_for(0, 15, [&](int32_t index) {
+		concurrency::parallel_for(0, 17, [&](int32_t index) {
 			switch(index) {
 			case 0:
 				ai::refresh_home_ports(*this);
@@ -4872,7 +4052,7 @@ void state::single_game_tick() {
 				for(auto n : this->cheat_data.instant_research_nations) {
 					auto tech = this->world.nation_get_current_research(n);
 					if(tech.is_valid()) {
-						float points = culture::effective_technology_rp_cost(*this, this->current_date.to_ymd(this->start_date).year, n, tech);
+						float points = culture::effective_technology_cost(*this, this->current_date.to_ymd(this->start_date).year, n, tech);
 						this->world.nation_set_research_points(n, points);
 					}
 				}
@@ -4885,43 +4065,47 @@ void state::single_game_tick() {
 				military::regenerate_ship_scores(*this);
 				break;
 			case 4:
-				military::update_naval_supply_points(*this);
+				nations::update_industrial_scores(*this);
 				break;
 			case 5:
-				military::update_all_recruitable_regiments(*this);
+				military::update_naval_supply_points(*this);
 				break;
 			case 6:
-				military::regenerate_total_regiment_counts(*this);
+				military::update_all_recruitable_regiments(*this);
 				break;
 			case 7:
-				economy::update_employment(*this);
+				military::regenerate_total_regiment_counts(*this);
 				break;
 			case 8:
-				nations::update_national_administrative_efficiency(*this);
+				economy::update_rgo_employment(*this);
+				break;
+			case 9:
+				economy::update_factory_employment(*this);
+				break;
+			case 10:
 				nations::update_administrative_efficiency(*this);
 				rebel::daily_update_rebel_organization(*this);
 				break;
-			case 9:
+			case 11:
 				military::daily_leaders_update(*this);
 				break;
-			case 10:
+			case 12:
 				politics::daily_party_loyalty_update(*this);
 				break;
-			case 11:
+			case 13:
 				nations::daily_update_flashpoint_tension(*this);
 				break;
-			case 12:
+			case 14:
 				military::update_ticking_war_score(*this);
 				break;
-			case 13:
+			case 15:
 				military::increase_dig_in(*this);
 				break;
-			case 14:
+			case 16:
 				military::update_blockade_status(*this);
 				break;
 			}
 		});
-
 
 		economy::daily_update(*this, false, 1.f);
 
@@ -4944,7 +4128,6 @@ void state::single_game_tick() {
 
 		culture::update_research(*this, uint32_t(ymd_date.year));
 
-		nations::update_industrial_scores(*this);
 		nations::update_military_scores(*this); // depends on ship score, land unit average
 		nations::update_rankings(*this);				// depends on industrial score, military scores
 		nations::update_great_powers(*this);		// depends on rankings
@@ -4963,8 +4146,6 @@ void state::single_game_tick() {
 			ai::update_ships(*this);
 		}
 
-		ai::take_ai_decisions(*this);
-
 		// Once per month updates, spread out over the month
 		switch(ymd_date.day) {
 		case 1:
@@ -4977,7 +4158,7 @@ void state::single_game_tick() {
 			break;
 		case 3:
 			military::monthly_leaders_update(*this);
-			ai::add_wargoals(*this);
+			ai::add_gw_goals(*this);
 			break;
 		case 4:
 			military::reinforce_regiments(*this);
@@ -5025,9 +4206,10 @@ void state::single_game_tick() {
 			culture::discover_inventions(*this);
 			break;
 		case 16:
-			ai::build_ships(*this);
+			ai::take_ai_decisions(*this);
 			break;
 		case 17:
+			ai::build_ships(*this);
 			ai::update_land_constructions(*this);
 			break;
 		case 18:
@@ -5037,7 +4219,6 @@ void state::single_game_tick() {
 			ai::update_budget(*this);
 			break;
 		case 20:
-			nations::update_flashpoint_tags(*this);
 			nations::monthly_flashpoint_update(*this);
 			if(!bool(defines.alice_eval_ai_mil_everyday)) {
 				ai::make_defense(*this);
@@ -5045,7 +4226,6 @@ void state::single_game_tick() {
 			break;
 		case 21:
 			ai::update_ai_colony_starting(*this);
-			ai::update_ai_embargoes(*this);
 			break;
 		case 22:
 			ai::take_reforms(*this);
@@ -5096,8 +4276,6 @@ void state::single_game_tick() {
 
 		if(ymd_date.day == 1) {
 			if(ymd_date.month == 1) {
-				sprawl_update_requested.store(true);
-
 				// yearly update : redo the upper house
 				for(auto n : world.in_nation) {
 					if(n.get_owned_province_count() != 0)
@@ -5123,7 +4301,6 @@ void state::single_game_tick() {
 			}
 			if(ymd_date.month == 5) {
 				ai::prune_alliances(*this);
-				ai::update_factory_types_priority(*this);
 			}
 			if(ymd_date.month == 6 && !national_definitions.on_quarterly_pulse.empty()) {
 				for(auto n : world.in_nation) {
@@ -5163,7 +4340,6 @@ void state::single_game_tick() {
 		}
 
 		ai::general_ai_unit_tick(*this);
-		ai::update_ai_campaign_strategy(*this);
 
 		military::run_gc(*this);
 		nations::run_gc(*this);
@@ -5173,7 +4349,7 @@ void state::single_game_tick() {
 		province::update_connected_regions(*this);
 		province::update_cached_values(*this);
 		nations::update_cached_values(*this);
-
+		
 	},
 	[&]() {
 		if(network_mode == network_mode_type::single_player)
@@ -5190,44 +4366,28 @@ void state::single_game_tick() {
 	}
 
 	/*
-	* END OF DAY: update cached data
-	*/
+	 * END OF DAY: update cached data
+	 */
 
-	for(auto n : world.in_nation) {
-		if(!n.get_is_player_controlled())
-			continue;
-
-		if(!find_player_data_cache(n)) {
-			auto cache = sys::player_data{};
-			cache.nation = n;
-			player_data_cache.push_back(cache);
-		}
-		if(auto* cache = find_player_data_cache(n)) {
-			(*cache).treasury_record[current_date.value % 32] = nations::get_treasury(*this, n);
-			(*cache).population_record[current_date.value % 32] = world.nation_get_demographics(n, demographics::total);
-		}
-	}
-
+	player_data_cache.treasury_record[current_date.value % 32] = nations::get_treasury(*this, local_player_nation);
+	player_data_cache.population_record[current_date.value % 32] = world.nation_get_demographics(local_player_nation, demographics::total);
 	if((current_date.value % 16) == 0) {
 		auto index = economy::most_recent_price_record_index(*this);
 		for(auto c : world.in_commodity) {
-			c.set_price_record(index, economy::median_price(*this, c));
+			c.set_price_record(index, economy::price(*this, c));
 		}
 	}
 
 	if(((ymd_date.month % 3) == 0) && (ymd_date.day == 1)) {
 		auto index = economy::most_recent_gdp_record_index(*this);
 		for(auto n : world.in_nation) {
-			n.set_gdp_record(index, economy::gdp::value_nation_adjusted(*this, n));
+			n.set_gdp_record(index, economy::gdp_adjusted(*this, n));
 		}
 	}
 
 	ui_date = current_date;
 
-	tick_end_counter.fetch_add(1, std::memory_order::seq_cst);
-
 	game_state_updated.store(true, std::memory_order::release);
-	ui_cached_data.request_update();
 
 	switch(user_settings.autosaves) {
 	case autosave_frequency::none:
@@ -5248,10 +4408,6 @@ void state::single_game_tick() {
 	}
 }
 
-void state::console_log(std::string_view message) {
-	current_scene.console_log(*this, message);
-}
-
 sys::checksum_key state::get_save_checksum() {
 	dcon::load_record loaded = world.make_serialize_record_store_save();
 	auto buffer = std::unique_ptr<uint8_t[]>(new uint8_t[world.serialize_size(loaded)]);
@@ -5266,63 +4422,8 @@ sys::checksum_key state::get_save_checksum() {
 	return key;
 }
 
-
-sys::checksum_key state::get_scenario_checksum() {
-
-
-	/*scenario_size sz = sizeof_scenario_section_test(*this);
-	auto buffer = std::unique_ptr<uint8_t[]>(new uint8_t[sz.total_size]);
-
-	uint8_t* start = buffer.get();
-
-	start = write_scenario_section_test(start, *this);
-
-
-
-
-	int32_t total_size_used = static_cast<int32_t>(start - buffer.get());
-
-	sys::checksum_key key;
-	blake2b(&key, sizeof(key), buffer.get(), total_size_used, nullptr, 0);
-	return key;*/
-
-
-
-	dcon::load_record loaded = world.make_serialize_record_store_scenario();
-	auto buffer = std::unique_ptr<uint8_t[]>(new uint8_t[world.serialize_size(loaded)]);
-	std::byte* start = reinterpret_cast<std::byte*>(buffer.get());
-	world.serialize(start, loaded);
-
-	auto buffer_position = reinterpret_cast<uint8_t*>(start);
-	int32_t total_size_used = static_cast<int32_t>(buffer_position - buffer.get());
-
-	sys::checksum_key key;
-	blake2b(&key, sizeof(key), buffer.get(), total_size_used, nullptr, 0);
-	return key;
-}
-
-sys::checksum_key state::get_mp_state_checksum() {
-
-	dcon::load_record loaded = world.make_serialize_record_store_mp_checksum_excluded();
-
-	auto buffer = std::unique_ptr<uint8_t[]>(new uint8_t[world.serialize_size(loaded)]);
-	std::byte* start = reinterpret_cast<std::byte*>(buffer.get());
-	world.serialize(start, loaded);
-
-	auto buffer_position = reinterpret_cast<uint8_t*>(start);
-	int32_t total_size_used = static_cast<int32_t>(buffer_position - buffer.get());
-
-	checksum_key key;
-	blake2b(&key, sizeof(key), buffer.get(), total_size_used, nullptr, 0);
-	return key;
-}
-
 void state::debug_save_oos_dump() {
 	auto sdir = simple_fs::get_or_create_oos_directory();
-	auto saveprefix = simple_fs::utf8_to_native(network_state.nickname.to_string());
-	auto dt = current_date.to_ymd(start_date);
-	auto savename = NATIVE("save") + simple_fs::utf8_to_native(std::to_string(dt.year) + std::to_string(dt.month) + std::to_string(dt.day));
-	auto savepostfix = NATIVE(".bin");
 	{
 		// save for further inspection
 		dcon::load_record loaded = world.make_serialize_record_store_save();
@@ -5330,32 +4431,14 @@ void state::debug_save_oos_dump() {
 		auto buffer_position = reinterpret_cast<std::byte*>(save_buffer.get());
 		world.serialize(buffer_position, loaded);
 		size_t total_size_used = reinterpret_cast<uint8_t*>(buffer_position) - save_buffer.get();
-		simple_fs::write_file(sdir, saveprefix + savename + savepostfix, reinterpret_cast<const char*>(save_buffer.get()), uint32_t(total_size_used));
+		simple_fs::write_file(sdir, NATIVE("save.bin"), reinterpret_cast<const char*>(save_buffer.get()), uint32_t(total_size_used));
 	}
 	{
 		auto buffer = std::unique_ptr<uint8_t[]>(new uint8_t[sys::sizeof_save_section(*this)]);
 		auto buffer_position = sys::write_save_section(buffer.get(), *this);
 		size_t total_size_used = reinterpret_cast<uint8_t*>(buffer_position) - buffer.get();
-		simple_fs::write_file(sdir, saveprefix + savename + savepostfix, reinterpret_cast<const char*>(buffer.get()), uint32_t(total_size_used));
+		simple_fs::write_file(sdir, NATIVE("all_save.bin"), reinterpret_cast<const char*>(buffer.get()), uint32_t(total_size_used));
 	}
-
-	/*console_log("Doing a report of OOS save");
-	auto oos_file_1 = simple_fs::open_file(sdir, saveprefix + NATIVE("save.bin"));
-
-	auto contents_1 = simple_fs::view_contents(*oos_file_1);
-	auto const* start_1 = reinterpret_cast<uint8_t const*>(contents_1.data);
-	auto end_1 = start_1 + contents_1.file_size;
-
-	int i = 0;
-
-	dcon::for_each_record(reinterpret_cast<const std::byte*>(start_1), reinterpret_cast<const std::byte*>(end_1), [&](dcon::record_header const& header_1, std::byte const* data_start_1, std::byte const* data_end_1) {
-		i++;
-		auto size1 = data_end_1 - data_start_1;
-		console_log("" + std::string(header_1.object_name_start) + "|" + std::string(header_1.property_name_start) + "|"
-			+ std::string(header_1.type_name_start) + "|" + std::to_string(static_cast<size_t>(size1)));
-	});
-
-	console_log("Total rows: " + std::to_string(i));*/
 }
 
 void state::debug_scenario_oos_dump() {
@@ -5388,12 +4471,9 @@ void state::game_loop() {
 	game_speed[1] = int32_t(defines.alice_speed_1);
 	game_speed[2] = int32_t(defines.alice_speed_2);
 	game_speed[3] = int32_t(defines.alice_speed_3);
-	game_speed[4] = int32_t(defines.alice_speed_4);	
+	game_speed[4] = int32_t(defines.alice_speed_4);
 
 	while(quit_signaled.load(std::memory_order::acquire) == false) {
-
-		std::unique_lock lock(network_state.command_lock);
-		network_state.command_lock_cv.wait(lock, [this] { return !network_state.yield_command_lock; });
 		network::send_and_receive_commands(*this);
 		{
 			std::lock_guard l{ ugly_ui_game_interaction_hack };
@@ -5418,7 +4498,7 @@ void state::game_loop() {
 					if(network_mode == sys::network_mode_type::host) {
 						command::advance_tick(*this, local_player_nation);
 					} else {
-						std::lock_guard l{ ugly_ui_game_interaction_hack };
+						std::lock_guard l{ugly_ui_game_interaction_hack};
 						single_game_tick();
 					}
 				} else {
@@ -5427,6 +4507,10 @@ void state::game_loop() {
 			}
 		}
 	}
+}
+
+void state::console_log(std::string_view message) {
+	current_scene.console_log(*this, message);
 }
 
 void state::new_army_group(dcon::province_id hq) {
@@ -5733,7 +4817,7 @@ float state::army_group_available_supply(dcon::automated_army_group_id group, dc
 				|| regiment.get_status() == army_group_regiment_status::await_transport
 				|| regiment.get_status() == army_group_regiment_status::is_transported
 				|| regiment.get_status() == army_group_regiment_status::disembark
-				)
+			)
 		) {
 			current_weight += 3.f;
 		} else if(
@@ -5741,7 +4825,7 @@ float state::army_group_available_supply(dcon::automated_army_group_id group, dc
 			&& (
 				regiment.get_status() == army_group_regiment_status::move_to_port
 				|| regiment.get_status() == army_group_regiment_status::await_transport
-				)
+			)
 		) {
 			current_weight += 3.f;
 		}
@@ -5812,7 +4896,7 @@ dcon::province_id state::find_available_ferry_origin(dcon::automated_army_group_
 
 		l += 1;
 	}
-
+	
 
 	dcon::province_id invalid_province{};
 	return invalid_province;
@@ -5919,7 +5003,7 @@ void state::army_group_update_tasks(dcon::automated_army_group_id group) {
 			break;
 		default:
 			break;
-		}
+		}		
 	}
 }
 
@@ -5952,7 +5036,7 @@ void state::army_group_distribute_tasks(dcon::automated_army_group_id group) {
 
 
 	// handle "defence line" orders
-	{
+	{	
 		if(army_group_recalculate_distribution(group, regiments_distribution)) {
 			// find empty defensive position
 			dcon::province_id candidate{};
@@ -6235,7 +5319,7 @@ void state::army_group_update_regiment_status(dcon::automated_army_group_id grou
 			if(location == target) {
 				regiment.set_status(army_group_regiment_status::standby);
 			} else {
-				auto path = command::can_move_army(*this, local_player_nation, army, target, false);
+				auto path = command::can_move_army(*this, local_player_nation, army, target);
 				if(!path.empty()) {
 					command::move_army(*this, local_player_nation, army, target, false);
 					regiment.set_await_command_execution_flag(true);
@@ -6285,7 +5369,7 @@ void state::army_group_update_regiment_status(dcon::automated_army_group_id grou
 					auto fleet_location = world.navy_get_location_from_navy_location(fleet);
 					if(fleet_location == port_to) {
 						// try to fit the regiment there
-						auto path_army = command::can_move_army(*this, local_player_nation, army, fleet_location, false);
+						auto path_army = command::can_move_army(*this, local_player_nation, army, fleet_location);
 						if(path_army.size() > 0) {
 							command::move_army(*this, local_player_nation, army, fleet_location, false);
 							regiment.set_status(army_group_regiment_status::embark);
@@ -6296,7 +5380,7 @@ void state::army_group_update_regiment_status(dcon::automated_army_group_id grou
 				}
 			}
 		}
-		break;
+			break;
 		case army_group_regiment_status::is_transported:
 			if(location.value >= province_definitions.first_sea_province.value) {
 				// handle disembarking:
@@ -6309,7 +5393,7 @@ void state::army_group_update_regiment_status(dcon::automated_army_group_id grou
 				//if we are at port, then we can try to disembark
 				if(fleet_location == port_to) {
 					// try to disembark the regiment here
-					auto path_army = command::can_move_army(*this, local_player_nation, army, ferry_target, false);
+					auto path_army = command::can_move_army(*this, local_player_nation, army, ferry_target);
 					if(path_army.size() > 0) {
 						command::move_army(*this, local_player_nation, army, ferry_target, false);
 						regiment.set_await_command_execution_flag(true);
@@ -6347,7 +5431,7 @@ void state::army_group_update_regiment_status(dcon::automated_army_group_id grou
 dcon::regiment_automation_data_id state::fill_province(
 	dcon::automated_army_group_id group_id,
 	dcon::province_id target,
-	std::vector<float>& regiments_expectation_ideal
+	std::vector<float> & regiments_expectation_ideal
 ) {
 	static std::vector<float> regiments_expectation_current;
 	static std::vector<float> regiments_in_candidate_army;
@@ -6421,7 +5505,7 @@ dcon::regiment_automation_data_id state::fill_province(
 	return {};
 }
 
-void state::fill_vector_of_connected_provinces(dcon::province_id p1, bool is_land, std::vector<dcon::province_id>& provinces) {
+void state::fill_vector_of_connected_provinces(dcon::province_id p1, bool is_land, std::vector<dcon::province_id> & provinces) {
 	provinces.clear();
 	if(world.province_get_nation_from_province_ownership(p1) == local_player_nation) {
 		if(is_land) {
@@ -6450,10 +5534,10 @@ struct build_queue_data {
 };
 
 void state::build_up_to_template_land(
-	macro_builder_template const& target_template,
+	macro_builder_template & target_template,
 	dcon::province_id target_province,
-	std::vector<dcon::province_id>& available_provinces,
-	std::array<uint8_t, sys::macro_builder_template::max_types>& current_distribution
+	std::vector<dcon::province_id> & available_provinces,
+	std::array<uint8_t, sys::macro_builder_template::max_types> & current_distribution
 ) {
 	// Have to queue commands [temporarily on UI side] or it may mess calculations up
 	std::vector<build_queue_data> build_queue;
@@ -6496,7 +5580,7 @@ void state::build_up_to_template_land(
 			}
 
 			auto unit_types = military_definitions.unit_base_definitions.size();
-
+			
 			for(dcon::unit_type_id::value_base_t i = 0; i < unit_types; i++) {
 				dcon::unit_type_id utid = dcon::unit_type_id(i);
 
@@ -6520,7 +5604,7 @@ void state::build_up_to_template_land(
 				if(!can_build) {
 					continue;
 				}
-
+				
 				for(int32_t j = 0; j < int32_t(remaining_to_build[i]) && j < avail; j++) {
 					build_queue.push_back(build_queue_data{ prov, pop.get_culture(), utid });
 					remaining_to_build[i]--;
@@ -6542,81 +5626,6 @@ void state::build_up_to_template_land(
 			target_province
 		);
 	}
-}
-
-// When selecting a province, clear selected armies
-void sys::state::set_selected_province(dcon::province_id prov_id) {
-	// US31AC3 If a valid province has been selected, reset selection of armies as well
-	if(prov_id && map_state.selected_province != prov_id) {
-		map_state.unhandled_province_selection = true;
-		map_state.selected_province = prov_id;
-		selected_navies.clear();
-		selected_armies.clear();
-		selected_regiments_clear(*this);
-		selected_ships_clear(*this);
-		game_state_updated.store(true, std::memory_order_release);
-	}
-	else {
-		// Otherwise - just hide the province window and province selection w/o deselecting armies
-		map_state.unhandled_province_selection = true;
-		map_state.selected_province = prov_id;
-		if(ui_state.province_window) {
-			ui_state.province_window->set_visible(*this, false);
-		}
-	}
-}
-
-void selected_regiments_add(sys::state& state, dcon::regiment_id reg) {
-	for(unsigned i = 0; i < state.selected_regiments.size(); i++) {
-		// Toggle selection
-		if(state.selected_regiments[i] == reg) {
-			state.selected_regiments[i] = dcon::regiment_id{};
-			break;
-		}
-		// Add to selection
-		if(!state.selected_regiments[i]) {
-			state.selected_regiments[i] = reg;
-			break;
-		}
-	}
-	state.game_state_updated.store(true, std::memory_order_release);
-}
-// Clear state.selected_regiments of data, maintaining fixed vector size
-void selected_regiments_clear(sys::state& state) {
-	for(unsigned i = 0; i < state.selected_regiments.size(); i++) {
-		if(state.selected_regiments[i]) {
-			state.selected_regiments[i] = dcon::regiment_id{};
-		} else {
-			break;
-		}
-	}
-	state.game_state_updated.store(true, std::memory_order_release);
-}
-// Clear state.selected_ships of data, maintaining fixed vector size
-void selected_ships_add(sys::state& state, dcon::ship_id sh) {
-	for(unsigned i = 0; i < state.selected_ships.size(); i++) {
-		// Toggle selection
-		if(state.selected_ships[i] == sh) {
-			state.selected_ships[i] = dcon::ship_id{};
-			break;
-		}
-		// Add to selection
-		if(!state.selected_ships[i]) {
-			state.selected_ships[i] = sh;
-			break;
-		}
-	}
-	state.game_state_updated.store(true, std::memory_order_release);
-}
-void selected_ships_clear(sys::state& state) {
-	for(unsigned i = 0; i < state.selected_ships.size(); i++) {
-		if(state.selected_ships[i]) {
-			state.selected_ships[i] = dcon::ship_id{};
-		} else {
-			break;
-		}
-	}
-	state.game_state_updated.store(true, std::memory_order_release);
 }
 
 } // namespace sys

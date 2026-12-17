@@ -1478,9 +1478,6 @@ TRIGGER_FUNCTION(tf_war_exhaustion_pop) {
 TRIGGER_FUNCTION(tf_blockade) {
 	return "dup central_ports @ >f32 >r dup central_blockaded @ >f32 r@ / 0.0 r> >= select " + std::to_string(read_float_from_payload(tval + 1)) + " " + compare_values(tval[0]);
 }
-TRIGGER_FUNCTION(tf_diplo_points) {
-	return "dup diplomatic_points @ " + std::to_string(read_float_from_payload(tval + 1)) + " " + compare_values(tval[0]);
-}
 TRIGGER_FUNCTION(tf_owns) {
 	return "dup " + std::to_string(trigger::payload(tval[1]).prov_id.index()) + " >province_id " + province_to_owner() + " = " + truth_inversion(tval[0]);
 }
@@ -1912,9 +1909,6 @@ TRIGGER_FUNCTION(tf_money) {
 }
 TRIGGER_FUNCTION(tf_money_province) {
 	return "dup " + province_to_owner() + "0 >commodity_id @ " + std::to_string(read_float_from_payload(tval + 1)) + " " + compare_values(tval[0]);
-}
-TRIGGER_FUNCTION(tf_suppression_points) {
-	return "dup suppression @ " + std::to_string(read_float_from_payload(tval + 1)) + " " + compare_values(tval[0]);
 }
 TRIGGER_FUNCTION(tf_lost_national) {
 	return "dup revanchism @ 1.0 swap - " + std::to_string(read_float_from_payload(tval + 1)) + " " + compare_values(tval[0]);
@@ -2912,7 +2906,7 @@ TRIGGER_FUNCTION(tf_number_of_states) {
 	return "dup owned_state_count @ >i32 " + std::to_string(tval[1]) + " " + compare_values(tval[0]);
 }
 TRIGGER_FUNCTION(tf_war_score) {
-	return "dup >index state-ptr @ avg-warscore " + std::to_string(read_float_from_payload(tval + 1)) + " " + compare_values(tval[0]);
+	return "true " + truth_inversion(tval[0]);
 }
 TRIGGER_FUNCTION(tf_is_releasable_vassal_from) {
 	return ">r >r dup " + nation_to_tag() + "is_not_releasable @ not r> swap r> swap" + truth_inversion(tval[0]);
@@ -3081,13 +3075,13 @@ TRIGGER_FUNCTION(tf_flashpoint_tension_province) {
 	return "dup state_membership @ flashpoint_tension @ " + std::to_string(read_float_from_payload(tval + 1)) + " " + compare_values(tval[0]);
 }
 TRIGGER_FUNCTION(tf_crisis_exist) {
-	return std::to_string(offsetof(sys::state, current_crisis_state)) + " state-ptr @ buf-add ptr-cast ptr(i32) @ " + std::to_string(int32_t(sys::crisis_state::inactive)) + " = " + truth_inversion(tval[0]);
+	return std::to_string(offsetof(sys::state, current_crisis)) + " state-ptr @ buf-add ptr-cast ptr(i32) @ " + std::to_string(int32_t(sys::crisis_type::none)) + " <> " + truth_inversion(tval[0]);
 }
 TRIGGER_FUNCTION(tf_is_liberation_crisis) {
-	return "state-ptr @ liberation-crisis? " + truth_inversion(tval[0]);
+	return std::to_string(offsetof(sys::state, current_crisis)) + " state-ptr @ buf-add ptr-cast ptr(i32) @ " + std::to_string(int32_t(sys::crisis_type::liberation)) + "  " + compare_values_eq(tval[0]);
 }
 TRIGGER_FUNCTION(tf_is_claim_crisis) {
-	return " false " + truth_inversion(tval[0]);
+	return std::to_string(offsetof(sys::state, current_crisis)) + " state-ptr @ buf-add ptr-cast ptr(i32) @ " + std::to_string(int32_t(sys::crisis_type::claim)) + "  " + compare_values_eq(tval[0]);
 }
 TRIGGER_FUNCTION(tf_crisis_temperature) {
 	return std::to_string(offsetof(sys::state, crisis_temperature)) + " state-ptr @ buf-add ptr-cast ptr(f32) @ " + std::to_string(read_float_from_payload(tval + 1)) + "  " + compare_values(tval[0]);
@@ -3281,12 +3275,6 @@ TRIGGER_FUNCTION(tf_relation_from_province) {
 TRIGGER_FUNCTION(tf_check_variable) {
 	return "dup " + std::to_string(trigger::payload(tval[3]).natv_id.index()) + " >national_variable_id variables @ " + std::to_string(read_float_from_payload(tval + 1)) + " " + compare_values(tval[0]);
 }
-
-TRIGGER_FUNCTION(tf_check_gamerule) {
-	return std::to_string(trigger::payload(tval[1]).gr_id.index()) + " >gamerule_id current_setting @ " + std::to_string(tval[2]) + " " + compare_values_eq(tval[0]);
-}
-
-
 TRIGGER_FUNCTION(tf_upper_house) {
 	return "dup " + std::to_string(trigger::payload(tval[3]).ideo_id.index()) + " >ideology_id upper_house @ " + std::to_string(100.0f * read_float_from_payload(tval + 1)) + " " + compare_values(tval[0]);
 }
@@ -3414,17 +3402,17 @@ TRIGGER_FUNCTION(tf_can_build_fort_in_capital_no_whole_state_no_limit) {
 TRIGGER_FUNCTION(tf_work_available_nation) {
 	return "dup " + std::to_string(demographics::to_key(ws, trigger::payload(tval[1]).popt_id).index()) + " >demographics_key demographics @ >r "
 		"dup " + std::to_string(demographics::to_employment_key(ws, trigger::payload(tval[1]).popt_id).index()) + " >demographics_key demographics @ "
-		" r> 0.4 * >= " + truth_inversion(tval[0]);
+		" r> >= " + truth_inversion(tval[0]);
 }
 TRIGGER_FUNCTION(tf_work_available_state) {
 	return "dup " + std::to_string(demographics::to_key(ws, trigger::payload(tval[1]).popt_id).index()) + " >demographics_key demographics @ >r "
 		"dup " + std::to_string(demographics::to_employment_key(ws, trigger::payload(tval[1]).popt_id).index()) + " >demographics_key demographics @ "
-		" r> 0.4 * >= " + truth_inversion(tval[0]);
+		" r> >= " + truth_inversion(tval[0]);
 }
 TRIGGER_FUNCTION(tf_work_available_province) {
 	return "dup " + std::to_string(demographics::to_key(ws, trigger::payload(tval[1]).popt_id).index()) + " >demographics_key demographics @ >r "
 		"dup " + std::to_string(demographics::to_employment_key(ws, trigger::payload(tval[1]).popt_id).index()) + " >demographics_key demographics @ "
-		" r> 0.4 * >= " + truth_inversion(tval[0]);
+		" r> >= " + truth_inversion(tval[0]);
 }
 TRIGGER_FUNCTION(tf_variable_ideology_name_nation) {
 	return "dup " + std::to_string(demographics::total.index()) + " >demographics_key demographics @ >r "

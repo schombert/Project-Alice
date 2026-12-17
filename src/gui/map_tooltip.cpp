@@ -3,13 +3,42 @@
 #include "rebels.hpp"
 #include "commands.hpp"
 #include "unit_tooltip.hpp"
-#include "economy_production.hpp"
-#include "economy_stats.hpp"
 
 namespace ui {
 
-float selected_relative_attrition_amount(sys::state& state, dcon::nation_id n, dcon::army_id current_army, const std::vector<dcon::army_id>& list, dcon::province_id prov) {
-	return military::relative_attrition_amount(state, current_army, prov, list);
+float selected_relative_attrition_amount(sys::state& state, dcon::nation_id n, std::vector<dcon::army_id>& list, dcon::province_id prov) {
+	float total_army_weight = 0.f;
+	for(auto army : list) {
+		auto ar = dcon::fatten(state.world, army);
+		if(ar.get_black_flag() == false && ar.get_is_retreating() == false && !bool(ar.get_navy_from_army_transport())) {
+			for(auto rg : ar.get_army_membership()) {
+				total_army_weight += 3.0f * rg.get_regiment().get_strength();
+			}
+		}
+	}
+	for(auto ar : state.world.province_get_army_location(prov)) {
+		if(ar.get_army().get_black_flag() == false && ar.get_army().get_is_retreating() == false && !bool(ar.get_army().get_navy_from_army_transport())) {
+			for(auto rg : ar.get_army().get_army_membership()) {
+				total_army_weight += 3.0f * rg.get_regiment().get_strength();
+			}
+		}
+	}
+	auto prov_attrition_mod = state.world.province_get_modifier_values(prov, sys::provincial_mod_offsets::attrition);
+	auto army_controller = dcon::fatten(state.world, n);
+	auto supply_limit = military::supply_limit_in_province(state, army_controller, prov);
+	auto attrition_mod = 1.0f + army_controller.get_modifier_values(sys::national_mod_offsets::land_attrition);
+	float greatest_hostile_fort = 0.0f;
+	for(auto adj : state.world.province_get_province_adjacency(prov)) {
+		if((adj.get_type() & (province::border::impassible_bit | province::border::coastal_bit)) == 0) {
+			auto other = adj.get_connected_provinces(0) != prov ? adj.get_connected_provinces(0) : adj.get_connected_provinces(1);
+			if(other.get_building_level(uint8_t(economy::province_building_type::fort)) > 0) {
+				if(military::are_at_war(state, army_controller, other.get_nation_from_province_control())) {
+					greatest_hostile_fort = std::max(greatest_hostile_fort, float(other.get_building_level(uint8_t(economy::province_building_type::fort))));
+				}
+			}
+		}
+	}
+	return total_army_weight * attrition_mod - (supply_limit + prov_attrition_mod + greatest_hostile_fort) > 0;
 }
 
 void country_name_box(sys::state& state, text::columnar_layout& contents, dcon::province_id prov) {
@@ -18,48 +47,15 @@ void country_name_box(sys::state& state, text::columnar_layout& contents, dcon::
 	auto box = text::open_layout_box(contents);
 
 	if(state.cheat_data.show_province_id_tooltip) {
-		auto provid = state.world.province_get_provid(prov);
-		auto sid = fat.get_state_membership();
-		auto sdid = fat.get_state_from_abstract_state_membership();
 		text::localised_format_box(state, contents, box, "province_id", text::substitution_map{});
 		text::add_to_layout_box(state, contents, box, std::string_view(":"));
 		text::add_space_to_layout_box(state, contents, box);
 		text::add_to_layout_box(state, contents, box, prov.index());
 		text::add_line_break_to_layout_box(state, contents, box);
-		text::localised_format_box(state, contents, box, "state_id", text::substitution_map{});
-		text::add_to_layout_box(state, contents, box, std::string_view(":"));
-		text::add_space_to_layout_box(state, contents, box);
-		text::add_to_layout_box(state, contents, box, sid.id.index());
-		text::add_line_break_to_layout_box(state, contents, box);
-		text::localised_format_box(state, contents, box, "state_definition_id", text::substitution_map{});
-		text::add_to_layout_box(state, contents, box, std::string_view(":"));
-		text::add_space_to_layout_box(state, contents, box);
-		text::add_to_layout_box(state, contents, box, sdid.id.index());
-		text::add_line_break_to_layout_box(state, contents, box);
-		text::localised_format_box(state, contents, box, "provid", text::substitution_map{});
-		text::add_to_layout_box(state, contents, box, std::string_view(":"));
-		text::add_space_to_layout_box(state, contents, box);
-		text::add_to_layout_box(state, contents, box, provid);
-		text::add_line_break_to_layout_box(state, contents, box);
-		text::localised_format_box(state, contents, box, "state", text::substitution_map{});
-		text::add_to_layout_box(state, contents, box, std::string_view(":"));
-		text::add_space_to_layout_box(state, contents, box);
-		text::add_to_layout_box(state, contents, box, sid.id);
-		text::add_line_break_to_layout_box(state, contents, box);
-		text::localised_format_box(state, contents, box, "state_definition", text::substitution_map{});
-		text::add_to_layout_box(state, contents, box, std::string_view(":"));
-		text::add_space_to_layout_box(state, contents, box);
-		text::add_to_layout_box(state, contents, box, sdid.id);
-		text::add_line_break_to_layout_box(state, contents, box);
 		text::localised_format_box(state, contents, box, "nation_tag", text::substitution_map{});
 		text::add_to_layout_box(state, contents, box, std::string_view(":"));
 		text::add_space_to_layout_box(state, contents, box);
 		text::add_to_layout_box(state, contents, box, nations::int_to_tag(owner.get_identity_from_identity_holder().get_identifying_int()));
-		text::add_line_break_to_layout_box(state, contents, box);
-		text::localised_format_box(state, contents, box, "nation_id", text::substitution_map{});
-		text::add_to_layout_box(state, contents, box, std::string_view(":"));
-		text::add_space_to_layout_box(state, contents, box);
-		text::add_to_layout_box(state, contents, box, owner.id.value);
 		text::add_line_break_to_layout_box(state, contents, box);
 		text::localised_format_box(state, contents, box, "province_sorting_distance", text::substitution_map{});
 		text::add_to_layout_box(state, contents, box, std::string_view(":"));
@@ -97,7 +93,7 @@ void country_name_box(sys::state& state, text::columnar_layout& contents, dcon::
 			text::add_to_substitution_map(sub, text::variable_type::n, int64_t(amounts.type1));
 			text::add_to_substitution_map(sub, text::variable_type::x, int64_t(amounts.type2));
 			text::add_to_substitution_map(sub, text::variable_type::y, int64_t(amounts.type3));
-			text::add_to_substitution_map(sub, text::variable_type::val, text::fp_percentage_two_places{ selected_relative_attrition_amount(state, state.local_player_nation, a , state.selected_armies, prov) });
+			text::add_to_substitution_map(sub, text::variable_type::val, text::fp_two_places{ selected_relative_attrition_amount(state, state.local_player_nation, state.selected_armies, prov) });
 			auto resolved = text::resolve_string_substitution(state, "alice_unit_relative_attrition", sub);
 			box = text::open_layout_box(contents);
 			text::add_unparsed_text_to_layout_box(state, contents, box, resolved);
@@ -106,11 +102,10 @@ void country_name_box(sys::state& state, text::columnar_layout& contents, dcon::
 			auto army = dcon::fatten(state.world, a);
 			auto path = command::calculate_army_path(state, state.local_player_nation, a, army.get_location_from_army_location(), prov);
 			auto curprov = army.get_army_location().get_location().id;
-			auto current_path = army.get_path();
 
-			if (path.empty()) { /* No available route */ }
+			if (path.size() == 0) { /* No available route */ }
 
-			else if(army.get_arrival_time() && army.get_path().size() > 0 && *(army.get_path().end() - 1) == prov) {
+			else if(army.get_arrival_time() && *(army.get_path().end()) == prov) {
 				sub = text::substitution_map{};
 				text::add_to_substitution_map(sub, text::variable_type::date, army.get_arrival_time());
 				resolved = " " + text::resolve_string_substitution(state, "unit_arrival_time_text", sub);
@@ -118,29 +113,11 @@ void country_name_box(sys::state& state, text::columnar_layout& contents, dcon::
 			}
 			else {
 				auto dt = state.current_date;
-				auto army_path = army.get_path();
-				// if the first province on the actual unit path is the same as the calculated route, use the arrival time for a more accurate estimate
-				if(army.get_path().size() > 0 && *(army.get_path().end() - 1) == path.back()) {
-					dt += (army.get_arrival_time().to_raw_value() - state.current_date.to_raw_value());
-					float extra_days = army.get_unused_travel_days();
-					curprov = path.back();
-					for(auto iterator = path.rbegin() + 1; iterator != path.rend(); iterator++) {
-						auto provonpath = *iterator;
-						military::update_movement_arrival_days(state, provonpath, curprov, army.id, extra_days, dt);
-						curprov = provonpath;
-					}
 
+				for(const auto provonpath : path) {
+					dt += military::movement_time_from_to(state, a, curprov, provonpath);
+					curprov = provonpath;
 				}
-				else {
-					float extra_days = 0.0f;
-					for(auto iterator = path.rbegin(); iterator != path.rend(); iterator++) {
-						auto provonpath = *iterator;
-						military::update_movement_arrival_days(state, provonpath, curprov, army.id, extra_days, dt);
-						curprov = provonpath;
-					}
-				}
-
-				
 
 				sub = text::substitution_map{};
 				text::add_to_substitution_map(sub, text::variable_type::date, dt);
@@ -189,9 +166,9 @@ void country_name_box(sys::state& state, text::columnar_layout& contents, dcon::
 
 				// Navy arrival time tooltip
 				// Zero arrival time to current province
-				if(prov == curprov || path.empty()) {
+				if(prov == curprov) {
 				}
-				else if(navy.get_arrival_time() && navy.get_path().size() > 0 && *(navy.get_path().end() - 1) == prov) {
+				else if(navy.get_arrival_time() && *(navy.get_path().end()) == prov) {
 					sub = text::substitution_map{};
 					text::add_to_substitution_map(sub, text::variable_type::date, navy.get_arrival_time());
 					auto resolved = " " + text::resolve_string_substitution(state, "unit_arrival_time_text", sub);
@@ -199,29 +176,10 @@ void country_name_box(sys::state& state, text::columnar_layout& contents, dcon::
 				} else {
 					auto dt = state.current_date;
 
-					// if the first province on the actual unit path is the same as the calculated route, use the arrival time for a more accurate estimate
-					if(navy.get_path().size() > 0 && *(navy.get_path().end() - 1) == path.back()) {
-						dt += (navy.get_arrival_time().to_raw_value() - state.current_date.to_raw_value());
-						float extra_days = navy.get_unused_travel_days();
-						curprov = path.back();
-						for(auto iterator = path.rbegin() + 1; iterator != path.rend(); iterator++) {
-							auto provonpath = *iterator;
-							military::update_movement_arrival_days(state, provonpath, curprov, navy.id, extra_days, dt);
-
-							curprov = provonpath;
-						}
-
+					for(const auto provonpath : path) {
+						dt += military::movement_time_from_to(state, n, curprov, provonpath);
+						curprov = provonpath;
 					}
-					else {
-						float extra_days = 0.0f;
-						for(auto iterator = path.rbegin(); iterator != path.rend(); iterator++) {
-							auto provonpath = *iterator;
-							military::update_movement_arrival_days(state, provonpath, curprov, navy.id, extra_days, dt);
-							curprov = provonpath;
-						}
-					}
-
-					
 
 					sub = text::substitution_map{};
 					text::add_to_substitution_map(sub, text::variable_type::date, dt);
@@ -238,40 +196,6 @@ void country_name_box(sys::state& state, text::columnar_layout& contents, dcon::
 				}
 
 				text::close_layout_box(contents, box);
-			}
-		}
-		// use caching to avoid calling "closest_naval_range_port_with_distance" on every update as it could be computationally expensive
-		static ankerl::unordered_dense::map<dcon::province_id, military::naval_range_display_data, sys::province_hash> cached_naval_range_distances{};
-		// only show ship supply range information if the province is sea, and the selected navies are controlled by the player
-		if(prov.index() >= state.province_definitions.first_sea_province.index() && state.world.navy_get_controller_from_navy_control( state.selected_navies.front()) == state.local_player_nation) {
-			if(province::province_is_deep_waters(state, prov)) {
-				text::add_line(state, contents, "alice_supply_range_deep_waters");
-			}
-			else if(province::sea_province_is_adjacent_to_accessible_coast(state, prov, state.local_player_nation)) {
-				text::add_line(state, contents, "alice_supply_range_friendly_port");
-			}
-			else {
-
-				auto iterator = cached_naval_range_distances.find(prov);
-				military::naval_range_display_data values{};
-				// check if there is a cached value already, and if it is not out-of-date
-				if(iterator != cached_naval_range_distances.end() && iterator->second.timestamp == state.current_date) {
-					values = iterator->second;
-				}
-				else {
-					values = military::closest_naval_range_port_with_distance(state, prov, state.local_player_nation);
-					cached_naval_range_distances.insert_or_assign(prov, values);
-				}
-				if(bool(values.closest_port) && values.distance <= state.defines.supply_range * ( 1.0f + state.world.nation_get_modifier_values(state.local_player_nation, sys::national_mod_offsets::supply_range))) {
-					text::add_line(state, contents, "alice_ship_in_supply_range", text::variable_type::x, text::produce_simple_string(state, state.world.province_get_name(values.closest_port)));
-				}
-				else if(!bool(values.closest_port)) {
-					text::add_line(state, contents, "alice_ship_supply_range_unreachable");
-				}
-				else {
-					text::add_line(state, contents, "alice_ship_not_in_supply_range", text::variable_type::x, text::produce_simple_string(state, state.world.province_get_name(values.closest_port)));
-				}
-				text::add_line(state, contents, "alice_supply_range_distance", text::variable_type::x, text::fp_two_places{values.distance }, text::variable_type::y, text::fp_two_places{ state.defines.supply_range * (1.0f + state.world.nation_get_modifier_values(state.local_player_nation, sys::national_mod_offsets::supply_range)) });
 			}
 		}
 	}
@@ -454,7 +378,7 @@ void admin_map_tt_box(sys::state& state, text::columnar_layout& contents, dcon::
 
 	if(prov.value < state.province_definitions.first_sea_province.value) {
 		auto box = text::open_layout_box(contents);
-		text::localised_single_sub_box(state, contents, box, std::string_view("provinceview_admin"), text::variable_type::value, text::fp_one_place{ state.world.province_get_control_ratio(prov) * 100.0f });
+		text::localised_single_sub_box(state, contents, box, std::string_view("provinceview_admin"), text::variable_type::value, text::fp_one_place{ province::state_admin_efficiency(state, fat.get_state_membership().id) * 100.0f });
 		text::close_layout_box(contents, box);
 		if(fat.get_crime()) {
 			text::add_line_break_to_layout(state, contents);
@@ -1132,27 +1056,24 @@ void factory_map_tt_box(sys::state& state, text::columnar_layout& contents, dcon
 		text::localised_single_sub_box(state, contents, box, std::string_view("mapmode_tooltip_factory_count"), text::variable_type::state, text::get_province_state_name(state, prov));
 
 		std::vector<dcon::factory_fat_id> factories;
-		float totallevels = 0;
-		for(auto f : state.world.province_get_factory_location(prov)) {
-			factories.push_back(f.get_factory());
-			totallevels += economy::get_factory_level(state, f.get_factory());
+		for(auto m : fat.get_state_from_abstract_state_membership().get_abstract_state_membership()) {
+			auto p = m.get_province();
+			if(p.get_nation_from_province_ownership() == fat.get_nation_from_province_ownership()) {
+				for(auto f : p.get_factory_location()) {
+					factories.push_back(f.get_factory());
+				}
+			}
 		}
-		std::sort(factories.begin(), factories.end(), [&](auto a, auto b) {return economy::get_factory_level(state, a) > economy::get_factory_level(state, b); });
+		std::sort(factories.begin(), factories.end(), [&](auto a, auto b) {return a.get_level() > b.get_level(); });
 
 		text::add_to_layout_box(state, contents, box, text::prettify(int64_t(factories.size())), text::text_color::yellow);
-
-		text::add_line_break_to_layout_box(state, contents, box);
-
-		text::localised_format_box(state, contents, box, std::string_view("mapmode_tooltip_factory_size"));
-		text::add_to_layout_box(state, contents, box, text::format_float(totallevels, 2), text::text_color::yellow);
-
 		for(size_t i = 0; i < factories.size(); i++) {
 			text::add_line_break_to_layout_box(state, contents, box);
 			text::add_space_to_layout_box(state, contents, box);
 			text::add_to_layout_box(state, contents, box, factories[i].get_building_type().get_name(), text::text_color::yellow);
 			text::add_space_to_layout_box(state, contents, box);
 			text::add_to_layout_box(state, contents, box, std::string_view("("), text::text_color::white);
-			text::add_to_layout_box(state, contents, box, text::format_float(economy::get_factory_level(state, factories[i]), 2), text::text_color::white);
+			text::add_to_layout_box(state, contents, box, factories[i].get_level(),text::text_color::white);
 			text::add_to_layout_box(state, contents, box, std::string_view(")"), text::text_color::white);
 		}
 
@@ -1254,41 +1175,22 @@ void players_map_tt_box(sys::state& state, text::columnar_layout& contents, dcon
 		if(n) {
 			auto box = text::open_layout_box(contents);
 			text::substitution_map sub;
-			if(state.network_mode == sys::network_mode_type::single_player) {
-				if(state.world.nation_get_is_player_controlled(n)) {
-					if(n == state.local_player_nation) {
-						text::localised_format_box(state, contents, box, std::string_view("mapmode_tooltip_34_you_sp"), sub);
-					}
-					else {
-						text::localised_format_box(state, contents, box, std::string_view("mapmode_tooltip_34_no_ai"), sub);
-					}
-				}
-				else {
-					text::localised_format_box(state, contents, box, std::string_view("mapmode_tooltip_34_ai"), sub);
-				}
-			}
-			else {
-				auto players = network::find_country_players(state, n);
 
-				for(auto player : players) {
-					sub.clear();
-					auto player_name = sys::player_name{ state.world.mp_player_get_nickname(player) }.to_string_view();
-					text::add_to_substitution_map(sub, text::variable_type::x, player_name);
-					if(state.world.mp_player_get_nickname(player) == state.network_state.nickname.data) {
-						text::localised_format_box(state, contents, box, std::string_view("mapmode_tooltip_34_you"), sub);
-					} else {
-						text::localised_format_box(state, contents, box, std::string_view("mapmode_tooltip_34"), sub);
-					}
-					text::add_line_break_to_layout_box(state, contents, box);
+			auto p = network::find_country_player(state, n);
+			auto nickname = state.world.mp_player_get_nickname(p);
+			text::add_to_substitution_map(sub, text::variable_type::x, sys::player_name{nickname }.to_string_view());
+			if(n == state.local_player_nation) {
+				if(state.network_mode == sys::network_mode_type::single_player) {
+					text::localised_format_box(state, contents, box, std::string_view("mapmode_tooltip_34_you_sp"), sub);
+				} else {
+					text::localised_format_box(state, contents, box, std::string_view("mapmode_tooltip_34_you"), sub);
 				}
-				if(players.empty()) {
-					if(state.world.nation_get_is_player_controlled(n)) {
-						text::localised_format_box(state, contents, box, std::string_view("mapmode_tooltip_34_no_ai"), sub);
-					} else {
-						text::localised_format_box(state, contents, box, std::string_view("mapmode_tooltip_34_ai"), sub);
-					}
-				}
-			}	
+			} else if(state.world.nation_get_is_player_controlled(n)) {
+				text::localised_format_box(state, contents, box, std::string_view("mapmode_tooltip_34"), sub);
+			}
+			if(!state.world.nation_get_is_player_controlled(n)) {
+				text::localised_format_box(state, contents, box, std::string_view("mapmode_tooltip_34_ai"), sub);
+			}
 			text::close_layout_box(contents, box);
 		}
 	}
@@ -1543,9 +1445,6 @@ void populate_map_tooltip(sys::state& state, text::columnar_layout& contents, dc
 		terrain_map_tt_box(state, contents, prov);
 		break;
 	case map_mode::mode::state_select:
-		political_map_tt_box(state, contents, prov);
-		break;
-	case map_mode::mode::nation_identity_select:
 		political_map_tt_box(state, contents, prov);
 		break;
 	case map_mode::mode::political:

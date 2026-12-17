@@ -2,7 +2,6 @@
 
 #include "container_types.hpp"
 #include "dcon_generated.hpp"
-#include "commands.hpp"
 
 namespace economy {
 
@@ -88,13 +87,10 @@ inline std::string_view province_building_type_get_level_text(economy::province_
 }
 
 // base subsistence
-inline constexpr float subsistence_factor = 5.0f;
+inline constexpr float subsistence_factor = 15.0f;
 inline constexpr float subsistence_score_life = 30.0f;
-//inline constexpr float subsistence_score_everyday = 30.0f;
-inline constexpr float subsistence_score_total = subsistence_score_life;// +subsistence_score_everyday;
-
-//local merchants take a cut from most local monetary operations
-inline constexpr float local_market_cut_baseline = 0.01f;
+inline constexpr float subsistence_score_everyday = 30.0f;
+inline constexpr float subsistence_score_total = subsistence_score_life + subsistence_score_everyday;
 
 struct global_economy_state {
 	building_information building_definitions[max_building_types];
@@ -111,51 +107,224 @@ static_assert(sizeof(global_economy_state) ==
 enum class worker_effect : uint8_t { none = 0, input, output, throughput };
 
 template<typename T>
-auto desired_needs_spending([[maybe_unused]] sys::state const& state, [[maybe_unused]] T pop_indices) {
+auto desired_needs_spending(sys::state const& state, T pop_indices) {
 	// TODO: gather pop types, extract cached needs sum, etc etc
 	return 0.0f;
 }
 
 constexpr inline dcon::commodity_id money(0);
 
-// move to defines later
-inline constexpr float payouts_spending_multiplier = 10.f;
-
 inline constexpr float production_scale_delta = 0.1f;
 inline constexpr float factory_closed_threshold = 0.0001f;
 inline constexpr uint32_t price_history_length = 256;
 inline constexpr uint32_t gdp_history_length = 128;
-inline constexpr float production_throughput_multiplier = 1.15f; // for the sake of machine tools
-
-// stockpile related things:
+inline constexpr float rgo_owners_cut = 0.05f;
+inline constexpr float price_speed_mod = 0.0001f;
+inline constexpr float price_rigging = 0.015f;
 inline constexpr float stockpile_to_supply = 0.1f;
-inline constexpr float stockpile_spoilage = 0.02f;
-inline constexpr float stockpile_expected_spending_per_commodity = 1'000.f;
-inline constexpr float market_savings_target = 1'000'000.f;
-inline constexpr float trade_transaction_soft_limit = 1'000.f;
-
-
-
-// greed drives incomes of corresponding pops up
-// while making life worse on average
-// profit cuts change distribution of incomes
-inline constexpr float aristocrats_greed = 0.2f;
-inline constexpr float artisans_greed = 0.3f;
-inline constexpr float labor_greed_life = 0.05f;
-inline constexpr float labor_greed_everyday = 0.f;
-inline constexpr float capitalists_greed = 0.3f;
+inline constexpr float production_throughput_multiplier = 3.f;
 
 void presimulate(sys::state& state);
 void sanity_check(sys::state& state);
 
+float price(
+	sys::state& state,
+	dcon::state_instance_id s,
+	dcon::commodity_id c
+);
+float price(
+	sys::state& state,
+	dcon::nation_id s,
+	dcon::commodity_id c
+);
+float price(
+	sys::state& state,
+	dcon::commodity_id c
+);
+ve::fp_vector price(
+	sys::state& state,
+	ve::tagged_vector<dcon::market_id> s,
+	dcon::commodity_id c
+);
+float price(
+	sys::state& state,
+	dcon::market_id s,
+	dcon::commodity_id c
+);
 
-float subsistence_max_pseudoemployment(sys::state& state, dcon::province_id p);
-float factory_total_employment_score(sys::state const& state, dcon::factory_id f);
+float supply(
+	sys::state& state,
+	dcon::market_id s,
+	dcon::commodity_id c
+);
+float supply(
+	sys::state& state,
+	dcon::nation_id s,
+	dcon::commodity_id c
+);
+float supply(
+	sys::state& state,
+	dcon::commodity_id c
+);
 
+float demand(
+	sys::state& state,
+	dcon::market_id s,
+	dcon::commodity_id c
+);
+float demand(
+	sys::state& state,
+	dcon::nation_id s,
+	dcon::commodity_id c
+);
+float demand(
+	sys::state& state,
+	dcon::commodity_id c
+);
+
+float consumption(
+	sys::state& state,
+	dcon::market_id s,
+	dcon::commodity_id c
+);
+float consumption(
+	sys::state& state,
+	dcon::nation_id s,
+	dcon::commodity_id c
+);
+float consumption(
+	sys::state& state,
+	dcon::commodity_id c
+);
+
+float demand_satisfaction(
+	sys::state& state,
+	dcon::market_id s,
+	dcon::commodity_id c
+);
+float demand_satisfaction(
+	sys::state& state,
+	dcon::nation_id s,
+	dcon::commodity_id c
+);
+float demand_satisfaction(
+	sys::state& state,
+	dcon::commodity_id c
+);
+
+float market_pool (
+	sys::state& state,
+	dcon::market_id s,
+	dcon::commodity_id c
+);
+float market_pool(
+	sys::state& state,
+	dcon::nation_id s,
+	dcon::commodity_id c
+);
+float market_pool(
+	sys::state& state,
+	dcon::commodity_id c
+);
+
+float export_volume(
+	sys::state& state,
+	dcon::market_id s,
+	dcon::commodity_id c
+);
+float export_volume(
+	sys::state& state,
+	dcon::nation_id s,
+	dcon::commodity_id c
+);
+
+float domestic_trade_volume(
+	sys::state& state,
+	dcon::nation_id s,
+	dcon::commodity_id c
+);
+
+struct nation_enriched_float {
+	float value;
+	dcon::nation_id nation;
+};
+
+struct trade_volume_data_detailed {
+	float volume;
+	dcon::commodity_id commodity;
+	nation_enriched_float targets[5];
+};
+
+trade_volume_data_detailed export_volume_detailed(
+	sys::state& state,
+	dcon::nation_id s,
+	dcon::commodity_id c
+);
+
+float import_volume(
+	sys::state& state,
+	dcon::market_id s,
+	dcon::commodity_id c
+);
+float import_volume(
+	sys::state& state,
+	dcon::nation_id s,
+	dcon::commodity_id c
+);
+trade_volume_data_detailed import_volume_detailed(
+	sys::state& state,
+	dcon::nation_id s,
+	dcon::commodity_id c
+);
+
+float average_capitalists_luxury_cost(
+	sys::state& state,
+	dcon::nation_id s
+);
+
+float commodity_daily_production_amount(sys::state& state, dcon::commodity_id c);
+
+float effective_tariff_rate(sys::state& state, dcon::nation_id n);
+
+float rgo_effective_size(sys::state const& state, dcon::nation_id n, dcon::province_id p, dcon::commodity_id c);
+float rgo_total_effective_size(sys::state& state, dcon::nation_id n, dcon::province_id p);
+float rgo_total_employment(sys::state& state, dcon::nation_id n, dcon::province_id p);
+float rgo_full_production_quantity(sys::state const& state, dcon::nation_id n, dcon::province_id p, dcon::commodity_id c);
+float rgo_max_employment(sys::state & state, dcon::nation_id n, dcon::province_id p, dcon::commodity_id c);
+float rgo_total_max_employment(sys::state& state, dcon::nation_id n, dcon::province_id p);
+
+float subsistence_max_pseudoemployment(sys::state& state, dcon::nation_id n, dcon::province_id p);
+
+float factory_max_employment(sys::state const& state, dcon::factory_id f);
+
+bool has_factory(sys::state const& state, dcon::state_instance_id si);
 bool has_building(sys::state const& state, dcon::state_instance_id si, dcon::factory_type_id fac);
 bool is_bankrupt_debtor_to(sys::state& state, dcon::nation_id debt_holder, dcon::nation_id debtor);
 
+//factories
+
+// monetary values
+
+float factory_min_input_available(sys::state& state, dcon::market_id m, dcon::factory_type_fat_id fac_type);
+float factory_input_total_cost(sys::state& state, dcon::market_id m, dcon::factory_type_fat_id fac_type);
+float factory_min_e_input_available(sys::state& state, dcon::market_id m, dcon::factory_type_fat_id fac_type);
+float factory_e_input_total_cost(sys::state& state, dcon::market_id m, dcon::factory_type_fat_id fac_type);
+
+// abstract modifiers
+
+float factory_input_multiplier(sys::state& state, dcon::factory_fat_id fac, dcon::nation_id n, dcon::province_id p, dcon::state_instance_id s);
+float factory_throughput_multiplier(sys::state& state, dcon::factory_type_fat_id fac_type, dcon::nation_id n, dcon::province_id p, dcon::state_instance_id s);
+float factory_output_multiplier(sys::state& state, dcon::factory_fat_id fac, dcon::nation_id n, dcon::province_id p);
+
+float factory_desired_raw_profit(dcon::factory_fat_id fac, float spendings);
+
+float factory_max_production_scale(sys::state& state, dcon::factory_fat_id fac, float mobilization_impact, bool occupied);
+float factory_total_employment(sys::state const& state, dcon::factory_id f);
+float factory_primary_employment(sys::state const& state, dcon::factory_id f);
+float factory_secondary_employment(sys::state const& state, dcon::factory_id f);
+
 // misc
+
 int32_t factory_priority(sys::state const& state, dcon::factory_id f);
 void set_factory_priority(sys::state& state, dcon::factory_id f, int32_t priority);
 bool factory_is_profitable(sys::state const& state, dcon::factory_id f);
@@ -163,41 +332,90 @@ bool factory_is_profitable(sys::state const& state, dcon::factory_id f);
 bool nation_is_constructing_factories(sys::state& state, dcon::nation_id n);
 bool nation_has_closed_factories(sys::state& state, dcon::nation_id n);
 
-dcon::unilateral_relationship_id nation_gives_free_trade_rights(sys::state& state, dcon::nation_id source, dcon::nation_id target);
-dcon::unilateral_relationship_id nation_gives_direct_free_trade_rights(sys::state& state, dcon::nation_id source, dcon::nation_id target);
-
 void initialize(sys::state& state);
 void regenerate_unsaved_values(sys::state& state);
 
 float pop_min_wage_factor(sys::state& state, dcon::nation_id n);
 float farmer_min_wage(sys::state& state, dcon::market_id m, float min_wage_factor);
 float laborer_min_wage(sys::state& state, dcon::market_id m, float min_wage_factor);
+float factory_min_wage(sys::state& state, dcon::market_id m, dcon::state_instance_id s, float min_wage_factor);
 
+struct rgo_workers_breakdown {
+	float paid_workers;
+	float slaves;
+	float total;
+};
+
+rgo_workers_breakdown rgo_relevant_population(sys::state& state, dcon::province_id p, dcon::nation_id n);
+
+float rgo_desired_worker_norm_profit(
+	sys::state& state,
+	dcon::province_id p,
+	dcon::market_id m,
+	dcon::nation_id n,
+	float min_wage,
+	float total_relevant_population
+);
+float rgo_expected_worker_norm_profit(
+	sys::state& state,
+	dcon::province_id p,
+	dcon::market_id m,
+	dcon::nation_id n,
+	dcon::commodity_id c
+);
+
+float factory_type_output_cost(
+	sys::state& state,
+	dcon::nation_id n,
+	dcon::market_id m,
+	dcon::factory_type_id factory_type
+);
+float factory_type_input_cost(
+	sys::state& state,
+	dcon::nation_id n,
+	dcon::market_id m,
+	dcon::factory_type_id factory_type
+);
+
+float factory_type_build_cost(sys::state& state, dcon::nation_id n, dcon::market_id m, dcon::factory_type_id factory_type);
+
+void update_rgo_employment(sys::state& state);
+void update_factory_employment(sys::state& state);
 void daily_update(sys::state& state, bool presimulation, float presimulation_stage);
 void resolve_constructions(sys::state& state);
 
-std::vector<dcon::factory_type_id> commodity_get_factory_types_as_output(sys::state const& state, dcon::commodity_id output_good);
+ve::fp_vector base_artisan_profit(
+	sys::state& state,
+	ve::tagged_vector<dcon::market_id> markets,
+	ve::tagged_vector<dcon::nation_id> nations,
+	dcon::commodity_id c
+);
+float base_artisan_profit(
+	sys::state& state,
+	dcon::market_id market,
+	dcon::commodity_id c
+);
 
+float stockpile_commodity_daily_increase(sys::state& state, dcon::commodity_id c, dcon::nation_id n);
+float global_market_commodity_daily_increase(sys::state& state, dcon::commodity_id c);
 float government_consumption(sys::state& state, dcon::nation_id n, dcon::commodity_id c);
+float nation_factory_consumption(sys::state& state, dcon::nation_id n, dcon::commodity_id c);
 float nation_pop_consumption(sys::state& state, dcon::nation_id n, dcon::commodity_id c);
 float nation_total_imports(sys::state& state, dcon::nation_id n);
+float pop_income(sys::state& state, dcon::pop_id p);
 
 float estimate_gold_income(sys::state& state, dcon::nation_id n);
-float estimate_tariff_import_income(sys::state& state, dcon::nation_id n);
-float estimate_tariff_export_income(sys::state& state, dcon::nation_id n);
+float estimate_tariff_income(sys::state& state, dcon::nation_id n);
 float estimate_social_spending(sys::state& state, dcon::nation_id n);
-float estimate_education_spending(sys::state& state, dcon::nation_id n);
 float estimate_pop_payouts_by_income_type(sys::state& state, dcon::nation_id n, culture::income_type in);
+float estimate_tax_income_by_strata(sys::state& state, dcon::nation_id n, culture::pop_strata ps);
 float estimate_subsidy_spending(sys::state& state, dcon::nation_id n);
 float estimate_diplomatic_balance(sys::state& state, dcon::nation_id n);
-float estimate_diplomatic_income(sys::state& state, dcon::nation_id n);
-float estimate_diplomatic_expenses(sys::state& state, dcon::nation_id n);
-float estimate_max_domestic_investment(sys::state& state, dcon::nation_id n);
-float estimate_current_domestic_investment(sys::state& state, dcon::nation_id n);
+float estimate_domestic_investment(sys::state& state, dcon::nation_id n);
 
 float estimate_land_spending(sys::state& state, dcon::nation_id n);
 float estimate_naval_spending(sys::state& state, dcon::nation_id n);
-float estimate_private_construction_spendings(sys::state& state, dcon::nation_id nid);
+float estimate_construction_spending(sys::state& state, dcon::nation_id n);
 float estimate_war_subsidies_spending(sys::state& state, dcon::nation_id n);
 float estimate_reparations_spending(sys::state& state, dcon::nation_id n);
 float estimate_war_subsidies_income(sys::state& state, dcon::nation_id n);
@@ -205,33 +423,9 @@ float estimate_reparations_income(sys::state& state, dcon::nation_id n);
 float estimate_overseas_penalty_spending(sys::state& state, dcon::nation_id n);
 float estimate_stockpile_filling_spending(sys::state& state, dcon::nation_id n);
 
-struct full_construction_factory {
-	float cost = 0.0f;
-	dcon::nation_id nation;
-	dcon::province_id province;
-	bool is_pop_project = false;
-	bool is_upgrade = false;
-	dcon::factory_type_id type;
-};
-
-struct full_construction_province {
-	float cost = 0.0f;
-	dcon::nation_id nation;
-	dcon::province_id province;
-	bool is_pop_project = false;
-	province_building_type type = province_building_type::railroad;
-};
-
-std::vector<full_construction_factory> estimate_private_investment_upgrade(sys::state& state, dcon::nation_id nid, float est_private_const_spending);
-std::vector<full_construction_factory> estimate_private_investment_construct(sys::state& state, dcon::nation_id nid, bool craved, float est_private_const_spending, bool& potential_target_exists);
-std::vector<full_construction_province> estimate_private_investment_province(sys::state& state, dcon::nation_id nid, float est_private_const_spending);
-
 // NOTE: used to estimate how much you will pay if you were to subsidize a particular nation,
 // *not* how much you are paying at the moment
 float estimate_war_subsidies(sys::state& state, dcon::nation_fat_id target, dcon::nation_fat_id source);
-
-float estimate_subject_payments_paid(sys::state& state, dcon::nation_id n);
-float estimate_subject_payments_received(sys::state& state, dcon::nation_id o);
 
 float estimate_daily_income(sys::state& state, dcon::nation_id n);
 
@@ -251,19 +445,11 @@ struct new_factory {
 struct upgraded_factory {
 	float progress = 0.0f;
 	dcon::factory_type_id type;
-	dcon::factory_type_id target_type;
 };
 
-// Represents one type of employment of a building
-struct employment_record {
-	int32_t employment_type;
-	float target_employment;
-	float satisfaction;
-	float actual_employment;
-};
-// descides the divisor for the army demand from reinforcements. It is set to 28 to spread out the reinforcement demand over 28 days, as reinforce ticks only happen once a month
-constexpr inline float unit_reinforcement_demand_divisor = 28.0f;
-
+bool state_contains_constructed_factory(sys::state& state, dcon::state_instance_id si, dcon::factory_type_id ft);
+bool state_contains_factory(sys::state& state, dcon::state_instance_id s, dcon::factory_type_id ft);
+int32_t state_factory_count(sys::state& state, dcon::state_instance_id sid, dcon::nation_id n);
 float unit_construction_progress(sys::state& state, dcon::province_land_construction_id c);
 float unit_construction_progress(sys::state& state, dcon::province_naval_construction_id c);
 void try_add_factory_to_state(sys::state& state, dcon::state_instance_id s, dcon::factory_type_id t);
@@ -274,6 +460,9 @@ int32_t previous_price_record_index(sys::state& state);
 int32_t most_recent_gdp_record_index(sys::state& state);
 int32_t previous_gdp_record_index(sys::state& state);
 
+float gdp_adjusted(sys::state& state, dcon::nation_id n);
+float gdp_adjusted(sys::state& state, dcon::market_id n);
+
 void prune_factories(sys::state& state); // get rid of closed factories in full states
 void go_bankrupt(sys::state& state, dcon::nation_id n);
 dcon::modifier_id get_province_selector_modifier(sys::state& state);
@@ -283,17 +472,6 @@ bool can_take_loans(sys::state& state, dcon::nation_id n);
 float interest_payment(sys::state& state, dcon::nation_id n);
 float max_loan(sys::state& state, dcon::nation_id n);
 
-float estimate_investment_pool_daily_loss(sys::state& state, dcon::nation_id n);
+commodity_production_type get_commodity_production_type(sys::state& state, dcon::commodity_id c);
 
-bool get_commodity_uses_potentials(sys::state& state, dcon::commodity_id c);
-float calculate_province_factory_limit(sys::state& state, dcon::province_id pid, dcon::commodity_id c);
-float calculate_state_factory_limit(sys::state& state, dcon::state_instance_id sid, dcon::commodity_id c);
-float calculate_nation_factory_limit(sys::state& state, dcon::nation_id nid, dcon::commodity_id c);
-
-bool do_resource_potentials_allow_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::factory_type_id type);
-bool do_resource_potentials_allow_upgrade(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::factory_type_id type);
-bool do_resource_potentials_allow_refit(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::factory_type_id from, dcon::factory_type_id refit_target);
-
-command::budget_settings_data budget_minimums(sys::state& state, dcon::nation_id n);
-command::budget_settings_data budget_maximums(sys::state& state, dcon::nation_id n);
 } // namespace economy
