@@ -5353,5 +5353,25 @@ guiTypes = {
 			format = right
 		}
     }
+
+	checkboxType = {
+		name = "run_conference_checkbox"
+		position = { x = 347 y = 471 }
+		quadTextureSprite = "GFX_checkbox_default"
+		extends = "DeclareWarDialog"
+	}
+
+	instantTextBoxType = {
+		name = "run_conferences_text"
+		position = { x = 340 y = 474 }
+		textureFile = ""
+		font = "vic_18"
+		borderSize = { x = 0 y = 0 }
+		text = "DIPLO_RUN_CONFERENCE"
+		maxWidth = 200
+		maxHeight = 20
+		format = centre
+		extends = "DeclareWarDialog"
+	}
     
 }

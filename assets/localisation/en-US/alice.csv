@@ -1286,3 +1286,5 @@ volume;Volume
 desired_volume; Desired Volume
 max_throughput;Max volume
 trade_margin;Profit%
+DIPLO_RUN_CONFERENCE;Run a conference
+crisis_add_wargoal;Add this goal to the conference

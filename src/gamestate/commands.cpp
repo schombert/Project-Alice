@@ -254,6 +254,31 @@ bool can_give_war_subsidies(sys::state& state, dcon::nation_id source, dcon::nat
 		return state.world.nation_get_diplomatic_points(source) >= state.defines.warsubsidy_diplomatic_cost; // Enough diplomatic points
 	return true;
 }
+
+void execute_add_wargoal_to_crisis(sys::state& state, dcon::nation_id source, new_war_goal_data const& data) {
+	if(!can_add_wargoal_to_crisis(state, source, data.target, data.cb_type, data.cb_state, data.cb_tag, data.cb_secondary_nation))
+		return;
+
+	bool supports_attacker = source == state.primary_crisis_attacker;
+	if(source != state.primary_crisis_attacker && source != state.primary_crisis_defender) {
+		for(auto const& participant : state.crisis_participants) {
+			if(!participant.id)
+				break;
+			if(participant.id == source) {
+				supports_attacker = participant.supports_attacker;
+				break;
+			}
+		}
+	}
+	auto& goals = supports_attacker ? state.crisis_attacker_wargoals : state.crisis_defender_wargoals;
+	nations::crisis_add_wargoal(goals, military::full_wg{
+		source, data.target, data.cb_secondary_nation, data.cb_tag, data.cb_state, data.cb_type
+	});
+
+	auto infamy = military::crisis_cb_addition_infamy_cost(state, data.cb_type, source, data.target);
+	state.world.nation_get_infamy(source) += infamy * state.defines.crisis_wargoal_infamy_mult;
+	state.world.nation_get_diplomatic_points(source) -= 1.0f;
+}
 void execute_give_war_subsidies(sys::state& state, dcon::nation_id source, dcon::nation_id target) {
 	nations::adjust_relationship(state, source, target, state.defines.warsubsidy_relation_on_accept);
 	state.world.nation_get_diplomatic_points(source) -= state.defines.warsubsidy_diplomatic_cost;
@@ -2605,7 +2630,7 @@ void execute_cancel_alliance(sys::state& state, dcon::nation_id source, dcon::na
 }
 
 void declare_war(sys::state& state, dcon::nation_id source, dcon::nation_id target, dcon::cb_type_id primary_cb,
-		dcon::state_definition_id cb_state, dcon::national_identity_id cb_tag, dcon::nation_id cb_secondary_nation, bool call_attacker_allies) {
+		dcon::state_definition_id cb_state, dcon::national_identity_id cb_tag, dcon::nation_id cb_secondary_nation, bool call_attacker_allies, bool run_conference) {
 
 	payload p;
 	memset(&p, 0, sizeof(payload));
@@ -2617,11 +2642,17 @@ void declare_war(sys::state& state, dcon::nation_id source, dcon::nation_id targ
 	p.data.new_war.cb_tag = cb_tag;
 	p.data.new_war.cb_secondary_nation = cb_secondary_nation;
 	p.data.new_war.call_attacker_allies = call_attacker_allies;
+	p.data.new_war.run_conference = run_conference;
 	add_to_command_queue(state, p);
 }
 
 bool can_declare_war(sys::state& state, dcon::nation_id source, dcon::nation_id target, dcon::cb_type_id primary_cb,
-		dcon::state_definition_id cb_state, dcon::national_identity_id cb_tag, dcon::nation_id cb_secondary_nation) {
+		dcon::state_definition_id cb_state, dcon::national_identity_id cb_tag, dcon::nation_id cb_secondary_nation, bool run_conference) {
+	if(run_conference && state.current_crisis_mode != sys::crisis_mode::inactive)
+		return false;
+	if(run_conference && state.great_nations.size() < 2)
+		return false;
+
 	dcon::nation_id real_target = target;
 
 	auto target_ol_rel = state.world.nation_get_overlord_as_subject(target);
@@ -2658,7 +2689,10 @@ bool can_declare_war(sys::state& state, dcon::nation_id source, dcon::nation_id 
 }
 
 void execute_declare_war(sys::state& state, dcon::nation_id source, dcon::nation_id target, dcon::cb_type_id primary_cb,
-		dcon::state_definition_id cb_state, dcon::national_identity_id cb_tag, dcon::nation_id cb_secondary_nation, bool call_attacker_allies) {
+		dcon::state_definition_id cb_state, dcon::national_identity_id cb_tag, dcon::nation_id cb_secondary_nation, bool call_attacker_allies, bool run_conference) {
+	if(run_conference && (state.current_crisis_mode != sys::crisis_mode::inactive || state.great_nations.size() < 2))
+		return;
+
 	state.world.nation_get_diplomatic_points(source) -= state.defines.declarewar_diplomatic_cost;
 	nations::adjust_relationship(state, source, target, state.defines.declarewar_relation_on_accept);
 
@@ -2682,6 +2716,9 @@ void execute_declare_war(sys::state& state, dcon::nation_id source, dcon::nation
 				pop_demographics::set_militancy(state, pop.get_pop().id, std::min(mil + cb_militancy, 10.0f));
 			}
 		}
+	} else if((state.world.cb_type_get_type_bits(primary_cb) &
+			(military::cb_flag::always | military::cb_flag::is_not_constructing_cb)) == 0) {
+		state.world.nation_get_infamy(source) += military::war_declaration_infamy_cost(state, primary_cb, source, target);
 	}
 
 	// remove used cb
@@ -2693,10 +2730,45 @@ void execute_declare_war(sys::state& state, dcon::nation_id source, dcon::nation
 		}
 	}
 
-	auto war = military::create_war(state, source, target, primary_cb, cb_state, cb_tag, cb_secondary_nation);
-	military::call_defender_allies(state, war);
-	if(call_attacker_allies) {
-		military::call_attacker_allies(state, war);
+	if(run_conference) {
+		nations::cleanup_crisis(state);
+		state.current_crisis = sys::crisis_type::wargoals;
+		nations::crisis_add_wargoal(state.crisis_attacker_wargoals, military::full_wg{
+			source, target, cb_secondary_nation, cb_tag, cb_state, primary_cb
+		});
+		state.crisis_temperature = 0.0f;
+		if(state.world.nation_get_is_great_power(target))
+			state.primary_crisis_defender = target;
+		if(state.world.nation_get_is_great_power(source))
+			state.primary_crisis_attacker = source;
+
+		notification::post(state, notification::message{
+			[st = cb_state](sys::state& state, text::layout_base& contents) {
+				text::add_line(state, contents, "msg_new_crisis_1", text::variable_type::x, st);
+			},
+			"msg_new_crisis_title",
+			state.local_player_nation, dcon::nation_id{}, dcon::nation_id{},
+			sys::message_base_type::crisis_starts
+		});
+
+		state.last_crisis_end_date = state.current_date;
+		if(!state.primary_crisis_attacker) {
+			state.current_crisis_mode = sys::crisis_mode::finding_attacker;
+			state.crisis_last_checked_gp = state.great_nations[0].nation != state.primary_crisis_defender ? 0 : 1;
+			nations::ask_to_attack_in_crisis(state, state.great_nations[state.crisis_last_checked_gp].nation);
+		} else if(!state.primary_crisis_defender) {
+			state.current_crisis_mode = sys::crisis_mode::finding_defender;
+			state.crisis_last_checked_gp = state.great_nations[0].nation != state.primary_crisis_attacker ? 0 : 1;
+			nations::ask_to_defend_in_crisis(state, state.great_nations[state.crisis_last_checked_gp].nation);
+		} else {
+			state.current_crisis_mode = sys::crisis_mode::finding_defender;
+		}
+	} else {
+		auto war = military::create_war(state, source, target, primary_cb, cb_state, cb_tag, cb_secondary_nation);
+		military::call_defender_allies(state, war);
+		if(call_attacker_allies) {
+			military::call_attacker_allies(state, war);
+		}
 	}
 }
 
@@ -2891,7 +2963,7 @@ void execute_start_crisis_peace_offer(sys::state& state, dcon::nation_id source,
 			new_wg.set_target_nation(state.world.state_instance_get_nation_from_state_ownership(state.crisis_state));
 			new_wg.set_type(state.military_definitions.crisis_liberate);
 		}
-	} else { // colonial
+	} else if(state.current_crisis == sys::crisis_type::colonial) {
 		auto colonizers = state.world.state_definition_get_colonization(state.crisis_colony);
 
 		if((colonizers.end() - colonizers.begin()) >= 2) {
@@ -3016,29 +3088,45 @@ bool can_add_to_crisis_peace_offer(sys::state& state, dcon::nation_id source, dc
 	if(war)
 		return false;
 
-	bool found = [&]() {
-		for(auto& par : state.crisis_participants) {
-			if(!par.id) {
-				return false; // not in crisis
-			}
-			if(par.id == wargoal_from) {
-				if(cb_state == par.joined_with_offer.wargoal_state && cb_tag == par.joined_with_offer.wargoal_tag &&
-						cb_secondary_nation == par.joined_with_offer.wargoal_secondary_nation && target == par.joined_with_offer.target &&
-						primary_cb == par.joined_with_offer.wargoal_type)
+	bool found = false;
+	if(state.current_crisis == sys::crisis_type::wargoals) {
+		bool include_attacker_goals = (source == state.primary_crisis_attacker) != state.world.peace_offer_get_is_concession(pending);
+		auto const& goals = include_attacker_goals ? state.crisis_attacker_wargoals : state.crisis_defender_wargoals;
+		auto matches = [&](std::vector<military::full_wg> const& goals) {
+			for(auto const& goal : goals) {
+				if(!goal.cb)
+					break;
+				if(goal.added_by == wargoal_from && goal.target_nation == target && goal.cb == primary_cb && goal.state == cb_state &&
+						goal.wg_tag == cb_tag && goal.secondary_nation == cb_secondary_nation)
 					return true;
-				else
-					return false;
 			}
-		}
-		return false;
+			return false;
+		};
+		found = matches(goals);
+	} else {
+		found = [&]() {
+			for(auto& par : state.crisis_participants) {
+				if(!par.id)
+					return false;
+				if(par.id == wargoal_from)
+					return cb_state == par.joined_with_offer.wargoal_state && cb_tag == par.joined_with_offer.wargoal_tag &&
+							cb_secondary_nation == par.joined_with_offer.wargoal_secondary_nation && target == par.joined_with_offer.target &&
+							primary_cb == par.joined_with_offer.wargoal_type;
+			}
+			return false;
 		}();
+	}
 
 		if(!found)
 			return false;
 
 		// no duplicates
 		for(auto wg : state.world.peace_offer_get_peace_offer_item(pending)) {
-			if(wg.get_wargoal().get_added_by() == wargoal_from)
+			if(wg.get_wargoal().get_added_by() == wargoal_from &&
+					(state.current_crisis != sys::crisis_type::wargoals ||
+							(wg.get_wargoal().get_target_nation() == target && wg.get_wargoal().get_type() == primary_cb &&
+							wg.get_wargoal().get_associated_state() == cb_state && wg.get_wargoal().get_associated_tag() == cb_tag &&
+							wg.get_wargoal().get_secondary_nation() == cb_secondary_nation)))
 				return false;
 		}
 
@@ -3124,6 +3212,85 @@ void execute_send_peace_offer(sys::state& state, dcon::nation_id source) {
 
 		diplomatic_message::post(state, m);
 	}
+}
+
+void add_wargoal_to_crisis(sys::state& state, dcon::nation_id source, dcon::nation_id target, dcon::cb_type_id cb_type,
+		dcon::state_definition_id cb_state, dcon::national_identity_id cb_tag, dcon::nation_id cb_secondary_nation) {
+	payload p;
+	memset(&p, 0, sizeof(payload));
+	p.type = command_type::add_wargoal_to_crisis;
+	p.source = source;
+	p.data.new_war_goal.target = target;
+	p.data.new_war_goal.cb_type = cb_type;
+	p.data.new_war_goal.cb_state = cb_state;
+	p.data.new_war_goal.cb_tag = cb_tag;
+	p.data.new_war_goal.cb_secondary_nation = cb_secondary_nation;
+	add_to_command_queue(state, p);
+}
+
+bool can_add_wargoal_to_crisis(sys::state& state, dcon::nation_id source, dcon::nation_id target, dcon::cb_type_id cb_type,
+		dcon::state_definition_id cb_state, dcon::national_identity_id cb_tag, dcon::nation_id cb_secondary_nation) {
+	if(state.current_crisis != sys::crisis_type::wargoals || state.current_crisis_mode != sys::crisis_mode::heating_up ||
+			!source || !target || source == target)
+		return false;
+	if(state.world.nation_get_is_player_controlled(source) && state.world.nation_get_diplomatic_points(source) < 1.0f)
+		return false;
+
+	bool source_supports_attacker = false;
+	bool source_is_committed = source == state.primary_crisis_attacker || source == state.primary_crisis_defender;
+	if(source == state.primary_crisis_attacker) {
+		source_supports_attacker = true;
+	} else if(source != state.primary_crisis_defender) {
+		for(auto const& participant : state.crisis_participants) {
+			if(!participant.id)
+				break;
+			if(participant.id == source && !participant.merely_interested) {
+				source_supports_attacker = participant.supports_attacker;
+				source_is_committed = true;
+				break;
+			}
+		}
+	}
+	if(!source_is_committed)
+		return false;
+
+	bool target_is_committed = target == state.primary_crisis_attacker || target == state.primary_crisis_defender;
+	if(target == state.primary_crisis_attacker || target == state.primary_crisis_defender) {
+		if((target == state.primary_crisis_attacker) == source_supports_attacker)
+			return false;
+	} else {
+		for(auto const& participant : state.crisis_participants) {
+			if(!participant.id)
+				break;
+			if(participant.id == target && !participant.merely_interested) {
+				target_is_committed = true;
+				if(participant.supports_attacker == source_supports_attacker)
+					return false;
+				break;
+			}
+		}
+	}
+	if(!target_is_committed)
+		return false;
+
+	auto cb_bits = state.world.cb_type_get_type_bits(cb_type);
+	if((cb_bits & military::cb_flag::always) == 0 && (cb_bits & military::cb_flag::is_not_constructing_cb) != 0)
+		return false;
+	if(!military::cb_instance_conditions_satisfied(state, source, target, cb_type, cb_state, cb_tag, cb_secondary_nation))
+		return false;
+
+	auto const& goals = source_supports_attacker ? state.crisis_attacker_wargoals : state.crisis_defender_wargoals;
+	bool has_empty_slot = false;
+	for(auto const& goal : goals) {
+		if(!goal.cb) {
+			has_empty_slot = true;
+			break;
+		}
+		if(goal.added_by == source && goal.target_nation == target && goal.secondary_nation == cb_secondary_nation &&
+				goal.wg_tag == cb_tag && goal.state == cb_state && goal.cb == cb_type)
+			return false;
+	}
+	return has_empty_slot;
 }
 
 void send_crisis_peace_offer(sys::state& state, dcon::nation_id source) {
@@ -4357,6 +4524,22 @@ bool can_invite_to_crisis(sys::state& state, dcon::nation_id source, dcon::natio
 		}
 	}
 
+	if(state.current_crisis == sys::crisis_type::wargoals) {
+		auto const& goals = source == state.primary_crisis_attacker ? state.crisis_attacker_wargoals : state.crisis_defender_wargoals;
+		bool has_empty_slot = false;
+		for(auto const& goal : goals) {
+			if(!goal.cb) {
+				has_empty_slot = true;
+				break;
+			}
+			if(goal.state == cb_state && goal.wg_tag == cb_tag && goal.secondary_nation == cb_secondary_nation &&
+					goal.target_nation == target)
+				return false;
+		}
+		if(!has_empty_slot)
+			return false;
+	}
+
 	auto cb_type = state.world.cb_type_get_type_bits(primary_cb);
 	if((cb_type & military::cb_flag::always) == 0 && (cb_type & military::cb_flag::is_not_constructing_cb) != 0)
 		return false;
@@ -5090,7 +5273,11 @@ bool can_perform_command(sys::state& state, payload& c) {
 
 	case command_type::declare_war:
 		return can_declare_war(state, c.source, c.data.new_war.target, c.data.new_war.primary_cb, c.data.new_war.cb_state,
-				c.data.new_war.cb_tag, c.data.new_war.cb_secondary_nation);
+				c.data.new_war.cb_tag, c.data.new_war.cb_secondary_nation, c.data.new_war.run_conference);
+
+	case command_type::add_wargoal_to_crisis:
+		return can_add_wargoal_to_crisis(state, c.source, c.data.new_war_goal.target, c.data.new_war_goal.cb_type,
+				c.data.new_war_goal.cb_state, c.data.new_war_goal.cb_tag, c.data.new_war_goal.cb_secondary_nation);
 
 	case command_type::add_war_goal:
 		return can_add_war_goal(state, c.source, c.data.new_war_goal.war, c.data.new_war_goal.target, c.data.new_war_goal.cb_type,
@@ -5444,7 +5631,10 @@ void execute_command(sys::state& state, payload& c) {
 		break;
 	case command_type::declare_war:
 		execute_declare_war(state, c.source, c.data.new_war.target, c.data.new_war.primary_cb, c.data.new_war.cb_state,
-				c.data.new_war.cb_tag, c.data.new_war.cb_secondary_nation, c.data.new_war.call_attacker_allies);
+				c.data.new_war.cb_tag, c.data.new_war.cb_secondary_nation, c.data.new_war.call_attacker_allies, c.data.new_war.run_conference);
+		break;
+	case command_type::add_wargoal_to_crisis:
+		execute_add_wargoal_to_crisis(state, c.source, c.data.new_war_goal);
 		break;
 	case command_type::add_war_goal:
 		execute_add_war_goal(state, c.source, c.data.new_war_goal.war, c.data.new_war_goal.target, c.data.new_war_goal.cb_type,

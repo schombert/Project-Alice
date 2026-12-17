@@ -30,6 +30,7 @@ enum class diplomacy_action : uint8_t {
 	crisis_support,
 	add_wargoal,
 	state_transfer,
+	crisis_add_wargoal,
 };
 
 enum class gp_choice_actions {
@@ -1277,6 +1278,8 @@ class diplomacy_action_dialog_agree_button : public generic_settable_element<but
 			return false;
 		case diplomacy_action::add_wargoal:
 			return false;
+		case diplomacy_action::crisis_add_wargoal:
+			return false;
 		case diplomacy_action::state_transfer:
 			return false;
 		}
@@ -1353,6 +1356,8 @@ public:
 		case diplomacy_action::crisis_support:
 			break;
 		case diplomacy_action::add_wargoal:
+			break;
+		case diplomacy_action::crisis_add_wargoal:
 			break;
 		case diplomacy_action::state_transfer:
 			break;

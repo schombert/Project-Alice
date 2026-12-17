@@ -141,6 +141,18 @@ bool can_accept_crisis_offer(sys::state& state, dcon::nation_id from, dcon::nati
 
 	if(to == offer.target || from == offer.target)
 		return false;
+	if(state.current_crisis == sys::crisis_type::wargoals) {
+		auto const& goals = from == state.primary_crisis_attacker ? state.crisis_attacker_wargoals : state.crisis_defender_wargoals;
+		bool has_empty_slot = false;
+		for(auto const& goal : goals) {
+			if(!goal.cb) {
+				has_empty_slot = true;
+				break;
+			}
+		}
+		if(!has_empty_slot)
+			return false;
+	}
 
 	// to must be merely interested participant
 	for(auto& par : state.crisis_participants) {
@@ -194,6 +206,12 @@ void add_to_crisis_with_offer(sys::state& state, dcon::nation_id from, dcon::nat
 			par.merely_interested = false;
 			par.supports_attacker = (from == state.primary_crisis_attacker);
 			par.joined_with_offer = offer;
+			if(state.current_crisis == sys::crisis_type::wargoals) {
+				auto& goals = par.supports_attacker ? state.crisis_attacker_wargoals : state.crisis_defender_wargoals;
+				nations::crisis_add_wargoal(goals, military::full_wg{
+					to, offer.target, offer.wargoal_secondary_nation, offer.wargoal_tag, offer.wargoal_state, offer.wargoal_type
+				});
+			}
 			break;
 		}
 	}
@@ -215,7 +233,24 @@ bool can_accept_crisis_peace_offer(sys::state& state, dcon::nation_id from, dcon
 
 	// check: all goals in offer are part of the crisis
 	for(auto wg : state.world.peace_offer_get_peace_offer_item(peace)) {
-		bool found = [&]() {
+		bool found = false;
+		if(state.current_crisis == sys::crisis_type::wargoals) {
+			bool include_attacker_goals = (from == state.primary_crisis_attacker) != state.world.peace_offer_get_is_concession(peace);
+			auto const& goals = include_attacker_goals ? state.crisis_attacker_wargoals : state.crisis_defender_wargoals;
+			auto matches = [&](std::vector<military::full_wg> const& goals) {
+				for(auto const& goal : goals) {
+					if(!goal.cb)
+						break;
+					if(goal.added_by == wg.get_wargoal().get_added_by() && goal.target_nation == wg.get_wargoal().get_target_nation() &&
+							goal.secondary_nation == wg.get_wargoal().get_secondary_nation() && goal.wg_tag == wg.get_wargoal().get_associated_tag() &&
+							goal.state == wg.get_wargoal().get_associated_state() && goal.cb == wg.get_wargoal().get_type())
+						return true;
+				}
+				return false;
+			};
+			found = matches(goals);
+		} else {
+			found = [&]() {
 			for(auto& par : state.crisis_participants) {
 				if(!par.id) {
 					return false; // not in crisis
@@ -232,9 +267,10 @@ bool can_accept_crisis_peace_offer(sys::state& state, dcon::nation_id from, dcon
 				}
 			}
 			return false;
-		}();
+			}();
+		}
 
-		if(!found) {
+		if(!found && state.current_crisis != sys::crisis_type::wargoals) {
 			if(wg.get_wargoal().get_added_by() == state.primary_crisis_attacker) {
 				if(state.current_crisis == sys::crisis_type::colonial) {
 					auto colonizers = state.world.state_definition_get_colonization(state.crisis_colony);

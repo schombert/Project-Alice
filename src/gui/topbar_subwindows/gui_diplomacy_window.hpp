@@ -784,6 +784,45 @@ public:
 			return;
 
 		disabled = true;
+		if(state.current_crisis == sys::crisis_type::wargoals && state.current_crisis_mode == sys::crisis_mode::heating_up) {
+			if(content == state.local_player_nation || !nations::is_committed_in_crisis(state, state.local_player_nation) ||
+					state.world.nation_get_diplomatic_points(state.local_player_nation) < 1.0f)
+				return;
+
+			bool opposing_participant = false;
+			bool player_supports_attacker = state.local_player_nation == state.primary_crisis_attacker;
+			for(auto const& participant : state.crisis_participants) {
+				if(!participant.id)
+					break;
+				if(participant.id == state.local_player_nation)
+					player_supports_attacker = participant.supports_attacker;
+			}
+			if(content == state.primary_crisis_attacker || content == state.primary_crisis_defender) {
+				opposing_participant = (content == state.primary_crisis_attacker) != player_supports_attacker;
+			} else {
+				for(auto const& participant : state.crisis_participants) {
+					if(!participant.id)
+					break;
+					if(participant.id == content && !participant.merely_interested &&
+							participant.supports_attacker != player_supports_attacker) {
+						opposing_participant = true;
+						break;
+					}
+				}
+			}
+			if(!opposing_participant)
+				return;
+
+			for(auto cb_type : state.world.in_cb_type) {
+				auto bits = state.world.cb_type_get_type_bits(cb_type);
+				if(((bits & military::cb_flag::always) != 0 || (bits & military::cb_flag::is_not_constructing_cb) == 0) &&
+						military::cb_conditions_satisfied(state, state.local_player_nation, content, cb_type)) {
+					disabled = false;
+					return;
+				}
+			}
+			return;
+		}
 		if(state.cheat_data.always_allow_wargoals) {
 			disabled = false;
 			return;
@@ -848,7 +887,8 @@ public:
 	}
 
 	void button_action(sys::state& state) noexcept override {
-		send(state, parent, diplomacy_action::add_wargoal);
+		send(state, parent, state.current_crisis == sys::crisis_type::wargoals
+				? diplomacy_action::crisis_add_wargoal : diplomacy_action::add_wargoal);
 	}
 
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
@@ -2476,6 +2516,7 @@ public:
 				break;
 			case diplomacy_action::declare_war:
 			case diplomacy_action::add_wargoal:
+			case diplomacy_action::crisis_add_wargoal:
 				declare_war_win->set_visible(state, false);
 				declare_war_win->reset_window(state);
 				declare_war_win->set_visible(state, true);

@@ -16,6 +16,8 @@ public:
 	bool show = false;
 
 	dcon::national_identity_id get_current_nation(sys::state& state) noexcept override {
+		if(state.current_crisis == sys::crisis_type::wargoals && !state.crisis_attacker_wargoals.empty())
+			return state.world.nation_get_identity_from_identity_holder(state.crisis_attacker_wargoals.front().added_by);
 		if(state.current_crisis == sys::crisis_type::colonial) {
 			auto colonizers = state.world.state_definition_get_colonization(state.crisis_colony);
 			if(colonizers.begin() != colonizers.end()) {
@@ -40,6 +42,8 @@ public:
 			}
 		} else if(state.current_crisis == sys::crisis_type::liberation) {
 			show = state.crisis_liberation_tag != state.world.nation_get_identity_from_identity_holder(state.primary_crisis_attacker);
+		} else if(state.current_crisis == sys::crisis_type::wargoals && !state.crisis_attacker_wargoals.empty()) {
+			show = state.crisis_attacker_wargoals.front().added_by != state.primary_crisis_attacker;
 		}
 	}
 
@@ -232,7 +236,13 @@ public:
 	void on_update(sys::state& state) noexcept override {
 		row_contents.clear();
 
-		if(state.current_crisis == sys::crisis_type::colonial) {
+		if(state.current_crisis == sys::crisis_type::wargoals) {
+			for(auto const& goal : state.crisis_attacker_wargoals) {
+				if(!goal.cb)
+					break;
+				row_contents.push_back(goal);
+			}
+		} else if(state.current_crisis == sys::crisis_type::colonial) {
 			auto colonizers = state.world.state_definition_get_colonization(state.crisis_colony);
 			if(colonizers.end() - colonizers.begin() >= 2) {
 				auto def_colonizer = (*(colonizers.begin() + 1)).get_colonizer();
@@ -258,7 +268,7 @@ public:
 			});
 		}
 
-		for(auto& par : state.crisis_participants) {
+		if(state.current_crisis != sys::crisis_type::wargoals) for(auto& par : state.crisis_participants) {
 			if(!par.id) {
 				break;
 			}
@@ -316,6 +326,8 @@ public:
 	bool show = false;
 
 	dcon::national_identity_id get_current_nation(sys::state& state) noexcept override {
+		if(state.current_crisis == sys::crisis_type::wargoals && !state.crisis_attacker_wargoals.empty())
+			return state.world.nation_get_identity_from_identity_holder(state.crisis_attacker_wargoals.front().target_nation);
 		if(state.current_crisis == sys::crisis_type::colonial) {
 			auto colonizers = state.world.state_definition_get_colonization(state.crisis_colony);
 			if(colonizers.end() - colonizers.begin() >= 2) {
@@ -340,6 +352,8 @@ public:
 			}
 		} else if(state.current_crisis == sys::crisis_type::liberation) {
 			show = state.world.state_instance_get_nation_from_state_ownership(state.crisis_state) != state.primary_crisis_defender;
+		} else if(state.current_crisis == sys::crisis_type::wargoals && !state.crisis_attacker_wargoals.empty()) {
+			show = state.crisis_attacker_wargoals.front().target_nation != state.primary_crisis_defender;
 		}
 	}
 
@@ -398,7 +412,13 @@ public:
 	void on_update(sys::state& state) noexcept override {
 		row_contents.clear();
 
-		if(state.current_crisis == sys::crisis_type::colonial) {
+		if(state.current_crisis == sys::crisis_type::wargoals) {
+			for(auto const& goal : state.crisis_defender_wargoals) {
+				if(!goal.cb)
+					break;
+				row_contents.push_back(goal);
+			}
+		} else if(state.current_crisis == sys::crisis_type::colonial) {
 			auto colonizers = state.world.state_definition_get_colonization(state.crisis_colony);
 			if(colonizers.end() - colonizers.begin() >= 2) {
 				auto def_colonizer = (*(colonizers.begin() + 1)).get_colonizer();
@@ -417,7 +437,7 @@ public:
 			
 		}
 
-		for(auto& par : state.crisis_participants) {
+		if(state.current_crisis != sys::crisis_type::wargoals) for(auto& par : state.crisis_participants) {
 			if(!par.id) {
 				break;
 			}
@@ -470,6 +490,12 @@ public:
 			set_text(state, text::produce_simple_string(state, dcon::fatten(state.world, state.crisis_colony).get_name()));
 		} else if(state.current_crisis == sys::crisis_type::liberation) {
 			set_text(state, text::produce_simple_string(state, dcon::fatten(state.world, state.crisis_state).get_definition().get_name()));
+		} else if(state.current_crisis == sys::crisis_type::wargoals && !state.crisis_attacker_wargoals.empty()) {
+			auto const& goal = state.crisis_attacker_wargoals.front();
+			if(goal.state)
+				set_text(state, text::produce_simple_string(state, dcon::fatten(state.world, goal.state).get_name()));
+			else
+				set_text(state, text::produce_simple_string(state, dcon::fatten(state.world, goal.cb).get_name()));
 		} else {
 			
 		}

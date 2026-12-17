@@ -1473,7 +1473,25 @@ void take_reforms(sys::state& state) {
 
 bool will_be_crisis_primary_attacker(sys::state& state, dcon::nation_id n) {
 
-	if(state.current_crisis == sys::crisis_type::colonial) {
+	if(state.current_crisis == sys::crisis_type::wargoals && !state.crisis_attacker_wargoals.empty()) {
+		auto const& goal = state.crisis_attacker_wargoals.front();
+		auto state_owner = goal.target_nation;
+		auto liberated = goal.added_by;
+
+		if(state_owner == n)
+			return false;
+		if(liberated == n)
+			return true;
+		if(state.world.nation_get_in_sphere_of(state_owner) == n || nations::are_allied(state, n, state_owner))
+			return false;
+		if(state.world.nation_get_ai_rival(n) == state_owner)
+			return true;
+		if(state.world.nation_get_in_sphere_of(state_owner) && state.world.nation_get_ai_rival(n) == state.world.nation_get_in_sphere_of(state_owner))
+			return true;
+		if(state.world.nation_get_in_sphere_of(liberated) == n || nations::are_allied(state, n, liberated))
+			return true;
+		return state.primary_crisis_defender && state.world.nation_get_ai_rival(n) == state.primary_crisis_defender;
+	} else if(state.current_crisis == sys::crisis_type::colonial) {
 		auto colonizers = state.world.state_definition_get_colonization(state.crisis_colony);
 		if(colonizers.end() - colonizers.begin() < 2)
 			return false;
@@ -1513,7 +1531,25 @@ bool will_be_crisis_primary_attacker(sys::state& state, dcon::nation_id n) {
 	}
 }
 bool will_be_crisis_primary_defender(sys::state& state, dcon::nation_id n) {
-	if(state.current_crisis == sys::crisis_type::colonial) {
+	if(state.current_crisis == sys::crisis_type::wargoals && !state.crisis_attacker_wargoals.empty()) {
+		auto const& goal = state.crisis_attacker_wargoals.front();
+		auto state_owner = goal.target_nation;
+		auto liberated = goal.added_by;
+
+		if(state_owner == n)
+			return false;
+		if(liberated == n)
+			return true;
+		if(state.world.nation_get_in_sphere_of(liberated) == n || nations::are_allied(state, n, liberated))
+			return false;
+		if(state.world.nation_get_ai_rival(n) == liberated)
+			return true;
+		if(state.world.nation_get_in_sphere_of(liberated) && state.world.nation_get_ai_rival(n) == state.world.nation_get_in_sphere_of(liberated))
+			return true;
+		if(state.world.nation_get_in_sphere_of(state_owner) == n || nations::are_allied(state, n, state_owner))
+			return true;
+		return state.primary_crisis_attacker && state.world.nation_get_ai_rival(n) == state.primary_crisis_attacker;
+	} else if(state.current_crisis == sys::crisis_type::colonial) {
 		auto colonizers = state.world.state_definition_get_colonization(state.crisis_colony);
 		if(colonizers.end() - colonizers.begin() < 2)
 			return false;
@@ -1576,6 +1612,9 @@ crisis_str estimate_crisis_str(sys::state& state) {
 	} else if(state.current_crisis == sys::crisis_type::liberation) {
 		secondary_defender = state.world.state_instance_get_nation_from_state_ownership(state.crisis_state);
 		secondary_attacker = state.world.national_identity_get_nation_from_identity_holder(state.crisis_liberation_tag);
+	} else if(state.current_crisis == sys::crisis_type::wargoals && !state.crisis_attacker_wargoals.empty()) {
+		secondary_attacker = state.crisis_attacker_wargoals.front().added_by;
+		secondary_defender = state.crisis_attacker_wargoals.front().target_nation;
 	}
 
 	if(secondary_attacker && secondary_attacker != state.primary_crisis_attacker) {
@@ -1691,7 +1730,27 @@ void state_target_list(std::vector<dcon::state_instance_id>& result, sys::state&
 }
 
 void update_crisis_leaders(sys::state& state) {
-	if(state.crisis_temperature > 0.75f) { // make peace offer
+	bool is_conference = state.current_crisis == sys::crisis_type::wargoals;
+	auto add_conference_goals_to_offer = [&](dcon::nation_id proposer, bool is_concession, dcon::peace_offer_id offer) {
+		bool include_attacker_goals = (proposer == state.primary_crisis_attacker) != is_concession;
+		auto const& goals = include_attacker_goals ? state.crisis_attacker_wargoals : state.crisis_defender_wargoals;
+		for(auto const& goal : goals) {
+			if(!goal.cb)
+				break;
+			assert(command::can_add_to_crisis_peace_offer(state, proposer, goal.added_by, goal.target_nation,
+					goal.cb, goal.state, goal.wg_tag, goal.secondary_nation));
+			auto item = fatten(state.world, state.world.create_wargoal());
+			item.set_peace_offer_from_peace_offer_item(offer);
+			item.set_added_by(goal.added_by);
+			item.set_associated_state(goal.state);
+			item.set_associated_tag(goal.wg_tag);
+			item.set_secondary_nation(goal.secondary_nation);
+			item.set_target_nation(goal.target_nation);
+			item.set_type(goal.cb);
+		}
+	};
+
+	if((is_conference && state.crisis_temperature > 75.0f) || (!is_conference && state.crisis_temperature > 0.75f)) { // make peace offer
 		auto str_est = estimate_crisis_str(state);
 
 		bool defender_victory = str_est.attacker < str_est.defender * 0.66f;
@@ -1699,7 +1758,9 @@ void update_crisis_leaders(sys::state& state) {
 			assert(command::can_start_crisis_peace_offer(state, state.primary_crisis_attacker, defender_victory));
 			command::execute_start_crisis_peace_offer(state, state.primary_crisis_attacker, defender_victory);
 			auto pending = state.world.nation_get_peace_offer_from_pending_peace_offer(state.primary_crisis_attacker);
-			for(auto& par : state.crisis_participants) {
+			if(state.current_crisis == sys::crisis_type::wargoals) {
+				add_conference_goals_to_offer(state.primary_crisis_attacker, defender_victory, pending);
+			} else for(auto& par : state.crisis_participants) {
 				if(!par.id)
 					break;
 				bool side_ood = defender_victory ? !par.supports_attacker : par.supports_attacker;
@@ -1721,7 +1782,9 @@ void update_crisis_leaders(sys::state& state) {
 			assert(command::can_start_crisis_peace_offer(state, state.primary_crisis_defender, !defender_victory));
 			command::execute_start_crisis_peace_offer(state, state.primary_crisis_defender, !defender_victory);
 			auto pending = state.world.nation_get_peace_offer_from_pending_peace_offer(state.primary_crisis_defender);
-			for(auto& par : state.crisis_participants) {
+			if(state.current_crisis == sys::crisis_type::wargoals) {
+				add_conference_goals_to_offer(state.primary_crisis_defender, !defender_victory, pending);
+			} else for(auto& par : state.crisis_participants) {
 				if(!par.id)
 					break;
 				bool side_ood = !defender_victory ? par.supports_attacker : !par.supports_attacker;
@@ -1740,7 +1803,7 @@ void update_crisis_leaders(sys::state& state) {
 			assert(command::can_send_crisis_peace_offer(state, state.primary_crisis_defender));
 			command::execute_send_crisis_peace_offer(state, state.primary_crisis_defender);
 		}
-	} else if(state.crisis_temperature > 0.2f) { // recruit nations
+	} else if((is_conference && state.crisis_temperature > 20.0f) || (!is_conference && state.crisis_temperature > 0.2f)) { // recruit nations
 		auto str_est = estimate_crisis_str(state);
 		if(str_est.attacker < str_est.defender && state.world.nation_get_is_player_controlled(state.primary_crisis_attacker) == false) {
 			for(auto& par : state.crisis_participants) {
@@ -1904,6 +1967,8 @@ bool will_accept_crisis_peace_offer(sys::state& state, dcon::nation_id to, bool 
 
 		if(!is_concession)
 			return false;
+		if(state.current_crisis == sys::crisis_type::wargoals)
+			return !missing_wg;
 
 		dcon::nation_id attacker = state.primary_crisis_attacker;
 		if(state.current_crisis == sys::crisis_type::colonial) {
@@ -1949,6 +2014,26 @@ bool will_accept_crisis_peace_offer(sys::state& state, dcon::nation_id to, dcon:
 		if(!state.world.peace_offer_get_is_concession(peace))
 			return false;
 
+		auto contains_goal = [&](military::full_wg const& goal) {
+			for(auto item : state.world.peace_offer_get_peace_offer_item(peace)) {
+				auto wg = item.get_wargoal();
+				if(wg.get_added_by() == goal.added_by && wg.get_target_nation() == goal.target_nation &&
+						wg.get_type() == goal.cb && wg.get_associated_state() == goal.state &&
+						wg.get_associated_tag() == goal.wg_tag && wg.get_secondary_nation() == goal.secondary_nation)
+					return true;
+			}
+			return false;
+		};
+		if(state.current_crisis == sys::crisis_type::wargoals) {
+			for(auto const& goal : state.crisis_attacker_wargoals) {
+				if(!goal.cb)
+					break;
+				if(!contains_goal(goal))
+					return false;
+			}
+			return true;
+		}
+
 		dcon::nation_id attacker = state.primary_crisis_attacker;
 		if(state.current_crisis == sys::crisis_type::colonial) {
 			auto colonizers = state.world.state_definition_get_colonization(state.crisis_colony);
@@ -1991,6 +2076,25 @@ bool will_accept_crisis_peace_offer(sys::state& state, dcon::nation_id to, dcon:
 
 		if(!state.world.peace_offer_get_is_concession(peace))
 			return false;
+		if(state.current_crisis == sys::crisis_type::wargoals) {
+			for(auto const& goal : state.crisis_defender_wargoals) {
+				if(!goal.cb)
+					break;
+				bool found = false;
+				for(auto item : state.world.peace_offer_get_peace_offer_item(peace)) {
+					auto wg = item.get_wargoal();
+					if(wg.get_added_by() == goal.added_by && wg.get_target_nation() == goal.target_nation &&
+							wg.get_type() == goal.cb && wg.get_associated_state() == goal.state &&
+							wg.get_associated_tag() == goal.wg_tag && wg.get_secondary_nation() == goal.secondary_nation) {
+						found = true;
+						break;
+					}
+				}
+				if(!found)
+					return false;
+			}
+			return true;
+		}
 
 		if(state.current_crisis == sys::crisis_type::colonial) {
 			auto colonizers = state.world.state_definition_get_colonization(state.crisis_colony);

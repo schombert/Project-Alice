@@ -2198,6 +2198,11 @@ void daily_update_flashpoint_tension(sys::state& state) {
 }
 
 void cleanup_crisis(sys::state& state) {
+	for(auto& goal : state.crisis_attacker_wargoals)
+		goal = military::full_wg{};
+	for(auto& goal : state.crisis_defender_wargoals)
+		goal = military::full_wg{};
+
 	state.last_crisis_end_date = state.current_date;
 	state.current_crisis = sys::crisis_type::none;
 	state.current_crisis_mode = sys::crisis_mode::inactive;
@@ -2225,6 +2230,17 @@ void cleanup_crisis(sys::state& state) {
 	state.crisis_state = dcon::state_instance_id{};
 	state.crisis_colony = dcon::state_definition_id{};
 	state.crisis_liberation_tag = dcon::national_identity_id{};
+}
+
+void crisis_add_wargoal(std::vector<military::full_wg>& goals, military::full_wg goal) {
+	assert(goal.cb && goal.target_nation);
+	for(auto& current : goals) {
+		if(!current.cb) {
+			current = goal;
+			return;
+		}
+	}
+	assert(false && "Crisis wargoal storage is full");
 }
 
 void add_as_primary_crisis_defender(sys::state& state, dcon::nation_id n) {
@@ -2263,7 +2279,9 @@ void ask_to_defend_in_crisis(sys::state& state, dcon::nation_id n) {
 		memset(&m, 0, sizeof(diplomatic_message::message));
 		m.type = diplomatic_message::type::be_crisis_primary_defender;
 		m.to = n;
-		if(state.crisis_state) {
+		if(state.current_crisis == sys::crisis_type::wargoals && !state.crisis_attacker_wargoals.empty()) {
+			m.from = state.crisis_attacker_wargoals.front().target_nation;
+		} else if(state.crisis_state) {
 			m.from = state.world.state_instance_get_nation_from_state_ownership(state.crisis_state);
 		}
 		diplomatic_message::post(state, m);
@@ -2278,7 +2296,9 @@ void ask_to_attack_in_crisis(sys::state& state, dcon::nation_id n) {
 		memset(&m, 0, sizeof(diplomatic_message::message));
 		m.type = diplomatic_message::type::be_crisis_primary_attacker;
 		m.to = n;
-		if(state.crisis_liberation_tag) {
+		if(state.current_crisis == sys::crisis_type::wargoals && !state.crisis_attacker_wargoals.empty()) {
+			m.from = state.crisis_attacker_wargoals.front().added_by;
+		} else if(state.crisis_liberation_tag) {
 			m.from = state.world.national_identity_get_nation_from_identity_holder(state.crisis_liberation_tag);
 		}
 		diplomatic_message::post(state, m);
@@ -2323,7 +2343,14 @@ void reject_crisis_participation(sys::state& state) {
 				sys::message_base_type::crisis_fizzle
 			});
 
-			if(state.current_crisis == sys::crisis_type::liberation) {
+			if(state.current_crisis == sys::crisis_type::wargoals && !state.crisis_attacker_wargoals.empty()) {
+				for(auto const& goal : state.crisis_attacker_wargoals) {
+					if(!goal.cb)
+						break;
+					military::implement_war_goal(state, dcon::war_id{}, goal.cb, goal.added_by, goal.target_nation,
+							goal.secondary_nation, goal.state, goal.wg_tag);
+				}
+			} else if(state.current_crisis == sys::crisis_type::liberation) {
 				military::implement_war_goal(state, dcon::war_id{}, state.military_definitions.crisis_liberate,
 						state.primary_crisis_attacker, state.world.state_instance_get_nation_from_state_ownership(state.crisis_state),
 						dcon::nation_id{}, state.world.state_instance_get_definition(state.crisis_state), state.crisis_liberation_tag);
@@ -2532,7 +2559,14 @@ void update_crisis(sys::state& state) {
 
 			auto crisis_state_continent = state.crisis_state
 				? state.world.province_get_continent(state.world.state_instance_get_capital(state.crisis_state))
-				: [&]() {
+					: state.current_crisis == sys::crisis_type::wargoals && !state.crisis_attacker_wargoals.empty()
+							? [&]() {
+								auto goal_state = state.crisis_attacker_wargoals.front().state;
+								if(auto p = state.world.state_definition_get_abstract_state_membership(goal_state); p.begin() != p.end())
+									return (*p.begin()).get_province().get_continent().id;
+								return dcon::modifier_id{};
+							}()
+						: [&]() {
 					if(auto p = state.world.state_definition_get_abstract_state_membership(state.crisis_colony); p.begin() != p.end()) {
 						return (*p.begin()).get_province().get_continent().id;
 					}
@@ -2584,6 +2618,9 @@ void update_crisis(sys::state& state) {
 			} else if(state.current_crisis == sys::crisis_type::liberation) {
 				secondary_defender = state.world.state_instance_get_nation_from_state_ownership(state.crisis_state);
 				secondary_attacker = state.world.national_identity_get_nation_from_identity_holder(state.crisis_liberation_tag);
+			} else if(state.current_crisis == sys::crisis_type::wargoals && !state.crisis_attacker_wargoals.empty()) {
+				secondary_attacker = state.crisis_attacker_wargoals.front().added_by;
+				secondary_defender = state.crisis_attacker_wargoals.front().target_nation;
 			}
 
 			for(auto& i : state.crisis_participants) {
@@ -2653,12 +2690,31 @@ void update_crisis(sys::state& state) {
 
 		if(state.crisis_temperature >= 100) {
 			dcon::war_id war;
+			military::full_wg conference_initial_goal{};
+			if(state.current_crisis == sys::crisis_type::wargoals && !state.crisis_attacker_wargoals.empty())
+				conference_initial_goal = state.crisis_attacker_wargoals.front();
 			if(state.current_crisis == sys::crisis_type::liberation) {
 				war = military::create_war(state, state.primary_crisis_attacker,
 						state.world.state_instance_get_nation_from_state_ownership(state.crisis_state),
 						state.military_definitions.crisis_liberate, state.world.state_instance_get_definition(state.crisis_state),
 						state.crisis_liberation_tag, dcon::nation_id{});
 				if(state.world.state_instance_get_nation_from_state_ownership(state.crisis_state) != state.primary_crisis_defender) {
+					military::add_to_war(state, war, state.primary_crisis_defender, false);
+					state.world.war_set_primary_defender(war, state.primary_crisis_defender);
+				}
+			} else if(state.current_crisis == sys::crisis_type::wargoals && !state.crisis_attacker_wargoals.empty()) {
+				auto const& first_goal = conference_initial_goal;
+				auto actual_attacker = first_goal.added_by && state.world.nation_get_owned_province_count(first_goal.added_by) > 0
+						? first_goal.added_by : state.primary_crisis_attacker;
+				auto actual_defender = first_goal.target_nation && state.world.nation_get_owned_province_count(first_goal.target_nation) > 0
+						? first_goal.target_nation : state.primary_crisis_defender;
+				war = military::create_war(state, actual_attacker, actual_defender, first_goal.cb, first_goal.state,
+						first_goal.wg_tag, first_goal.secondary_nation);
+				if(actual_attacker != state.primary_crisis_attacker) {
+					military::add_to_war(state, war, state.primary_crisis_attacker, true);
+					state.world.war_set_primary_attacker(war, state.primary_crisis_attacker);
+				}
+				if(actual_defender != state.primary_crisis_defender) {
 					military::add_to_war(state, war, state.primary_crisis_defender, false);
 					state.world.war_set_primary_defender(war, state.primary_crisis_defender);
 				}
@@ -2694,9 +2750,28 @@ void update_crisis(sys::state& state) {
 			}
 
 			// add wargoals
+			if(state.current_crisis == sys::crisis_type::wargoals) {
+				for(auto const& goal : state.crisis_attacker_wargoals) {
+					if(!goal.cb)
+						break;
+					if(goal.added_by == conference_initial_goal.added_by && goal.target_nation == conference_initial_goal.target_nation &&
+							goal.secondary_nation == conference_initial_goal.secondary_nation && goal.wg_tag == conference_initial_goal.wg_tag &&
+							goal.state == conference_initial_goal.state && goal.cb == conference_initial_goal.cb)
+						continue;
+					military::add_wargoal(state, war, goal.added_by, goal.target_nation, goal.cb, goal.state, goal.wg_tag,
+							goal.secondary_nation);
+				}
+				for(auto const& goal : state.crisis_defender_wargoals) {
+					if(!goal.cb)
+						break;
+					military::add_wargoal(state, war, goal.added_by, goal.target_nation, goal.cb, goal.state, goal.wg_tag,
+							goal.secondary_nation);
+				}
+			}
 			for(auto& par : state.crisis_participants) {
 				if(par.id) {
-					if(!par.merely_interested && par.id != state.primary_crisis_attacker && par.id != state.primary_crisis_defender) {
+					if(state.current_crisis != sys::crisis_type::wargoals && !par.merely_interested &&
+							par.id != state.primary_crisis_attacker && par.id != state.primary_crisis_defender) {
 						if(par.joined_with_offer.wargoal_type) {
 							military::add_wargoal(state, war, par.id, par.joined_with_offer.target, par.joined_with_offer.wargoal_type,
 									par.joined_with_offer.wargoal_state, par.joined_with_offer.wargoal_tag,
@@ -2777,6 +2852,21 @@ void update_crisis(sys::state& state) {
 }
 
 int32_t num_crisis_wargoals(sys::state& state) {
+	if(state.current_crisis == sys::crisis_type::wargoals) {
+		int32_t total = 0;
+		for(auto const& goal : state.crisis_attacker_wargoals) {
+			if(!goal.cb)
+				break;
+			++total;
+		}
+		for(auto const& goal : state.crisis_defender_wargoals) {
+			if(!goal.cb)
+				break;
+			++total;
+		}
+		return total;
+	}
+
 	int32_t total = 0;
 
 	for(auto& par : state.crisis_participants) {
@@ -2796,6 +2886,22 @@ int32_t num_crisis_wargoals(sys::state& state) {
 }
 
 bool nth_crisis_war_goal_is_for_attacker(sys::state& state, int32_t index) {
+	if(state.current_crisis == sys::crisis_type::wargoals) {
+		for(auto const& goal : state.crisis_attacker_wargoals) {
+			if(!goal.cb)
+				break;
+			if(index-- == 0)
+				return true;
+		}
+		for(auto const& goal : state.crisis_defender_wargoals) {
+			if(!goal.cb)
+				break;
+			if(index-- == 0)
+				return false;
+		}
+		return false;
+	}
+
 	if(state.current_crisis == sys::crisis_type::liberation) {
 		if(index == 0) {
 			return true;
@@ -2835,6 +2941,24 @@ bool nth_crisis_war_goal_is_for_attacker(sys::state& state, int32_t index) {
 }
 
 military::full_wg get_nth_crisis_war_goal(sys::state& state, int32_t index) {
+	if(state.current_crisis == sys::crisis_type::wargoals) {
+		if(index < 0)
+			return military::full_wg{};
+		for(auto const& goal : state.crisis_attacker_wargoals) {
+			if(!goal.cb)
+				break;
+			if(index-- == 0)
+				return goal;
+		}
+		for(auto const& goal : state.crisis_defender_wargoals) {
+			if(!goal.cb)
+				break;
+			if(index-- == 0)
+				return goal;
+		}
+		return military::full_wg{};
+	}
+
 	if(state.current_crisis == sys::crisis_type::liberation) {
 		if(index == 0) {
 			return military::full_wg{

@@ -140,7 +140,16 @@ public:
 		dcon::nation_id content = retrieve<dcon::nation_id>(state, parent);
 		auto w = military::find_war_between(state, state.local_player_nation, content);
 
-		if(w) { // war is ongoing
+		if(state.current_crisis == sys::crisis_type::wargoals && state.current_crisis_mode == sys::crisis_mode::heating_up &&
+				nations::is_committed_in_crisis(state, state.local_player_nation)) {
+			for(auto cb_type : state.world.in_cb_type) {
+				auto bits = state.world.cb_type_get_type_bits(cb_type);
+				if((bits & military::cb_flag::always) == 0 && (bits & military::cb_flag::is_not_constructing_cb) != 0)
+					continue;
+				if(military::cb_conditions_satisfied(state, state.local_player_nation, content, cb_type))
+					row_contents.push_back(cb_type);
+			}
+		} else if(w) { // war is ongoing
 			for(auto cb_type : state.world.in_cb_type) {
 				// prevent duplicate war goals
 				if(!military::cb_requires_selection_of_a_liberatable_tag(state, cb_type) && !military::cb_requires_selection_of_a_state(state, cb_type) && !military::cb_requires_selection_of_a_valid_nation(state, cb_type)) {
@@ -375,6 +384,11 @@ public:
 
 				color = text::text_color::red;
 				set_text(state, text::format_float(cb_infamy, 1));
+			} else if(state.current_crisis == sys::crisis_type::wargoals) {
+				auto cb_infamy = military::crisis_cb_addition_infamy_cost(state, cb, source, target) *
+						state.defines.crisis_wargoal_infamy_mult;
+				color = cb_infamy > 0.0f ? text::text_color::red : text::text_color::white;
+				set_text(state, text::format_float(cb_infamy, 1));
 			} else if(military::has_truce_with(state, source, real_target)) {
 				auto cb_infamy = military::truce_break_cb_infamy(state, cb);
 
@@ -606,6 +620,12 @@ struct check_wg_completion {
 	bool done = false;
 };
 
+enum class diplomacy_declare_war_run_state {
+	none,
+	call_allies,
+	run_conference
+};
+
 class diplomacy_declare_war_agree_button : public button_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
@@ -619,14 +639,20 @@ public:
 		dcon::state_definition_id s = retrieve<dcon::state_definition_id>(state, parent);
 		dcon::national_identity_id ni = retrieve<dcon::national_identity_id>(state, parent);
 		dcon::cb_type_id c = retrieve<dcon::cb_type_id>(state, parent);
+		auto checkboxes = retrieve<diplomacy_declare_war_run_state>(state, parent);
 
-		if(military::are_at_war(state, state.local_player_nation, n)) {
+		if(state.current_crisis == sys::crisis_type::wargoals && state.current_crisis_mode == sys::crisis_mode::heating_up &&
+				nations::is_committed_in_crisis(state, state.local_player_nation)) {
+			disabled = !command::can_add_wargoal_to_crisis(state, state.local_player_nation, n, c, s, ni,
+					state.world.national_identity_get_nation_from_identity_holder(ni));
+		} else if(military::are_at_war(state, state.local_player_nation, n)) {
 			dcon::war_id w = military::find_war_between(state, state.local_player_nation, n);
 			disabled = !command::can_add_war_goal(state, state.local_player_nation, w, n, c, s, ni,
 					state.world.national_identity_get_nation_from_identity_holder(ni));
 		} else {
 			disabled = !command::can_declare_war(state, state.local_player_nation, n, c, s, ni,
-					state.world.national_identity_get_nation_from_identity_holder(ni));
+					state.world.national_identity_get_nation_from_identity_holder(ni),
+					checkboxes == diplomacy_declare_war_run_state::run_conference);
 		}
 	}
 
@@ -635,13 +661,20 @@ public:
 		dcon::state_definition_id s = retrieve<dcon::state_definition_id>(state, parent);
 		dcon::national_identity_id ni = retrieve<dcon::national_identity_id>(state, parent);
 		dcon::cb_type_id c = retrieve<dcon::cb_type_id>(state, parent);
-		if(military::are_at_war(state, state.local_player_nation, n)) {
+		auto checkboxes = retrieve<diplomacy_declare_war_run_state>(state, parent);
+		if(state.current_crisis == sys::crisis_type::wargoals && state.current_crisis_mode == sys::crisis_mode::heating_up &&
+				nations::is_committed_in_crisis(state, state.local_player_nation)) {
+			command::add_wargoal_to_crisis(state, state.local_player_nation, n, c, s, ni,
+					state.world.national_identity_get_nation_from_identity_holder(ni));
+		} else if(military::are_at_war(state, state.local_player_nation, n)) {
 			dcon::war_id w = military::find_war_between(state, state.local_player_nation, n);
 			command::add_war_goal(state, state.local_player_nation, w, n, c, s, ni,
 					state.world.national_identity_get_nation_from_identity_holder(ni));
 		} else {
 			command::declare_war(state, state.local_player_nation, n, c, s, ni,
-					state.world.national_identity_get_nation_from_identity_holder(ni), retrieve<bool>(state, parent));
+					state.world.national_identity_get_nation_from_identity_holder(ni),
+					checkboxes == diplomacy_declare_war_run_state::call_allies,
+					checkboxes == diplomacy_declare_war_run_state::run_conference);
 		}
 		parent->set_visible(state, false);
 	}
@@ -661,9 +694,17 @@ public:
 		dcon::state_definition_id s = retrieve<dcon::state_definition_id>(state, parent);
 		dcon::national_identity_id ni = retrieve<dcon::national_identity_id>(state, parent);
 		dcon::cb_type_id c = retrieve<dcon::cb_type_id>(state, parent);
+		if(state.current_crisis == sys::crisis_type::wargoals && state.current_crisis_mode == sys::crisis_mode::heating_up &&
+				nations::is_committed_in_crisis(state, state.local_player_nation)) {
+			text::add_line_with_condition(state, contents, "crisis_add_wargoal", command::can_add_wargoal_to_crisis(state,
+					state.local_player_nation, n, c, s, ni, state.world.national_identity_get_nation_from_identity_holder(ni)));
+			return;
+		}
 
+		auto checkboxes = retrieve<diplomacy_declare_war_run_state>(state, parent);
 		if(command::can_declare_war(state, state.local_player_nation, n, c, s, ni,
-			state.world.national_identity_get_nation_from_identity_holder(ni))) {
+				state.world.national_identity_get_nation_from_identity_holder(ni),
+				checkboxes == diplomacy_declare_war_run_state::run_conference)) {
 			auto box = text::open_layout_box(contents, 0);
 			text::localised_format_box(state, contents, box, std::string_view("valid_wartarget"));
 			text::close_layout_box(contents, box);
@@ -859,17 +900,22 @@ public:
 
 	void button_action(sys::state& state) noexcept override {
 		if(parent) {
-			bool content = retrieve<bool>(state, parent);
-			Cyto::Any b_payload = element_selection_wrapper<bool>{ !content };
+			auto content = retrieve<diplomacy_declare_war_run_state>(state, parent);
+			auto checked = content == diplomacy_declare_war_run_state::call_allies;
+			Cyto::Any b_payload = element_selection_wrapper<diplomacy_declare_war_run_state>{
+				diplomacy_declare_war_run_state::call_allies
+			};
+			if(checked)
+				b_payload = element_selection_wrapper<diplomacy_declare_war_run_state>{ diplomacy_declare_war_run_state::none };
 			parent->impl_get(state, b_payload);
 		}
 	}
 
 	void on_update(sys::state& state) noexcept override {
-		bool content = retrieve<bool>(state, parent);
-		frame = content ? 1 : 0;
+		auto content = retrieve<diplomacy_declare_war_run_state>(state, parent);
+		frame = content == diplomacy_declare_war_run_state::call_allies ? 1 : 0;
 		auto war = retrieve<dcon::war_id>(state, parent);
-		show = !bool(war);
+		show = !bool(war) && state.current_crisis_mode == sys::crisis_mode::inactive;
 	}
 
 	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
@@ -920,13 +966,68 @@ public:
 	}
 };
 
+class diplomacy_declare_war_run_conference_checkbox : public button_element_base {
+public:
+	bool show = false;
+
+	void button_action(sys::state& state) noexcept override {
+		if(!parent)
+			return;
+		auto content = retrieve<diplomacy_declare_war_run_state>(state, parent);
+		auto checked = content == diplomacy_declare_war_run_state::run_conference;
+		Cyto::Any b_payload = element_selection_wrapper<diplomacy_declare_war_run_state>{
+			diplomacy_declare_war_run_state::run_conference
+		};
+		if(checked)
+			b_payload = element_selection_wrapper<diplomacy_declare_war_run_state>{ diplomacy_declare_war_run_state::none };
+		parent->impl_get(state, b_payload);
+	}
+
+	void on_update(sys::state& state) noexcept override {
+		auto content = retrieve<diplomacy_declare_war_run_state>(state, parent);
+		show = state.network_mode == sys::network_mode_type::single_player && !retrieve<dcon::war_id>(state, parent) &&
+				state.current_crisis_mode == sys::crisis_mode::inactive;
+		bool checked = content == diplomacy_declare_war_run_state::run_conference;
+		disabled = state.current_crisis_mode != sys::crisis_mode::inactive;
+		if(disabled)
+			checked = false;
+		frame = checked ? 1 : 0;
+	}
+
+	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
+		if(show)
+			button_element_base::render(state, x, y);
+	}
+
+	mouse_probe impl_probe_mouse(sys::state& state, int32_t x, int32_t y, mouse_probe_type type) noexcept override {
+		if(!show)
+			return mouse_probe{ nullptr, ui::xy_pair{} };
+		return button_element_base::impl_probe_mouse(state, x, y, type);
+	}
+};
+
+class diplomacy_declare_war_run_conference_text : public simple_text_element_base {
+public:
+	bool show = false;
+
+	void on_update(sys::state& state) noexcept override {
+		show = state.network_mode == sys::network_mode_type::single_player && !retrieve<dcon::war_id>(state, parent) &&
+				state.current_crisis_mode == sys::crisis_mode::inactive;
+	}
+
+	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
+		if(show)
+			simple_text_element_base::render(state, x, y);
+	}
+};
+
 class diplomacy_declare_war_call_allies_text : public simple_text_element_base {
 public:
 	bool show = true;
 
 	void on_update(sys::state& state) noexcept override {
 		auto war = retrieve<dcon::war_id>(state, parent);
-		show = !bool(war);
+		show = !bool(war) && state.current_crisis_mode == sys::crisis_mode::inactive;
 	}
 
 	void render(sys::state& state, int32_t x, int32_t y) noexcept override {
@@ -953,7 +1054,7 @@ private:
 	dcon::cb_type_id cb_to_use;
 	dcon::state_definition_id target_state;
 	dcon::national_identity_id target_country;
-	bool will_call_allies = false;
+	diplomacy_declare_war_run_state checkboxes_state = diplomacy_declare_war_run_state::none;
 	bool wargoal_decided_upon = false;
 
 	void select_mode(sys::state& state) {
@@ -964,6 +1065,13 @@ private:
 		dcon::cb_type_id cb = cb_to_use;
 		auto war = military::find_war_between(state, actor, target);
 		auto secondary_tag = target_country;
+		auto is_duplicate = [&](dcon::nation_id wargoal_target, dcon::state_definition_id wargoal_state,
+				dcon::national_identity_id wargoal_tag, dcon::nation_id secondary_nation) {
+			if(state.current_crisis == sys::crisis_type::wargoals && state.current_crisis_mode == sys::crisis_mode::heating_up &&
+					nations::is_committed_in_crisis(state, actor))
+				return !command::can_add_wargoal_to_crisis(state, actor, wargoal_target, cb, wargoal_state, wargoal_tag, secondary_nation);
+			return military::war_goal_would_be_duplicate(state, actor, war, wargoal_target, cb, wargoal_state, wargoal_tag, secondary_nation);
+		};
 		auto allowed_substate_regions = state.world.cb_type_get_allowed_substate_regions(cb);
 		if(allowed_substate_regions) {
 			for(auto v : state.world.nation_get_overlord_as_ruler(target)) {
@@ -972,7 +1080,9 @@ private:
 						if(trigger::evaluate(state, allowed_substate_regions, trigger::to_generic(si.get_state().id), trigger::to_generic(actor), trigger::to_generic(actor))) {
 							auto def = si.get_state().get_definition().id;
 							if(std::find(seldata.selectable_states.begin(), seldata.selectable_states.end(), def) == seldata.selectable_states.end()) {
-								if(!military::war_goal_would_be_duplicate(state, state.local_player_nation, war, v.get_subject(), cb, def, dcon::national_identity_id{}, dcon::nation_id{})) {
+								if(!is_duplicate(state.current_crisis == sys::crisis_type::wargoals &&
+										state.current_crisis_mode == sys::crisis_mode::heating_up ? target : v.get_subject(), def,
+											dcon::national_identity_id{}, dcon::nation_id{})) {
 									seldata.selectable_states.push_back(def);
 								}
 							}
@@ -987,7 +1097,7 @@ private:
 				for(auto si : state.world.nation_get_state_ownership(target)) {
 					if(trigger::evaluate(state, allowed_states, trigger::to_generic(si.get_state().id), trigger::to_generic(actor), trigger::to_generic(in_nation))) {
 						auto def = si.get_state().get_definition().id;
-						if(!military::war_goal_would_be_duplicate(state, state.local_player_nation, war, target, cb, def, secondary_tag, dcon::nation_id{})) {
+						if(!is_duplicate(target, def, secondary_tag, dcon::nation_id{})) {
 							seldata.selectable_states.push_back(def);
 						}
 					}
@@ -996,7 +1106,7 @@ private:
 				for(auto si : state.world.nation_get_state_ownership(target)) {
 					if(trigger::evaluate(state, allowed_states, trigger::to_generic(si.get_state().id), trigger::to_generic(actor), trigger::to_generic(actor))) {
 						auto def = si.get_state().get_definition().id;
-						if(!military::war_goal_would_be_duplicate(state, state.local_player_nation, war, target, cb, def, dcon::national_identity_id{}, dcon::nation_id{})) {
+						if(!is_duplicate(target, def, dcon::national_identity_id{}, dcon::nation_id{})) {
 							seldata.selectable_states.push_back(def);
 						}
 					}
@@ -1030,7 +1140,7 @@ public:
 		cb_to_use = dcon::cb_type_id{};
 		target_state = dcon::state_definition_id{};
 		target_country = dcon::national_identity_id{};
-		will_call_allies = false;
+		checkboxes_state = diplomacy_declare_war_run_state::none;
 		wargoal_decided_upon = false;
 		wargoal_setup_win->set_visible(state, true);
 		wargoal_country_win->set_visible(state, false);
@@ -1063,8 +1173,12 @@ public:
 			return make_element_by_type<simple_text_element_base>(state, id);
 		} else if(name == "call_allies_checkbox") {
 			return make_element_by_type<diplomacy_declare_war_call_allies_checkbox>(state, id);
+		} else if(name == "run_conference_checkbox") {
+			return make_element_by_type<diplomacy_declare_war_run_conference_checkbox>(state, id);
 		} else if(name == "call_allies_text") {
 			return make_element_by_type<diplomacy_declare_war_call_allies_text>(state, id);
+		} else if(name == "run_conferences_text") {
+			return make_element_by_type<diplomacy_declare_war_run_conference_text>(state, id);
 		} else if(name == "agreebutton") {
 			return make_element_by_type<diplomacy_declare_war_agree_button>(state, id);
 		} else if(name == "declinebutton") {
@@ -1133,8 +1247,8 @@ public:
 			}
 			impl_on_update(state);
 			return message_result::consumed;
-		} else if(payload.holds_type<element_selection_wrapper<bool>>()) {
-			will_call_allies = any_cast<element_selection_wrapper<bool>>(payload).data;
+		} else if(payload.holds_type<element_selection_wrapper<diplomacy_declare_war_run_state>>()) {
+			checkboxes_state = any_cast<element_selection_wrapper<diplomacy_declare_war_run_state>>(payload).data;
 			impl_on_update(state);
 			return message_result::consumed;
 		} else if(payload.holds_type<dcon::cb_type_id>()) {
@@ -1146,8 +1260,11 @@ public:
 		} else if(payload.holds_type<dcon::national_identity_id>()) {
 			payload.emplace<dcon::national_identity_id>(target_country);
 			return message_result::consumed;
+		} else if(payload.holds_type<diplomacy_declare_war_run_state>()) {
+			payload.emplace<diplomacy_declare_war_run_state>(checkboxes_state);
+			return message_result::consumed;
 		} else if(payload.holds_type<bool>()) {
-			payload.emplace<bool>(will_call_allies);
+			payload.emplace<bool>(checkboxes_state == diplomacy_declare_war_run_state::call_allies);
 			return message_result::consumed;
 		}
 		return message_result::unseen;

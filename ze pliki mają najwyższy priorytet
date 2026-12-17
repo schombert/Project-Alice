@@ -1,0 +1,1235 @@
+ .github/workflows/appimage.yml                     |    71 [32m+[m[31m-[m
+ .github/workflows/build.yml                        |    36 [32m+[m[31m-[m
+ .github/workflows/pages.yml                        |    61 [31m-[m
+ .gitignore                                         |     9 [32m+[m
+ BuildScript.ps1                                    |     3 [32m+[m[31m-[m
+ BuildScript_ninja.ps1                              |   179 [31m-[m
+ CMakeLists.txt                                     |   706 [32m+[m[31m-[m
+ CMakePresets.json                                  |   196 [32m+[m[31m-[m
+ FifInterfaceGenerator/CMakeLists.txt               |     2 [32m+[m[31m-[m
+ FifInterfaceGenerator/DataContainerGenerator.cpp   |   112 [32m+[m[31m-[m
+ FifInterfaceGenerator/source_builder.hpp           |     1 [32m+[m
+ Launcher/CMakeLists.txt                            |   103 [32m+[m[31m-[m
+ ParserGenerator/CMakeLists.txt                     |     2 [32m+[m[31m-[m
+ README.md                                          |    15 [32m+[m[31m-[m
+ SaveEditor/CMakeLists.txt                          |    38 [32m+[m[31m-[m
+ SaveEditor/save_editor_main.cpp                    |     3 [32m+[m[31m-[m
+ assets/24button120.png                             |   Bin [31m5795[m -> [32m0[m bytes
+ assets/24button184.png                             |   Bin [31m7415[m -> [32m0[m bytes
+ assets/24outline120.png                            |   Bin [31m599[m -> [32m0[m bytes
+ assets/24outline184.png                            |   Bin [31m621[m -> [32m0[m bytes
+ assets/alice.gfx                                   |   166 [32m+[m[31m-[m
+ assets/alice.gui                                   |  1817 [32m+[m[31m-[m
+ assets/alice_menubar.gui                           |    72 [32m+[m
+ assets/arrow.png                                   |   Bin [31m5230[m -> [32m6797[m bytes
+ assets/bg-100-60.png                               |   Bin [31m3830[m -> [32m124[m bytes
+ assets/bg-1022-822.png                             |   Bin [31m10287[m -> [32m63055[m bytes
+ assets/bg-150-100.png                              |   Bin [31m28199[m -> [32m10379[m bytes
+ assets/bg-310-410.png                              |   Bin [31m89146[m -> [32m5254[m bytes
+ assets/bg-700-547.png                              |   Bin [31m5122[m -> [32m422900[m bytes
+ assets/bg-90-50-bronze-mirror.png                  |   Bin [31m5929[m -> [32m5055[m bytes
+ assets/bg-90-50-bronze.png                         |   Bin [31m5362[m -> [32m5055[m bytes
+ assets/budget_XX_button.pdn                        |   Bin [31m17789[m -> [32m0[m bytes
+ assets/budget_bottom_spacer.png                    |   Bin [31m1671[m -> [32m0[m bytes
+ assets/budget_debt_enable_checked.png              |   Bin [31m887[m -> [32m0[m bytes
+ assets/budget_debt_enable_unchecked.png            |   Bin [31m459[m -> [32m0[m bytes
+ assets/budget_debt_overlay.png                     |   Bin [31m986[m -> [32m0[m bytes
+ assets/budget_middle_button.png                    |   Bin [31m5940[m -> [32m0[m bytes
+ assets/budget_neutral_spacer.png                   |   Bin [31m417[m -> [32m0[m bytes
+ assets/budget_poor_button.png                      |   Bin [31m5928[m -> [32m0[m bytes
+ assets/budget_rich_button.png                      |   Bin [31m5945[m -> [32m0[m bytes
+ assets/budget_row_bg_a.png                         |   Bin [31m6140[m -> [32m0[m bytes
+ assets/budget_row_bg_b.png                         |   Bin [31m6002[m -> [32m0[m bytes
+ assets/budget_section.png                          |   Bin [31m505[m -> [32m0[m bytes
+ assets/budget_section_collapsed.png                |   Bin [31m1857[m -> [32m0[m bytes
+ assets/budget_section_expanded.png                 |   Bin [31m1809[m -> [32m0[m bytes
+ assets/budget_top_spacer.png                       |   Bin [31m1635[m -> [32m0[m bytes
+ assets/budgetwindow.aui                            |   Bin [31m5295[m -> [32m6050[m bytes
+ assets/button-280-50.png                           |   Bin [31m22945[m -> [32m15794[m bytes
+ assets/button-economy-province.png                 |   Bin [31m3254[m -> [32m5317[m bytes
+ assets/close_button24.png                          |   Bin [31m1946[m -> [32m0[m bytes
+ assets/coastborder.dds                             |   Bin [31m1728[m -> [32m1728[m bytes
+ assets/demographicswindow.aui                      |   Bin [31m12405[m -> [32m12566[m bytes
+ assets/detail16_black.png                          |   Bin [31m910[m -> [32m0[m bytes
+ assets/election_event_auto.png                     |   Bin [31m2534[m -> [32m2691[m bytes
+ assets/event_auto.png                              |   Bin [31m1365[m -> [32m1708[m bytes
+ assets/fonts/SourceSerif4Subhead-Regular.ttf       |   Bin [31m292560[m -> [32m0[m bytes
+ assets/fonts/font.txt                              |    20 [32m+[m
+ assets/gamerules.aui                               |   Bin [31m1258[m -> [32m777[m bytes
+ assets/hover_border.dds                            |   Bin [31m65664[m -> [32m131200[m bytes
+ assets/imp_border.dds                              |   Bin [31m282752[m -> [32m282752[m bytes
+ assets/left16.png                                  |   Bin [31m1265[m -> [32m0[m bytes
+ assets/leftleft16.png                              |   Bin [31m1270[m -> [32m0[m bytes
+ assets/localisation/de-DE/locale.txt               |     4 [32m+[m[31m-[m
+ assets/localisation/en-US/alice.csv                |  1035 [32m+[m[31m-[m
+ assets/localisation/en-US/locale.txt               |     4 [32m+[m[31m-[m
+ assets/localisation/en-US/mapmodes.csv             |    16 [32m+[m[31m-[m
+ assets/localisation/en-US/messages.csv             |     7 [32m+[m
+ assets/localisation/en-US/settings.csv             |    13 [32m+[m[31m-[m
+ assets/localisation/es-ES/locale.txt               |     4 [32m+[m[31m-[m
+ assets/localisation/es-ES/messages.csv             |   619 [32m+[m[31m-[m
+ assets/localisation/es-ES/settings.csv             |    33 [32m+[m[31m-[m
+ assets/localisation/fr-FR/locale.txt               |     4 [32m+[m[31m-[m
+ assets/localisation/ko-SK/alice.csv                |  2775 [32m++[m[31m-[m
+ assets/localisation/ko-SK/dates.csv                |    20 [32m+[m[31m-[m
+ assets/localisation/ko-SK/mapmodes.csv             |   319 [32m+[m[31m-[m
+ assets/localisation/ko-SK/messages.csv             |   623 [32m+[m[31m-[m
+ assets/localisation/ko-SK/settings.csv             |    93 [32m+[m[31m-[m
+ assets/localisation/ru-RU/alice.csv                |   282 [32m+[m[31m-[m
+ assets/localisation/zh-CN/1.1.csv                  |     2 [32m+[m[31m-[m
+ assets/localisation/zh-CN/1.2.csv                  |     2 [32m+[m[31m-[m
+ assets/localisation/zh-CN/alice.csv                |  1771 [32m+[m[31m-[m
+ assets/localisation/zh-CN/beta1.csv                |    12 [32m+[m[31m-[m
+ assets/localisation/zh-CN/beta3.csv                |     4 [32m+[m[31m-[m
+ assets/localisation/zh-CN/cn.csv                   |     4 [32m+[m[31m-[m
+ assets/localisation/zh-CN/dates.csv                |    21 [32m+[m[31m-[m
+ assets/localisation/zh-CN/housedivided.csv         |    10 [32m+[m[31m-[m
+ assets/localisation/zh-CN/map.csv                  |    29 [32m+[m[31m-[m
+ assets/localisation/zh-CN/mapmodes.csv             |   183 [32m+[m[31m-[m
+ assets/localisation/zh-CN/messages.csv             |    14 [32m+[m[31m-[m
+ assets/localisation/zh-CN/newspaper_text.csv       |     4 [32m+[m[31m-[m
+ assets/localisation/zh-CN/newtext.csv              |   210 [32m+[m[31m-[m
+ assets/localisation/zh-CN/ruler_titles.csv         |    59 [32m+[m[31m-[m
+ assets/localisation/zh-CN/settings.csv             |    10 [32m+[m[31m-[m
+ assets/localisation/zh-CN/text.csv                 |   104 [32m+[m[31m-[m
+ assets/lua/engine/_ids.lua                         |   474 [31m-[m
+ assets/lua/engine/abstract_state_membership.lua    |    85 [31m-[m
+ assets/lua/engine/administration.lua               |    76 [31m-[m
+ assets/lua/engine/army.lua                         |   397 [31m-[m
+ assets/lua/engine/army_battle_participation.lua    |    73 [31m-[m
+ assets/lua/engine/army_control.lua                 |    73 [31m-[m
+ assets/lua/engine/army_leadership.lua              |    73 [31m-[m
+ assets/lua/engine/army_location.lua                |    73 [31m-[m
+ assets/lua/engine/army_membership.lua              |    73 [31m-[m
+ assets/lua/engine/army_pursuit.lua                 |    73 [31m-[m
+ assets/lua/engine/army_rebel_control.lua           |    73 [31m-[m
+ assets/lua/engine/army_route_path.lua              |    73 [31m-[m
+ assets/lua/engine/army_supply_route.lua            |   157 [31m-[m
+ assets/lua/engine/army_transport.lua               |    73 [31m-[m
+ assets/lua/engine/attacking_admiral.lua            |    73 [31m-[m
+ assets/lua/engine/attacking_general.lua            |    73 [31m-[m
+ assets/lua/engine/automated_army_group.lua         |    78 [31m-[m
+ .../automated_army_group_membership_navy.lua       |    73 [31m-[m
+ .../automated_army_group_membership_regiment.lua   |    73 [31m-[m
+ assets/lua/engine/automation.lua                   |    73 [31m-[m
+ .../engine/building_construction_route_path.lua    |    73 [31m-[m
+ .../engine/building_construction_supply_route.lua  |   109 [31m-[m
+ assets/lua/engine/cb_type.lua                      |   364 [31m-[m
+ assets/lua/engine/client.lua                       |   124 [31m-[m
+ assets/lua/engine/colonization.lua                 |    97 [31m-[m
+ assets/lua/engine/commodity.lua                    |   364 [31m-[m
+ assets/lua/engine/consumption_category.lua         |   136 [31m-[m
+ assets/lua/engine/core.lua                         |    73 [31m-[m
+ assets/lua/engine/cultural_union_of.lua            |    73 [31m-[m
+ assets/lua/engine/culture.lua                      |    76 [31m-[m
+ assets/lua/engine/culture_group.lua                |    89 [31m-[m
+ assets/lua/engine/culture_group_membership.lua     |    73 [31m-[m
+ assets/lua/engine/decision.lua                     |   112 [31m-[m
+ assets/lua/engine/defending_admiral.lua            |    73 [31m-[m
+ assets/lua/engine/defending_general.lua            |    73 [31m-[m
+ assets/lua/engine/diplomatic_relation.lua          |    80 [31m-[m
+ assets/lua/engine/factory.lua                      |   268 [31m-[m
+ assets/lua/engine/factory_construction.lua         |   170 [31m-[m
+ .../lua/engine/factory_construction_route_path.lua |    73 [31m-[m
+ .../engine/factory_construction_supply_route.lua   |   109 [31m-[m
+ assets/lua/engine/factory_location.lua             |    73 [31m-[m
+ assets/lua/engine/factory_type.lua                 |   148 [31m-[m
+ assets/lua/engine/flashpoint_focus.lua             |    73 [31m-[m
+ assets/lua/engine/free_national_event.lua          |   148 [31m-[m
+ assets/lua/engine/free_provincial_event.lua        |   124 [31m-[m
+ assets/lua/engine/gamerule.lua                     |    88 [31m-[m
+ assets/lua/engine/government_flag.lua              |    40 [31m-[m
+ assets/lua/engine/government_type.lua              |   124 [31m-[m
+ assets/lua/engine/gp_relationship.lua              |    97 [31m-[m
+ assets/lua/engine/identity_holder.lua              |    73 [31m-[m
+ assets/lua/engine/ideology.lua                     |   160 [31m-[m
+ assets/lua/engine/ideology_group.lua               |    53 [31m-[m
+ assets/lua/engine/ideology_group_membership.lua    |    73 [31m-[m
+ assets/lua/engine/invention.lua                    |   242 [31m-[m
+ assets/lua/engine/issue.lua                        |    88 [31m-[m
+ assets/lua/engine/issue_option.lua                 |   184 [31m-[m
+ assets/lua/engine/land_battle.lua                  |   293 [31m-[m
+ assets/lua/engine/land_battle_in_war.lua           |    73 [31m-[m
+ assets/lua/engine/land_battle_location.lua         |    73 [31m-[m
+ assets/lua/engine/land_construction_route_path.lua |    73 [31m-[m
+ .../lua/engine/land_construction_supply_route.lua  |   109 [31m-[m
+ assets/lua/engine/leader.lua                       |   172 [31m-[m
+ assets/lua/engine/leader_images.lua                |    28 [31m-[m
+ assets/lua/engine/leader_loyalty.lua               |    73 [31m-[m
+ assets/lua/engine/leader_trait.lua                 |   136 [31m-[m
+ assets/lua/engine/local_market.lua                 |    73 [31m-[m
+ assets/lua/engine/locale.lua                       |   100 [31m-[m
+ assets/lua/engine/market.lua                       |  1679 [31m--[m
+ assets/lua/engine/modifier.lua                     |    64 [31m-[m
+ assets/lua/engine/movement.lua                     |   113 [31m-[m
+ assets/lua/engine/movement_within.lua              |    73 [31m-[m
+ assets/lua/engine/mp_player.lua                    |    76 [31m-[m
+ assets/lua/engine/nation.lua                       |  2888 [31m---[m
+ assets/lua/engine/nation_adjacency.lua             |    56 [31m-[m
+ assets/lua/engine/nation_administration.lua        |    73 [31m-[m
+ assets/lua/engine/national_event.lua               |   100 [31m-[m
+ assets/lua/engine/national_focus.lua               |   172 [31m-[m
+ assets/lua/engine/national_identity.lua            |   353 [31m-[m
+ assets/lua/engine/naval_battle.lua                 |   293 [31m-[m
+ assets/lua/engine/naval_battle_in_war.lua          |    73 [31m-[m
+ assets/lua/engine/naval_battle_location.lua        |    73 [31m-[m
+ .../lua/engine/naval_construction_route_path.lua   |    73 [31m-[m
+ .../lua/engine/naval_construction_supply_route.lua |   109 [31m-[m
+ assets/lua/engine/navy.lua                         |   307 [31m-[m
+ assets/lua/engine/navy_battle_participation.lua    |    73 [31m-[m
+ assets/lua/engine/navy_control.lua                 |    73 [31m-[m
+ assets/lua/engine/navy_leadership.lua              |    73 [31m-[m
+ assets/lua/engine/navy_location.lua                |    73 [31m-[m
+ assets/lua/engine/navy_membership.lua              |    73 [31m-[m
+ assets/lua/engine/navy_route_path.lua              |    73 [31m-[m
+ assets/lua/engine/navy_supply_route.lua            |   157 [31m-[m
+ assets/lua/engine/overlord.lua                     |    85 [31m-[m
+ assets/lua/engine/peace_offer.lua                  |   101 [31m-[m
+ assets/lua/engine/peace_offer_item.lua             |    73 [31m-[m
+ assets/lua/engine/pending_peace_offer.lua          |    73 [31m-[m
+ assets/lua/engine/player_client.lua                |    73 [31m-[m
+ assets/lua/engine/player_nation.lua                |    73 [31m-[m
+ assets/lua/engine/political_party.lua              |    76 [31m-[m
+ assets/lua/engine/pop.lua                          |   294 [31m-[m
+ assets/lua/engine/pop_location.lua                 |    73 [31m-[m
+ assets/lua/engine/pop_movement_membership.lua      |    73 [31m-[m
+ assets/lua/engine/pop_rebellion_membership.lua     |    73 [31m-[m
+ assets/lua/engine/pop_type.lua                     |   448 [31m-[m
+ assets/lua/engine/province.lua                     |  1854 [31m--[m
+ assets/lua/engine/province_adjacency.lua           |   124 [31m-[m
+ .../lua/engine/province_building_construction.lua  |   146 [31m-[m
+ assets/lua/engine/province_control.lua             |    73 [31m-[m
+ assets/lua/engine/province_land_construction.lua   |   146 [31m-[m
+ assets/lua/engine/province_naval_construction.lua  |   146 [31m-[m
+ assets/lua/engine/province_ownership.lua           |    73 [31m-[m
+ assets/lua/engine/province_rebel_control.lua       |    73 [31m-[m
+ assets/lua/engine/provincial_event.lua             |    76 [31m-[m
+ assets/lua/engine/rebel_faction.lua                |   163 [31m-[m
+ assets/lua/engine/rebel_type.lua                   |   316 [31m-[m
+ assets/lua/engine/rebellion_within.lua             |    73 [31m-[m
+ assets/lua/engine/reform.lua                       |    76 [31m-[m
+ assets/lua/engine/reform_option.lua                |   148 [31m-[m
+ assets/lua/engine/regiment.lua                     |   208 [31m-[m
+ assets/lua/engine/regiment_automation_data.lua     |   100 [31m-[m
+ assets/lua/engine/regiment_source.lua              |    73 [31m-[m
+ assets/lua/engine/region.lua                       |    53 [31m-[m
+ assets/lua/engine/region_membership.lua            |    73 [31m-[m
+ assets/lua/engine/religion.lua                     |    88 [31m-[m
+ assets/lua/engine/ship.lua                         |   160 [31m-[m
+ assets/lua/engine/state_control.lua                |    73 [31m-[m
+ assets/lua/engine/state_definition.lua             |    90 [31m-[m
+ assets/lua/engine/state_instance.lua               |   268 [31m-[m
+ assets/lua/engine/state_ownership.lua              |    73 [31m-[m
+ assets/lua/engine/stored_trigger.lua               |    52 [31m-[m
+ assets/lua/engine/supply_route_path.lua            |   283 [31m-[m
+ assets/lua/engine/technology.lua                   |   218 [31m-[m
+ assets/lua/engine/trade_route.lua                  |   217 [31m-[m
+ assets/lua/engine/unilateral_relationship.lua      |   157 [31m-[m
+ assets/lua/engine/unit_build_commodity.lua         |    52 [31m-[m
+ .../lua/engine/unit_supply_and_build_commodity.lua |    64 [31m-[m
+ assets/lua/engine/unit_supply_commodity.lua        |    52 [31m-[m
+ assets/lua/engine/war.lua                          |   237 [31m-[m
+ assets/lua/engine/war_participant.lua              |    85 [31m-[m
+ assets/lua/engine/war_settlement.lua               |    73 [31m-[m
+ assets/lua/engine/wargoal.lua                      |   136 [31m-[m
+ assets/lua/engine/wargoals_attached.lua            |    73 [31m-[m
+ assets/macrobuilder2.aui                           |   Bin [31m1558[m -> [32m1490[m bytes
+ assets/macrobuilder_apply_button.png               |   Bin [31m9494[m -> [32m0[m bytes
+ assets/macrobuilder_bg.png                         |   Bin [31m6324[m -> [32m0[m bytes
+ assets/macrobuilder_close_button.png               |   Bin [31m1990[m -> [32m0[m bytes
+ assets/macrobuilder_delete_template.png            |   Bin [31m1781[m -> [32m0[m bytes
+ assets/macrobuilder_grid_item.png                  |   Bin [31m579[m -> [32m0[m bytes
+ assets/macrobuilder_item.png                       |   Bin [31m1785[m -> [32m0[m bytes
+ assets/macrobuilder_selected_item.png              |   Bin [31m7318[m -> [32m0[m bytes
+ assets/market_prices_report.aui                    |   Bin [31m1618[m -> [32m1382[m bytes
+ assets/market_trade_report.aui                     |   Bin [31m3034[m -> [32m2832[m bytes
+ assets/message_disp_options.png                    |   Bin [31m4870[m -> [32m0[m bytes
+ assets/move_cap.png                                |   Bin [31m2517[m -> [32m1706[m bytes
+ assets/page_left_button.png                        |   Bin [31m1318[m -> [32m0[m bytes
+ assets/page_right_button.png                       |   Bin [31m1317[m -> [32m0[m bytes
+ assets/plate-810-540.png                           |   Bin [31m4680[m -> [32m0[m bytes
+ assets/pop_details.aui                             |   Bin [31m11406[m -> [32m13783[m bytes
+ assets/pop_details_bar_overlay.png                 |   Bin [31m1096[m -> [32m0[m bytes
+ assets/pop_details_bg.png                          |   Bin [31m367055[m -> [32m0[m bytes
+ assets/pop_details_row_a.png                       |   Bin [31m5290[m -> [32m0[m bytes
+ assets/pop_details_row_b.png                       |   Bin [31m5198[m -> [32m0[m bytes
+ assets/pop_frames_a.png                            |   Bin [31m2473[m -> [32m0[m bytes
+ assets/pop_frames_b.png                            |   Bin [31m1656[m -> [32m0[m bytes
+ assets/pops_bg.png                                 |   Bin [31m669881[m -> [32m0[m bytes
+ assets/pops_filters_bg.png                         |   Bin [31m3444[m -> [32m0[m bytes
+ assets/pops_folder_closed.png                      |   Bin [31m504[m -> [32m0[m bytes
+ assets/pops_folder_open.png                        |   Bin [31m567[m -> [32m0[m bytes
+ assets/pops_only_checked.png                       |   Bin [31m2036[m -> [32m0[m bytes
+ assets/pops_only_unchecked.png                     |   Bin [31m1052[m -> [32m0[m bytes
+ assets/pops_row_bg_a.png                           |   Bin [31m19155[m -> [32m0[m bytes
+ assets/pops_row_bg_b.png                           |   Bin [31m18258[m -> [32m0[m bytes
+ assets/prov_border.dds                             |   Bin [31m528[m -> [32m51328[m bytes
+ assets/province_economy_overview.aui               |   Bin [31m7364[m -> [32m6028[m bytes
+ assets/provincetiles.png                           |   Bin [31m6523[m -> [32m4309[m bytes
+ assets/provincetilesbg.png                         |   Bin [31m917[m -> [32m535[m bytes
+ assets/rgo_report.aui                              |   Bin [31m2175[m -> [32m1934[m bytes
+ assets/right16.png                                 |   Bin [31m1261[m -> [32m0[m bytes
+ assets/rightright16.png                            |   Bin [31m1266[m -> [32m0[m bytes
+ assets/round_bg.png                                |   Bin [31m1332[m -> [32m0[m bytes
+ assets/roundish_button.png                         |   Bin [31m1993[m -> [32m0[m bytes
+ assets/shaders/glsl/line_unit_arrow_v.glsl         |    76 [32m+[m[31m-[m
+ assets/shaders/glsl/map_f.glsl                     |   493 [32m+[m[31m-[m
+ assets/shaders/glsl/map_sprite_f.glsl              |     2 [32m+[m[31m-[m
+ assets/shaders/glsl/map_sprite_v.glsl              |    77 [32m+[m[31m-[m
+ assets/shaders/glsl/map_triangle_f.glsl            |    30 [32m+[m[31m-[m
+ assets/shaders/glsl/map_triangle_v.glsl            |    86 [32m+[m[31m-[m
+ assets/shaders/glsl/map_v.glsl                     |    83 [32m+[m[31m-[m
+ assets/shaders/glsl/msaa_f_shader.glsl             |    10 [32m+[m[31m-[m
+ assets/shaders/glsl/screen_v.glsl                  |     2 [32m+[m[31m-[m
+ assets/shaders/glsl/text_line_v.glsl               |    91 [32m+[m[31m-[m
+ assets/shaders/glsl/textured_line_b_f.glsl         |    20 [32m+[m[31m-[m
+ assets/shaders/glsl/textured_line_b_v.glsl         |   130 [32m+[m[31m-[m
+ assets/shaders/glsl/textured_line_river_f.glsl     |    13 [32m+[m[31m-[m
+ assets/shaders/glsl/textured_line_v.glsl           |    81 [32m+[m[31m-[m
+ .../glsl/textured_line_variable_width_v.glsl       |    85 [32m+[m[31m-[m
+ assets/shaders/glsl/ui_f_shader.glsl               |   121 [32m+[m[31m-[m
+ assets/shaders/glsl/ui_v_shader.glsl               |     2 [32m+[m[31m-[m
+ assets/shaders/glsl/wavy_textured_line_f.glsl      |    56 [32m+[m[31m-[m
+ dependencies/CMakeLists.txt                        |     4 [32m+[m
+ dependencies/DataContainerGenerator/CMakeLists.txt |     4 [32m+[m[31m-[m
+ dependencies/freetype/CMakeLists.txt               |    14 [32m+[m[31m-[m
+ dependencies/glew/CMakeLists.txt                   |     4 [32m+[m[31m-[m
+ dependencies/glm/CMakeLists.txt                    |     2 [32m+[m[31m-[m
+ dependencies/stb/stb_image_write.h                 |     4 [32m+[m[31m-[m
+ docs/contributing.md                               |    15 [32m+[m[31m-[m
+ docs/extensions.md                                 |   222 [32m+[m[31m-[m
+ docs/features/out-of-battle.md                     |    10 [32m+[m
+ docs/game_loop_basics.md                           |     2 [32m+[m[31m-[m
+ docs/modifiers.md                                  |    41 [32m+[m[31m-[m
+ docs/multiplayer_technical.md                      |    34 [32m+[m[31m-[m
+ docs/rules.md                                      |     7 [32m+[m[31m-[m
+ docs/super_console.md                              |     7 [32m+[m[31m-[m
+ docs/text_data.md                                  |     2 [32m+[m[31m-[m
+ docs/triggers.md                                   |     1 [32m+[m
+ docs/ui_implementation.md                          |    20 [32m+[m
+ docs/user_guide.md                                 |    62 [32m+[m[31m-[m
+ src/ai/ai.cpp                                      |  4200 [32m+[m[31m---[m
+ src/ai/ai.hpp                                      |    55 [32m+[m[31m-[m
+ src/ai/ai_alliances.cpp                            |     4 [32m+[m[31m-[m
+ src/ai/ai_alliances.hpp                            |     2 [32m+[m[31m-[m
+ src/ai/ai_campaign.cpp                             |     6 [32m+[m[31m-[m
+ src/ai/ai_campaign.hpp                             |     2 [32m+[m[31m-[m
+ src/ai/ai_campaign_values.cpp                      |     3 [32m+[m[31m-[m
+ src/ai/ai_campaign_values.hpp                      |     3 [32m+[m[31m-[m
+ src/ai/ai_economy.cpp                              |   268 [32m+[m[31m-[m
+ src/ai/ai_economy.hpp                              |     7 [32m+[m[31m-[m
+ src/ai/ai_focuses.cpp                              |     3 [32m+[m
+ src/ai/ai_focuses.hpp                              |     2 [32m+[m[31m-[m
+ src/ai/ai_influence.cpp                            |     6 [32m+[m[31m-[m
+ src/ai/ai_influence.hpp                            |     2 [32m+[m[31m-[m
+ src/ai/ai_types.hpp                                |     2 [32m+[m[31m-[m
+ src/ai/ai_war.cpp                                  |   295 [32m+[m[31m-[m
+ src/ai/ai_war.hpp                                  |     3 [32m+[m[31m-[m
+ src/alice.desktop                                  |     2 [32m+[m[31m-[m
+ src/common_types/concept_declarations.hpp          |   108 [32m+[m
+ src/common_types/concurrentqueue.h                 |  3747 [32m+++[m
+ src/common_types/constants.hpp                     |   125 [32m+[m[31m-[m
+ src/common_types/constants_dcon.hpp                |    62 [32m+[m
+ src/common_types/constants_ui.hpp                  |   125 [32m+[m
+ src/common_types/container_types.hpp               |   275 [32m+[m[31m-[m
+ src/common_types/container_types_dcon.hpp          |   759 [32m+[m
+ src/common_types/container_types_ui.hpp            |    49 [32m+[m
+ src/common_types/date_interface.hpp                |    12 [32m+[m[31m-[m
+ src/common_types/debug_string_convertions.cpp      |    84 [32m+[m
+ src/common_types/debug_string_convertions.hpp      |    57 [32m+[m
+ src/common_types/math_fns.hpp                      |     1 [32m+[m
+ src/common_types/native_types.hpp                  |    10 [32m+[m
+ src/common_types/native_types_nix.hpp              |     1 [32m+[m
+ src/common_types/native_types_win.hpp              |     1 [32m+[m
+ src/culture/culture.cpp                            |   271 [32m+[m[31m-[m
+ src/culture/culture.hpp                            |   105 [32m+[m[31m-[m
+ src/culture/culture_constants.hpp                  |    41 [32m+[m
+ src/culture/politics.cpp                           |    54 [32m+[m[31m-[m
+ src/culture/politics.hpp                           |     2 [32m+[m[31m-[m
+ src/culture/rebels.cpp                             |   235 [32m+[m[31m-[m
+ src/culture/rebels.hpp                             |    10 [32m+[m[31m-[m
+ src/economy/adaptive_ve.hpp                        |    29 [32m+[m[31m-[m
+ src/economy/advanced_province_buildings.cpp        |   632 [32m+[m[31m-[m
+ src/economy/advanced_province_buildings.hpp        |    19 [32m+[m[31m-[m
+ src/economy/commodities.hpp                        |     1 [32m+[m
+ src/economy/construction.cpp                       |  1585 [32m+[m[31m-[m
+ src/economy/construction.hpp                       |   144 [32m+[m[31m-[m
+ src/economy/demographics.cpp                       |  1581 [32m+[m[31m-[m
+ src/economy/demographics.hpp                       |   157 [32m+[m[31m-[m
+ src/economy/demographics_templates.hpp             |   218 [32m+[m
+ src/economy/economy.cpp                            | 11774 [32m++++[m[31m-----[m
+ src/economy/economy.hpp                            |   540 [32m+[m[31m-[m
+ src/economy/economy_commands_data.hpp              |     9 [32m+[m
+ src/economy/economy_common_api_containers.hpp      |   126 [32m+[m
+ src/economy/economy_constants.hpp                  |    82 [32m+[m
+ src/economy/economy_factory_view.hpp               |    12 [32m+[m
+ src/economy/economy_government.cpp                 |   375 [32m+[m[31m-[m
+ src/economy/economy_government.hpp                 |    39 [32m+[m[31m-[m
+ src/economy/economy_pops.cpp                       |  1828 [32m+[m[31m-[m
+ src/economy/economy_pops.hpp                       |   448 [32m+[m[31m-[m
+ src/economy/economy_pops_constants.hpp             |    13 [32m+[m
+ src/economy/economy_production.cpp                 |  1954 [32m+[m[31m-[m
+ src/economy/economy_production.hpp                 |   105 [32m+[m[31m-[m
+ src/economy/economy_stats.cpp                      |  1056 [32m+[m[31m-[m
+ src/economy/economy_stats.hpp                      |   320 [32m+[m[31m-[m
+ src/economy/economy_templates.hpp                  |   249 [32m+[m[31m-[m
+ src/economy/economy_templates_pure.hpp             |   114 [32m+[m
+ src/economy/economy_tooltips.hpp                   |    36 [32m+[m
+ src/economy/economy_trade_routes.cpp               |  1546 [32m+[m[31m-[m
+ src/economy/economy_trade_routes.hpp               |   218 [32m+[m[31m-[m
+ src/economy/money.hpp                              |     7 [32m+[m
+ src/economy/national_budget.cpp                    |   262 [32m+[m
+ src/economy/national_budget.hpp                    |    59 [32m+[m
+ src/economy/price.hpp                              |    89 [32m+[m[31m-[m
+ src/economy/terms.cpp                              |     7 [32m+[m
+ src/economy/terms.hpp                              |   989 [32m+[m
+ src/economy/terms_pure.hpp                         |   688 [32m+[m
+ src/economy/trade_network.cpp                      |   613 [32m+[m
+ src/economy/trade_network.hpp                      |    43 [32m+[m
+ src/entry_point_nix.cpp                            |   232 [32m+[m[31m-[m
+ src/entry_point_win.cpp                            |    84 [32m+[m[31m-[m
+ src/entry_point_win_extra.cpp                      |   576 [32m+[m
+ src/filesystem/simple_fs.hpp                       |    28 [32m+[m[31m-[m
+ src/filesystem/simple_fs_nix.cpp                   |   264 [32m+[m[31m-[m
+ src/filesystem/simple_fs_types_nix.hpp             |     5 [32m+[m
+ src/filesystem/simple_fs_types_win.hpp             |     5 [32m+[m
+ src/filesystem/simple_fs_win.cpp                   |   232 [32m+[m[31m-[m
+ src/gamerule/gamerule.cpp                          |   114 [32m+[m[31m-[m
+ src/gamerule/gamerule.hpp                          |    30 [32m+[m[31m-[m
+ src/gamerule/gamerule_templates.hpp                |    17 [32m+[m
+ src/gamestate/base64encode.hpp                     |    65 [31m-[m
+ src/gamestate/commands.cpp                         |  7059 [32m++++[m[31m--[m
+ src/gamestate/commands.hpp                         |   951 [32m+[m[31m-[m
+ src/gamestate/commands_constants.hpp               |    10 [32m+[m
+ src/gamestate/commands_containers.hpp              |   222 [32m+[m
+ src/gamestate/constants_state.hpp                  |    16 [32m+[m
+ src/gamestate/containers_state.hpp                 |    28 [32m+[m
+ src/gamestate/create_windows.cpp                   |   487 [32m+[m
+ src/gamestate/create_windows.hpp                   |     7 [32m+[m
+ src/gamestate/dcon_generated.txt                   |  3874 [32m++[m[31m-[m
+ src/gamestate/dcon_generated_ids.hpp               |  5072 [31m----[m
+ src/gamestate/diplomatic_messages.cpp              |   187 [32m+[m[31m-[m
+ src/gamestate/diplomatic_messages.hpp              |    50 [32m+[m[31m-[m
+ .../gamestate/diplomatic_messages_containers.hpp   |    41 [32m+[m[31m-[m
+ src/gamestate/game_scene.cpp                       |   662 [32m+[m[31m-[m
+ src/gamestate/game_scene.hpp                       |   391 [32m+[m[31m-[m
+ src/gamestate/game_scene_constants.hpp             |    21 [32m+[m
+ src/gamestate/game_scene_default.hpp               |    75 [32m+[m
+ src/gamestate/gui_deserialize.hpp                  |    29 [32m+[m
+ src/gamestate/lua_alice_api.cpp                    |   534 [32m+[m
+ src/gamestate/lua_alice_api.hpp                    |    49 [32m+[m
+ src/gamestate/lua_alice_api_templates.hpp          |    43 [32m+[m
+ src/gamestate/modifiers.cpp                        |   813 [32m+[m[31m-[m
+ src/gamestate/modifiers.hpp                        |   556 [32m+[m[31m-[m
+ src/gamestate/notifications.cpp                    |     1 [31m-[m
+ src/gamestate/notifications.hpp                    |     7 [32m+[m[31m-[m
+ src/gamestate/serialization.cpp                    |   561 [32m+[m[31m-[m
+ src/gamestate/serialization.hpp                    |    78 [32m+[m[31m-[m
+ src/gamestate/stools.hpp                           |     4 [32m+[m
+ src/gamestate/system_state.cpp                     |  3763 [32m++[m[31m-[m
+ src/gamestate/system_state.hpp                     |   534 [32m+[m[31m-[m
+ src/gamestate/system_state_forward.hpp             |    15 [32m+[m
+ src/gamestate/uitemplate.hpp                       |   257 [32m+[m
+ src/gamestate/uitemplate_serialization.cpp         |   312 [32m+[m
+ src/gamestate/user_interactions.cpp                |   318 [32m+[m
+ src/gamestate/user_interactions.hpp                |     6 [32m+[m
+ src/gamestate/validation.hpp                       |     9 [32m+[m
+ {src_tmp => src}/graphics/asvg.cpp                 |     0
+ {src_tmp => src}/graphics/asvg.hpp                 |     0
+ src/graphics/color.hpp                             |   308 [32m+[m[31m-[m
+ {src_tmp => src}/graphics/color_templates.hpp      |     0
+ src/graphics/opengl_wrapper.cpp                    |   691 [32m+[m[31m-[m
+ src/graphics/opengl_wrapper.hpp                    |   167 [32m+[m[31m-[m
+ .../graphics/opengl_wrapper_containers.hpp         |     0
+ src/graphics/opengl_wrapper_win.cpp                |    13 [32m+[m[31m-[m
+ {src_tmp => src}/graphics/stateless_render.cpp     |     0
+ {src_tmp => src}/graphics/stateless_render.hpp     |     0
+ .../graphics/stateless_render_constants.hpp        |     0
+ src/graphics/texture.cpp                           |  1213 [32m+[m[31m-[m
+ src/graphics/texture.hpp                           |    19 [32m+[m[31m-[m
+ src/graphics/xac.cpp                               |     1 [32m+[m
+ src/gui/alice_ui.cpp                               |  3259 [32m++[m[31m-[m
+ src/gui/alice_ui.hpp                               |   808 [32m+[m[31m-[m
+ src/gui/budgetwindow.cpp                           |  4432 [32m+[m[31m---[m
+ src/gui/demographicswindow.cpp                     |  9060 [32m+++[m[31m----[m
+ src/gui/economy_viewer.cpp                         |   185 [32m+[m[31m-[m
+ src/gui/factory_details.cpp                        |  2165 [32m++[m
+ src/gui/gamerules.cpp                              |  1231 [32m+[m[31m-[m
+ src/gui/gui.cpp                                    |  1563 [32m++[m
+ src/gui/gui_armygroups.hpp                         |    22 [31m-[m
+ .../gui/gui_chat_window.cpp                        |   245 [32m+[m[31m-[m
+ src/gui/gui_chat_window.hpp                        |   352 [32m+[m[31m-[m
+ src/gui/gui_combat.cpp                             |  3963 [32m+++[m
+ src/gui/gui_combat.hpp                             |    46 [32m+[m
+ src/gui/gui_common_elements.cpp                    |   501 [32m+[m[31m-[m
+ src/gui/gui_common_elements.hpp                    |  1179 [32m+[m[31m-[m
+ src/gui/gui_console.cpp                            |   353 [32m+[m[31m-[m
+ src/gui/gui_console.hpp                            |    90 [32m+[m[31m-[m
+ src/gui/gui_containers.hpp                         |    28 [32m+[m
+ src/gui/gui_context_window.cpp                     |    13 [32m+[m[31m-[m
+ .../gui/gui_diplomacy_request.cpp                  |   352 [32m+[m[31m-[m
+ src/gui/gui_diplomacy_request.hpp                  |    28 [32m+[m
+ src/gui/gui_diplomacy_request_templates.hpp        |    34 [32m+[m
+ src/gui/gui_diplomacy_request_topbar.hpp           |   172 [31m-[m
+ src/gui/gui_diplomacy_request_window.hpp           |   397 [31m-[m
+ src/gui/gui_effect_tooltips.cpp                    |   254 [32m+[m[31m-[m
+ src/gui/gui_effect_tooltips.hpp                    |     3 [32m+[m
+ src/gui/gui_element_base.cpp                       |    22 [32m+[m
+ src/gui/gui_element_base.hpp                       |   113 [32m+[m[31m-[m
+ src/gui/gui_element_types.cpp                      |  3170 [32m++[m[31m-[m
+ src/gui/gui_element_types.hpp                      |   564 [32m+[m[31m-[m
+ src/gui/gui_end_window.hpp                         |     5 [32m+[m[31m-[m
+ src/gui/gui_error_window.cpp                       |     2 [32m+[m
+ src/gui/gui_error_window.hpp                       |     1 [31m-[m
+ src/gui/gui_event.cpp                              |   232 [32m+[m[31m-[m
+ src/gui/gui_event.hpp                              |   203 [32m+[m[31m-[m
+ src/gui/gui_fps_counter.hpp                        |    78 [32m+[m[31m-[m
+ src/gui/gui_graphics.cpp                           |    13 [32m+[m[31m-[m
+ src/gui/gui_graphics.hpp                           |   231 [32m+[m[31m-[m
+ src/gui/gui_land_combat.hpp                        |  1609 [31m--[m
+ src/gui/gui_leader_select.cpp                      |    16 [31m-[m
+ src/gui/gui_leader_select.hpp                      |   686 [31m-[m
+ src/gui/gui_leader_tooltip.cpp                     |    15 [32m+[m[31m-[m
+ .../gui/gui_leaders.cpp                            |   515 [32m+[m[31m-[m
+ src/gui/gui_leaders.hpp                            |    37 [32m+[m
+ src/gui/gui_ledger_window.hpp                      |   206 [32m+[m[31m-[m
+ src/gui/gui_listbox_templates.hpp                  |   353 [32m+[m
+ src/gui/gui_lookup.cpp                             |    14 [32m+[m
+ src/gui/gui_lookup.hpp                             |    11 [32m+[m
+ src/gui/gui_main_menu.cpp                          |   213 [32m+[m[31m-[m
+ src/gui/gui_main_menu.hpp                          |   230 [32m+[m[31m-[m
+ src/gui/gui_map_icons.cpp                          |     0
+ src/gui/gui_map_icons.hpp                          |  2237 [32m+[m[31m-[m
+ src/gui/gui_map_legend.hpp                         |     8 [32m+[m[31m-[m
+ src/gui/gui_message_filters_window.hpp             |     5 [32m+[m[31m-[m
+ src/gui/gui_message_settings_window.cpp            |     1 [32m+[m
+ src/gui/gui_message_settings_window.hpp            |     7 [32m+[m[31m-[m
+ .../gui/gui_message_window.cpp                     |   274 [32m+[m[31m-[m
+ src/gui/gui_message_window.hpp                     |   273 [32m+[m[31m-[m
+ src/gui/gui_minimap.hpp                            |    51 [32m+[m[31m-[m
+ src/gui/gui_modifier_tooltips.cpp                  |   443 [32m+[m[31m-[m
+ src/gui/gui_modifier_tooltips.hpp                  |     8 [32m+[m[31m-[m
+ src/gui/gui_nation_picker.hpp                      |   432 [32m+[m[31m-[m
+ src/gui/gui_naval_combat.hpp                       |  1252 [31m-[m
+ src/gui/gui_other.cpp                              |     6 [32m+[m
+ src/gui/gui_other.hpp                              |     9 [32m+[m
+ src/gui/gui_outliner_window.hpp                    |    77 [32m+[m[31m-[m
+ src/gui/gui_piechart_templates.hpp                 |   270 [32m+[m
+ src/gui/gui_province_window.cpp                    |  2811 [32m++[m[31m-[m
+ src/gui/gui_province_window.hpp                    |  2884 [32m+[m[31m--[m
+ src/gui/gui_search_window.hpp                      |   100 [32m+[m[31m-[m
+ src/gui/gui_state_select.hpp                       |    84 [31m-[m
+ src/gui/gui_templates.hpp                          |    28 [32m+[m
+ src/gui/gui_tooltips.cpp                           |   393 [32m+[m
+ src/gui/gui_tooltips.hpp                           |    18 [32m+[m
+ src/gui/gui_topbar.hpp                             |   512 [32m+[m[31m-[m
+ src/gui/gui_trigger_tooltips.cpp                   |  1743 [32m+[m[31m-[m
+ src/gui/gui_trigger_tooltips.hpp                   |     2 [32m+[m[31m-[m
+ src/gui/gui_unit_grid_box.hpp                      |   750 [31m-[m
+ src/gui/gui_unit_panel.hpp                         |  2948 [31m---[m
+ .../gui/gui_unit_panel_subwindow.cpp               |   373 [32m+[m[31m-[m
+ src/gui/gui_unit_panel_subwindow.hpp               |   633 [32m+[m[31m-[m
+ .../gui_unit_panel.hpp => src/gui/gui_units.cpp    |  2953 [32m++[m[31m-[m
+ src/gui/gui_units.hpp                              |    88 [32m+[m
+ src/gui/immediate_mode.hpp                         |   212 [32m+[m[31m-[m
+ .../gui/immediate_mode_state.hpp                   |   116 [32m+[m[31m-[m
+ src/gui/labour_details.cpp                         |     3 [32m+[m[31m-[m
+ src/gui/logisticswindow.cpp                        |  4445 [32m++++[m
+ src/gui/macrobuilder2.cpp                          |   967 [32m+[m[31m-[m
+ src/gui/main_menu.cpp                              |  6661 [32m+++++[m
+ src/gui/map_tooltip.cpp                            |   504 [32m+[m[31m-[m
+ src/gui/map_tooltip.hpp                            |     2 [32m+[m
+ src/gui/market_prices_report.cpp                   |   721 [32m+[m[31m-[m
+ src/gui/market_trade_report.cpp                    |  2039 [32m+[m[31m-[m
+ src/gui/pop_budget_details.cpp                     |  2410 [32m++[m
+ src/gui/pop_details.cpp                            | 11311 [32m++++[m[31m-----[m
+ {src_tmp => src}/gui/production.cpp                |     0
+ src/gui/province_economy_overview.cpp              |  3173 [32m+[m[31m--[m
+ src/gui/province_factories.cpp                     |  2781 [32m+++[m
+ .../province_tiles/gui_province_market_window.hpp  |   105 [32m+[m
+ .../province_tiles/gui_province_tiles_tiles.hpp    |   485 [32m+[m[31m-[m
+ .../province_tiles/gui_province_tiles_window.hpp   |    29 [32m+[m[31m-[m
+ src/gui/province_tiles/province_tiles.cpp          |   128 [32m+[m[31m-[m
+ src/gui/province_tiles/province_tiles.hpp          |    10 [32m+[m[31m-[m
+ src/gui/rgo_report.cpp                             |  1050 [32m+[m[31m-[m
+ .../diplomacy_subwindows/gui_crisis_window.hpp     |   588 [32m+[m[31m-[m
+ .../gui_diplomacy_actions_window.hpp               |  1071 [32m+[m[31m-[m
+ .../diplomacy_subwindows/gui_peace_window.hpp      |    95 [32m+[m[31m-[m
+ .../gui_pick_wargoal_window.hpp                    |   794 [32m+[m[31m-[m
+ src/gui/topbar_subwindows/gui_budget_window.cpp    |     3 [31m-[m
+ src/gui/topbar_subwindows/gui_budget_window.hpp    |  2127 [31m--[m
+ src/gui/topbar_subwindows/gui_diplomacy_window.hpp |   596 [32m+[m[31m-[m
+ src/gui/topbar_subwindows/gui_military_window.hpp  |     5 [32m+[m[31m-[m
+ src/gui/topbar_subwindows/gui_politics_window.hpp  |    55 [32m+[m[31m-[m
+ .../topbar_subwindows/gui_population_window.cpp    |   679 [32m+[m[31m-[m
+ .../topbar_subwindows/gui_population_window.hpp    |    77 [32m+[m[31m-[m
+ .../topbar_subwindows/gui_production_window.cpp    |  2110 [32m+[m[31m-[m
+ .../topbar_subwindows/gui_production_window.hpp    |  2158 [32m+[m[31m-[m
+ .../topbar_subwindows/gui_technology_window.cpp    |    32 [32m+[m[31m-[m
+ .../topbar_subwindows/gui_technology_window.hpp    |    61 [32m+[m[31m-[m
+ .../gui/topbar_subwindows/gui_trade_window.cpp     |   557 [32m+[m[31m-[m
+ src/gui/topbar_subwindows/gui_trade_window.hpp     |  1713 [32m+[m[31m-[m
+ .../gui_build_unit_large_window.cpp                |   423 [32m+[m[31m-[m
+ .../gui_build_unit_large_window.hpp                |  1096 [32m+[m[31m-[m
+ .../military_subwindows/gui_leaders_window.cpp     |   543 [32m+[m
+ .../military_subwindows/gui_leaders_window.hpp     |   318 [32m+[m[31m-[m
+ .../military_subwindows/gui_stats_window.cpp       |   138 [32m+[m[31m-[m
+ .../military_subwindows/gui_stats_window.hpp       |   323 [32m+[m[31m-[m
+ .../military_subwindows/gui_units_window.cpp       |   382 [32m+[m[31m-[m
+ .../military_subwindows/gui_units_window.hpp       |   717 [32m+[m[31m-[m
+ .../politics_subwindows/gui_decision_window.cpp    |    34 [32m+[m[31m-[m
+ .../politics_subwindows/gui_decision_window.hpp    |   397 [31m-[m
+ ...vements_window.hpp => gui_movements_window.cpp} |   200 [32m+[m[31m-[m
+ .../gui_politics_subwindows.hpp                    |    58 [32m+[m
+ .../politics_subwindows/gui_reforms_window.cpp     |    39 [32m+[m[31m-[m
+ .../politics_subwindows/gui_reforms_window.hpp     |   398 [31m-[m
+ .../gui_release_nation_window.cpp                  |    53 [32m+[m[31m-[m
+ .../gui_release_nation_window.hpp                  |   243 [31m-[m
+ ...rms_window.hpp => gui_unciv_reforms_window.cpp} |   113 [32m+[m[31m-[m
+ .../gui_build_factory_window.hpp                   |   240 [32m+[m[31m-[m
+ .../gui_factory_buttons_window.hpp                 |    98 [32m+[m[31m-[m
+ .../gui_factory_refit_window.cpp                   |     1 [32m+[m
+ .../gui_factory_refit_window.hpp                   |     5 [32m+[m[31m-[m
+ .../gui_foreign_investment_window.hpp              |     2 [32m+[m[31m-[m
+ .../gui_invest_brow_window.hpp                     |    25 [32m+[m
+ .../production_subwindows/gui_projects_window.hpp  |    33 [32m+[m[31m-[m
+ src/gui/trade_dashboard.cpp                        |    37 [32m+[m[31m-[m
+ src/gui/ui_state.cpp                               |   355 [32m+[m
+ src/gui/ui_state.hpp                               |   213 [32m+[m
+ src/gui/unit_tooltip.cpp                           |    52 [32m+[m[31m-[m
+ src/gui/widgets/table.hpp                          |   162 [32m+[m[31m-[m
+ src/headless_run.hpp                               |   118 [32m+[m
+ src/launcher/launcher_main.cpp                     |  2598 [31m--[m
+ src/launcher/launcher_main.hpp                     |   128 [32m+[m[31m-[m
+ src/launcher/launcher_main_nix.cpp                 |   186 [32m+[m[31m-[m
+ src/launcher/launcher_main_win.cpp                 |   101 [32m+[m[31m-[m
+ src/logistics/logistics.cpp                        |  3072 [32m+++[m
+ src/logistics/logistics.hpp                        |   193 [32m+[m
+ src/logistics/logistics_constants.hpp              |    21 [32m+[m
+ src/logistics/logistics_templates.hpp              |   267 [32m+[m
+ {src_tmp => src}/lunasvg/graphics.cpp              |     0
+ {src_tmp => src}/lunasvg/graphics.h                |     0
+ {src_tmp => src}/lunasvg/lunasvg.cpp               |     0
+ {src_tmp => src}/lunasvg/lunasvg.h                 |     0
+ {src_tmp => src}/lunasvg/plutovg-blend.c           |     0
+ {src_tmp => src}/lunasvg/plutovg-canvas.c          |     0
+ {src_tmp => src}/lunasvg/plutovg-font.c            |     0
+ {src_tmp => src}/lunasvg/plutovg-ft-math.c         |     0
+ {src_tmp => src}/lunasvg/plutovg-ft-math.h         |     0
+ {src_tmp => src}/lunasvg/plutovg-ft-raster.c       |     0
+ {src_tmp => src}/lunasvg/plutovg-ft-raster.h       |     0
+ {src_tmp => src}/lunasvg/plutovg-ft-stroker.c      |     0
+ {src_tmp => src}/lunasvg/plutovg-ft-stroker.h      |     0
+ {src_tmp => src}/lunasvg/plutovg-ft-types.h        |     0
+ {src_tmp => src}/lunasvg/plutovg-matrix.c          |     0
+ {src_tmp => src}/lunasvg/plutovg-paint.c           |     0
+ {src_tmp => src}/lunasvg/plutovg-path.c            |     0
+ {src_tmp => src}/lunasvg/plutovg-private.h         |     0
+ {src_tmp => src}/lunasvg/plutovg-rasterize.c       |     0
+ {src_tmp => src}/lunasvg/plutovg-stb-truetype.h    |     0
+ {src_tmp => src}/lunasvg/plutovg-surface.c         |     0
+ {src_tmp => src}/lunasvg/plutovg-utils.h           |     0
+ {src_tmp => src}/lunasvg/plutovg.h                 |     0
+ {src_tmp => src}/lunasvg/svgelement.cpp            |     0
+ {src_tmp => src}/lunasvg/svgelement.h              |     0
+ {src_tmp => src}/lunasvg/svggeometryelement.cpp    |     0
+ {src_tmp => src}/lunasvg/svggeometryelement.h      |     0
+ {src_tmp => src}/lunasvg/svglayoutstate.cpp        |     0
+ {src_tmp => src}/lunasvg/svglayoutstate.h          |     0
+ {src_tmp => src}/lunasvg/svgpaintelement.cpp       |     0
+ {src_tmp => src}/lunasvg/svgpaintelement.h         |     0
+ {src_tmp => src}/lunasvg/svgparser.cpp             |     0
+ {src_tmp => src}/lunasvg/svgparserutils.h          |     0
+ {src_tmp => src}/lunasvg/svgproperty.cpp           |     0
+ {src_tmp => src}/lunasvg/svgproperty.h             |     0
+ {src_tmp => src}/lunasvg/svgrenderstate.cpp        |     0
+ {src_tmp => src}/lunasvg/svgrenderstate.h          |     0
+ {src_tmp => src}/lunasvg/svgtextelement.cpp        |     0
+ {src_tmp => src}/lunasvg/svgtextelement.h          |     0
+ src/main.cpp                                       |    62 [32m+[m[31m-[m
+ {src_tmp => src}/map/flow_map.cpp                  |     0
+ {src_tmp => src}/map/flow_map.hpp                  |     0
+ src/map/map.cpp                                    |  3205 [32m++[m[31m-[m
+ src/map/map.hpp                                    |   220 [32m+[m[31m-[m
+ src/map/map_borders.cpp                            |  1602 [32m+[m[31m-[m
+ src/map/map_data_loading.cpp                       |    57 [32m+[m[31m-[m
+ src/map/map_modes.cpp                              |   623 [32m+[m[31m-[m
+ src/map/map_modes.hpp                              |    11 [32m+[m[31m-[m
+ src/map/map_state.cpp                              |  2313 [32m+[m[31m-[m
+ src/map/map_state.hpp                              |    50 [32m+[m[31m-[m
+ src/map/modes/admin.hpp                            |    20 [32m+[m[31m-[m
+ src/map/modes/crisis.hpp                           |     4 [32m+[m[31m-[m
+ src/map/modes/infrastructure.hpp                   |     2 [32m+[m
+ src/map/modes/political.hpp                        |    15 [32m+[m[31m-[m
+ src/map/modes/rgo_output.hpp                       |     4 [32m+[m[31m-[m
+ {src_tmp => src}/map/projections.cpp               |     0
+ {src_tmp => src}/map/projections.hpp               |     0
+ src/military/battle_prediction.hpp                 |   214 [32m+[m
+ src/military/military.cpp                          |  9451 [32m++++[m[31m---[m
+ src/military/military.hpp                          |   539 [32m+[m[31m-[m
+ src/military/military_constants.hpp                |   109 [32m+[m
+ src/military/military_state_containers.hpp         |   106 [32m+[m
+ src/military/military_templates.hpp                |   504 [32m+[m
+ src/nations/nations.cpp                            |  2510 [32m+[m[31m-[m
+ src/nations/nations.hpp                            |   222 [32m+[m[31m-[m
+ src/nations/nations_state_containers.hpp           |   133 [32m+[m
+ src/nations/nations_templates.hpp                  |   111 [32m+[m
+ src/network/httplib.h                              | 10349 [31m--------[m
+ src/network/json.hpp                               | 24863 [31m-------------------[m
+ src/network/network.cpp                            |  2452 [32m+[m[31m-[m
+ src/network/network.hpp                            |   276 [32m+[m[31m-[m
+ src/network/network_containers.hpp                 |   180 [32m+[m
+ src/network/pcp.cpp                                |    12 [32m+[m
+ src/network/pcp_logger.c                           |     4 [32m+[m[31m-[m
+ src/network/persistent_server_extensions.hpp       |    60 [32m+[m[31m-[m
+ src/network/webapi/controllers.hpp                 |    89 [32m+[m[31m-[m
+ src/network/webapi/jsonlayer.cpp                   |   311 [32m+[m[31m-[m
+ src/network/webapi/jsonlayer.hpp                   |     1 [32m+[m
+ src/network/webui.hpp                              |   233 [31m-[m
+ src/parsing/defines.cpp                            |    24 [32m+[m[31m-[m
+ src/parsing/defines.hpp                            |   149 [32m+[m[31m-[m
+ src/parsing/econ_parsing.cpp                       |    66 [32m+[m[31m-[m
+ src/parsing/effect_parser_defs.txt                 |    16 [32m+[m
+ src/parsing/effect_parsing.cpp                     |    16 [32m+[m[31m-[m
+ src/parsing/effect_parsing.hpp                     |   548 [32m+[m[31m-[m
+ src/parsing/float_from_chars.cpp                   |    13 [32m+[m[31m-[m
+ src/parsing/gamerule_parsing.cpp                   |    33 [32m+[m[31m-[m
+ src/parsing/gamerule_parsing.hpp                   |     2 [31m-[m
+ src/parsing/gui_graphics_parsers.cpp               |    15 [32m+[m[31m-[m
+ src/parsing/military_parsing.cpp                   |    21 [32m+[m[31m-[m
+ src/parsing/nations_parsing.cpp                    |   211 [32m+[m
+ src/parsing/parser_defs.txt                        |   178 [32m+[m[31m-[m
+ src/parsing/parsers.cpp                            |    62 [32m+[m
+ src/parsing/parsers.hpp                            |    18 [32m+[m[31m-[m
+ src/parsing/parsers_declarations.cpp               |   512 [32m+[m[31m-[m
+ src/parsing/parsers_declarations.hpp               |   361 [32m+[m[31m-[m
+ src/parsing/provinces_parsing.cpp                  |   299 [32m+[m[31m-[m
+ src/parsing/trigger_parser_defs.txt                |    10 [32m+[m
+ src/parsing/trigger_parsing.cpp                    |    20 [32m+[m[31m-[m
+ src/parsing/trigger_parsing.hpp                    |   327 [32m+[m[31m-[m
+ src/platform_specific.cpp                          |     4 [32m+[m
+ src/provinces/province.cpp                         |  2254 [32m+[m[31m-[m
+ src/provinces/province.hpp                         |   140 [32m+[m[31m-[m
+ src/provinces/province_templates.hpp               |   608 [32m+[m[31m-[m
+ src/scripting/effects.cpp                          |   502 [32m+[m[31m-[m
+ src/scripting/effects.hpp                          |     2 [32m+[m[31m-[m
+ src/scripting/events.cpp                           |    63 [32m+[m[31m-[m
+ src/scripting/events.hpp                           |    81 [32m+[m[31m-[m
+ src/scripting/events_constants.hpp                 |     7 [32m+[m
+ .../scripting/events_containers.hpp                |    39 [32m+[m[31m-[m
+ src/scripting/fif.hpp                              |    49 [32m+[m[31m-[m
+ src/scripting/fif_common.hpp                       |    93 [32m+[m[31m-[m
+ src/scripting/fif_triggers.cpp                     |  1056 [32m+[m[31m-[m
+ src/scripting/luajit/lauxlib.h                     |   161 [32m+[m
+ src/scripting/luajit/lua.h                         |   402 [32m+[m
+ src/scripting/luajit/lua.hpp                       |     9 [32m+[m
+ src/scripting/luajit/luaconf.h                     |   154 [32m+[m
+ src/scripting/luajit/luajit.h                      |    79 [32m+[m
+ src/scripting/luajit/lualib.h                      |    44 [32m+[m
+ src/scripting/script_constants.hpp                 |    24 [32m+[m[31m-[m
+ src/scripting/triggers.cpp                         |   120 [32m+[m[31m-[m
+ src/scripting/triggers.hpp                         |     2 [32m+[m[31m-[m
+ src/sound/sound.hpp                                |     4 [32m+[m
+ src/sound/sound_nix.cpp                            |    14 [32m+[m[31m-[m
+ src/sound/sound_nix.hpp                            |     3 [32m+[m[31m-[m
+ src/sound/sound_win.cpp                            |    18 [32m+[m
+ src/sound/sound_win.hpp                            |     3 [32m+[m
+ src/text/bmfont.cpp                                |     1 [32m+[m
+ src/text/bmfont.hpp                                |     2 [32m+[m[31m-[m
+ src/text/fonts.cpp                                 |  1016 [32m+[m[31m-[m
+ src/text/fonts.hpp                                 |   230 [32m+[m[31m-[m
+ src/text/text.cpp                                  |   362 [32m+[m[31m-[m
+ src/text/text.hpp                                  |   100 [32m+[m[31m-[m
+ src/text/text_utility.hpp                          |     7 [32m+[m
+ src/window/window.hpp                              |    55 [32m+[m[31m-[m
+ src/window/window_nix.cpp                          |    55 [32m+[m[31m-[m
+ src/window/window_win.cpp                          |  1152 [32m+[m[31m-[m
+ src_tmp/AppRun                                     |     7 [31m-[m
+ src_tmp/ai/ai.cpp                                  |  2302 [31m--[m
+ src_tmp/ai/ai.hpp                                  |    42 [31m-[m
+ src_tmp/ai/ai_alliances.cpp                        |   273 [31m-[m
+ src_tmp/ai/ai_alliances.hpp                        |    18 [31m-[m
+ src_tmp/ai/ai_campaign.cpp                         |   259 [31m-[m
+ src_tmp/ai/ai_campaign.hpp                         |    13 [31m-[m
+ src_tmp/ai/ai_campaign_values.cpp                  |   201 [31m-[m
+ src_tmp/ai/ai_campaign_values.hpp                  |    31 [31m-[m
+ src_tmp/ai/ai_economy.cpp                          |   854 [31m-[m
+ src_tmp/ai/ai_economy.hpp                          |    14 [31m-[m
+ src_tmp/ai/ai_focuses.cpp                          |   164 [31m-[m
+ src_tmp/ai/ai_focuses.hpp                          |    11 [31m-[m
+ src_tmp/ai/ai_influence.cpp                        |   195 [31m-[m
+ src_tmp/ai/ai_influence.hpp                        |    11 [31m-[m
+ src_tmp/ai/ai_types.hpp                            |    20 [31m-[m
+ src_tmp/ai/ai_war.cpp                              |  2149 [31m--[m
+ src_tmp/ai/ai_war.hpp                              |    50 [31m-[m
+ src_tmp/alice.desktop                              |    16 [31m-[m
+ src_tmp/alice.ico                                  |   Bin [31m67646[m -> [32m0[m bytes
+ src_tmp/alice.png                                  |   Bin [31m21285[m -> [32m0[m bytes
+ src_tmp/alice.rc                                   |    20 [31m-[m
+ src_tmp/common_types/SPSCQueue.h                   |   237 [31m-[m
+ src_tmp/common_types/blake2-impl.h                 |   149 [31m-[m
+ src_tmp/common_types/blake2.c                      |   286 [31m-[m
+ src_tmp/common_types/blake2.cpp                    |     3 [31m-[m
+ src_tmp/common_types/blake2.h                      |   185 [31m-[m
+ src_tmp/common_types/constants.hpp                 |   662 [31m-[m
+ src_tmp/common_types/container_types.hpp           |   498 [31m-[m
+ src_tmp/common_types/cyto_any.hpp                  |   515 [31m-[m
+ src_tmp/common_types/date_interface.cpp            |    56 [31m-[m
+ src_tmp/common_types/date_interface.hpp            |   122 [31m-[m
+ src_tmp/common_types/math_fns.hpp                  |    82 [31m-[m
+ src_tmp/common_types/native_types_nix.hpp          |    16 [31m-[m
+ src_tmp/common_types/native_types_win.hpp          |    16 [31m-[m
+ src_tmp/common_types/prng.cpp                      |    80 [31m-[m
+ src_tmp/common_types/prng.hpp                      |    20 [31m-[m
+ src_tmp/culture/culture.cpp                        |  1217 [31m-[m
+ src_tmp/culture/culture.hpp                        |   167 [31m-[m
+ src_tmp/culture/politics.cpp                       |  1016 [31m-[m
+ src_tmp/culture/politics.hpp                       |    55 [31m-[m
+ src_tmp/culture/rebels.cpp                         |  1520 [31m--[m
+ src_tmp/culture/rebels.hpp                         |    59 [31m-[m
+ src_tmp/economy/adaptive_ve.hpp                    |    84 [31m-[m
+ src_tmp/economy/advanced_province_buildings.cpp    |   198 [31m-[m
+ src_tmp/economy/advanced_province_buildings.hpp    |    48 [31m-[m
+ src_tmp/economy/commodities.hpp                    |    16 [31m-[m
+ src_tmp/economy/construction.cpp                   |  1414 [31m--[m
+ src_tmp/economy/construction.hpp                   |   112 [31m-[m
+ src_tmp/economy/demographics.cpp                   |  4343 [31m----[m
+ src_tmp/economy/demographics.hpp                   |   356 [31m-[m
+ src_tmp/economy/economy.cpp                        |  5232 [31m----[m
+ src_tmp/economy/economy.hpp                        |   299 [31m-[m
+ src_tmp/economy/economy_government.cpp             |   369 [31m-[m
+ src_tmp/economy/economy_government.hpp             |    53 [31m-[m
+ src_tmp/economy/economy_pops.cpp                   |   765 [31m-[m
+ src_tmp/economy/economy_pops.hpp                   |   436 [31m-[m
+ src_tmp/economy/economy_production.cpp             |  2900 [31m---[m
+ src_tmp/economy/economy_production.hpp             |   302 [31m-[m
+ src_tmp/economy/economy_stats.cpp                  |  1340 [31m-[m
+ src_tmp/economy/economy_stats.hpp                  |   542 [31m-[m
+ src_tmp/economy/economy_templates.hpp              |    53 [31m-[m
+ src_tmp/economy/economy_trade_routes.cpp           |  1040 [31m-[m
+ src_tmp/economy/economy_trade_routes.hpp           |   238 [31m-[m
+ src_tmp/economy/price.hpp                          |    59 [31m-[m
+ src_tmp/entry_point_nix.cpp                        |   396 [31m-[m
+ src_tmp/entry_point_win.cpp                        |   363 [31m-[m
+ src_tmp/filesystem/simple_fs.hpp                   |   101 [31m-[m
+ src_tmp/filesystem/simple_fs_nix.cpp               |   726 [31m-[m
+ src_tmp/filesystem/simple_fs_types_nix.hpp         |   100 [31m-[m
+ src_tmp/filesystem/simple_fs_types_win.hpp         |   106 [31m-[m
+ src_tmp/filesystem/simple_fs_win.cpp               |   636 [31m-[m
+ src_tmp/gamerule/gamerule.cpp                      |    76 [31m-[m
+ src_tmp/gamerule/gamerule.hpp                      |    59 [31m-[m
+ src_tmp/gamestate/commands.cpp                     |  7667 [31m------[m
+ src_tmp/gamestate/commands.hpp                     |  1290 [31m-[m
+ src_tmp/gamestate/dcon_generated.txt               |  6083 [31m-----[m
+ src_tmp/gamestate/dcon_generated_ids.hpp           |  5300 [31m----[m
+ src_tmp/gamestate/diplomatic_messages.cpp          |   493 [31m-[m
+ src_tmp/gamestate/game_scene.cpp                   |  1246 [31m-[m
+ src_tmp/gamestate/game_scene.hpp                   |   390 [31m-[m
+ src_tmp/gamestate/gui_deserialize.hpp              |   277 [31m-[m
+ src_tmp/gamestate/modifiers.cpp                    |   689 [31m-[m
+ src_tmp/gamestate/modifiers.hpp                    |   362 [31m-[m
+ src_tmp/gamestate/network_populate.hpp             |    65 [31m-[m
+ src_tmp/gamestate/notifications.cpp                |    21 [31m-[m
+ src_tmp/gamestate/notifications.hpp                |    23 [31m-[m
+ src_tmp/gamestate/serialization.cpp                |  1223 [31m-[m
+ src_tmp/gamestate/serialization.hpp                |   244 [31m-[m
+ src_tmp/gamestate/stools.hpp                       |   189 [31m-[m
+ src_tmp/gamestate/system_state.cpp                 |  6622 [31m-----[m
+ src_tmp/gamestate/system_state.hpp                 |  1174 [31m-[m
+ src_tmp/graphics/color.hpp                         |   890 [31m-[m
+ src_tmp/graphics/opengl_wrapper.cpp                |  1664 [31m--[m
+ src_tmp/graphics/opengl_wrapper.hpp                |   483 [31m-[m
+ src_tmp/graphics/opengl_wrapper_nix.cpp            |    24 [31m-[m
+ src_tmp/graphics/opengl_wrapper_win.cpp            |    92 [31m-[m
+ src_tmp/graphics/texture.cpp                       |  1113 [31m-[m
+ src_tmp/graphics/texture.hpp                       |    90 [31m-[m
+ src_tmp/graphics/xac.cpp                           |   715 [31m-[m
+ src_tmp/graphics/xac.hpp                           |   270 [31m-[m
+ src_tmp/gui/alice_ui.cpp                           |  2354 [31m--[m
+ src_tmp/gui/alice_ui.hpp                           |   302 [31m-[m
+ src_tmp/gui/budgetwindow.cpp                       |  6388 [31m-----[m
+ src_tmp/gui/demographicswindow.cpp                 | 14862 [31m-----------[m
+ src_tmp/gui/economy_viewer.cpp                     |  1739 [31m--[m
+ src_tmp/gui/economy_viewer.hpp                     |    14 [31m-[m
+ src_tmp/gui/gamerules.cpp                          |  1393 [31m--[m
+ src_tmp/gui/gui_armygroups.hpp                     |    22 [31m-[m
+ src_tmp/gui/gui_common_elements.cpp                |   491 [31m-[m
+ src_tmp/gui/gui_common_elements.hpp                |  2698 [31m--[m
+ src_tmp/gui/gui_console.cpp                        |  1554 [31m--[m
+ src_tmp/gui/gui_console.hpp                        |   137 [31m-[m
+ src_tmp/gui/gui_context_window.cpp                 |   380 [31m-[m
+ src_tmp/gui/gui_context_window.hpp                 |    15 [31m-[m
+ src_tmp/gui/gui_diplomacy_request_topbar.hpp       |   199 [31m-[m
+ src_tmp/gui/gui_effect_tooltips.cpp                |  7447 [31m------[m
+ src_tmp/gui/gui_effect_tooltips.hpp                |     8 [31m-[m
+ src_tmp/gui/gui_election_window.hpp                |     3 [31m-[m
+ src_tmp/gui/gui_element_base.hpp                   |   208 [31m-[m
+ src_tmp/gui/gui_element_types.cpp                  |  4192 [31m----[m
+ src_tmp/gui/gui_element_types.hpp                  |  1555 [31m--[m
+ src_tmp/gui/gui_end_window.hpp                     |   375 [31m-[m
+ src_tmp/gui/gui_error_window.cpp                   |    75 [31m-[m
+ src_tmp/gui/gui_error_window.hpp                   |    22 [31m-[m
+ src_tmp/gui/gui_event.cpp                          |  1231 [31m-[m
+ src_tmp/gui/gui_event.hpp                          |   213 [31m-[m
+ src_tmp/gui/gui_fps_counter.hpp                    |    94 [31m-[m
+ src_tmp/gui/gui_generic_elements.hpp               |    24 [31m-[m
+ src_tmp/gui/gui_graphics.cpp                       |   330 [31m-[m
+ src_tmp/gui/gui_graphics.hpp                       |   600 [31m-[m
+ src_tmp/gui/gui_land_combat.hpp                    |  1759 [31m--[m
+ src_tmp/gui/gui_leader_select.cpp                  |    16 [31m-[m
+ src_tmp/gui/gui_leader_tooltip.cpp                 |   129 [31m-[m
+ src_tmp/gui/gui_leader_tooltip.hpp                 |    10 [31m-[m
+ src_tmp/gui/gui_ledger_window.hpp                  |  2635 [31m--[m
+ src_tmp/gui/gui_main_menu.cpp                      |   762 [31m-[m
+ src_tmp/gui/gui_main_menu.hpp                      |   667 [31m-[m
+ src_tmp/gui/gui_map_icons.hpp                      |  2256 [31m--[m
+ src_tmp/gui/gui_map_legend.hpp                     |   297 [31m-[m
+ src_tmp/gui/gui_message_filters_window.hpp         |   179 [31m-[m
+ src_tmp/gui/gui_message_settings_window.cpp        |    96 [31m-[m
+ src_tmp/gui/gui_message_settings_window.hpp        |   470 [31m-[m
+ src_tmp/gui/gui_minimap.hpp                        |  1100 [31m-[m
+ src_tmp/gui/gui_modifier_tooltips.cpp              |   373 [31m-[m
+ src_tmp/gui/gui_modifier_tooltips.hpp              |    18 [31m-[m
+ src_tmp/gui/gui_nation_picker.hpp                  |   976 [31m-[m
+ src_tmp/gui/gui_national_identity_select.hpp       |    68 [31m-[m
+ src_tmp/gui/gui_naval_combat.hpp                   |  2094 [31m--[m
+ src_tmp/gui/gui_outliner_window.hpp                |   987 [31m-[m
+ src_tmp/gui/gui_province_window.cpp                |   208 [31m-[m
+ src_tmp/gui/gui_province_window.hpp                |  2532 [31m--[m
+ src_tmp/gui/gui_search_window.hpp                  |   164 [31m-[m
+ src_tmp/gui/gui_state_select.hpp                   |    70 [31m-[m
+ src_tmp/gui/gui_topbar.hpp                         |  2433 [31m--[m
+ src_tmp/gui/gui_trigger_tooltips.cpp               |  8662 [31m-------[m
+ src_tmp/gui/gui_trigger_tooltips.hpp               |    19 [31m-[m
+ src_tmp/gui/gui_unit_grid_box.hpp                  |   738 [31m-[m
+ src_tmp/gui/immediate_mode.cpp                     |   453 [31m-[m
+ src_tmp/gui/labour_details.cpp                     |    39 [31m-[m
+ src_tmp/gui/labour_details.hpp                     |    11 [31m-[m
+ src_tmp/gui/macrobuilder2.cpp                      |  1748 [31m--[m
+ src_tmp/gui/map_tooltip.cpp                        |  1686 [31m--[m
+ src_tmp/gui/map_tooltip.hpp                        |    10 [31m-[m
+ src_tmp/gui/market_prices_report.cpp               |  1538 [31m--[m
+ src_tmp/gui/market_trade_report.cpp                |  2971 [31m---[m
+ src_tmp/gui/pop_details.cpp                        | 11063 [31m---------[m
+ src_tmp/gui/province_economy_overview.cpp          |  5722 [31m-----[m
+ .../province_tiles/gui_province_tiles_tiles.hpp    |   500 [31m-[m
+ .../province_tiles/gui_province_tiles_window.hpp   |   139 [31m-[m
+ src_tmp/gui/province_tiles/province_tiles.cpp      |   219 [31m-[m
+ src_tmp/gui/province_tiles/province_tiles.hpp      |    30 [31m-[m
+ src_tmp/gui/rgo_report.cpp                         |  1926 [31m--[m
+ .../diplomacy_subwindows/gui_crisis_window.hpp     |  1103 [31m-[m
+ .../gui_diplomacy_actions_window.hpp               |  2143 [31m--[m
+ .../diplomacy_subwindows/gui_peace_window.hpp      |   768 [31m-[m
+ .../gui_pick_wargoal_window.hpp                    |  1826 [31m--[m
+ .../gui_diplomacy_actions_window.hpp               |  2138 [31m--[m
+ .../gui/topbar_subwindows/gui_diplomacy_window.hpp |  2942 [31m---[m
+ .../gui/topbar_subwindows/gui_military_window.hpp  |   264 [31m-[m
+ .../topbar_subwindows/gui_pick_wargoal_window.hpp  |  1839 [31m--[m
+ .../gui/topbar_subwindows/gui_politics_window.hpp  |   815 [31m-[m
+ .../topbar_subwindows/gui_population_window.cpp    |    24 [31m-[m
+ .../topbar_subwindows/gui_population_window.hpp    |  2769 [31m---[m
+ .../topbar_subwindows/gui_production_window.cpp    |   148 [31m-[m
+ .../topbar_subwindows/gui_production_window.hpp    |  2054 [31m--[m
+ .../topbar_subwindows/gui_technology_window.cpp    |   763 [31m-[m
+ .../topbar_subwindows/gui_technology_window.hpp    |   973 [31m-[m
+ .../military_subwindows/gui_leaders_window.hpp     |   316 [31m-[m
+ .../politics_subwindows/gui_movements_window.hpp   |   314 [31m-[m
+ .../gui_unciv_reforms_window.hpp                   |   264 [31m-[m
+ .../gui_build_factory_window.hpp                   |   622 [31m-[m
+ .../gui_commodity_filters_window.hpp               |   107 [31m-[m
+ .../gui_factory_buttons_window.hpp                 |   317 [31m-[m
+ .../gui_factory_refit_window.cpp                   |    82 [31m-[m
+ .../gui_factory_refit_window.hpp                   |   270 [31m-[m
+ .../gui_foreign_investment_window.hpp              |   211 [31m-[m
+ .../gui_invest_brow_window.hpp                     |   263 [31m-[m
+ .../gui_pop_sort_buttons_window.hpp                |    74 [31m-[m
+ .../production_subwindows/gui_production_enum.hpp  |    10 [31m-[m
+ .../gui_production_info_window.hpp                 |    12 [31m-[m
+ .../gui_project_investment_window.hpp              |    61 [31m-[m
+ .../production_subwindows/gui_projects_window.hpp  |   236 [31m-[m
+ src_tmp/gui/trade_dashboard.cpp                    |  6321 [31m-----[m
+ src_tmp/gui/unit_tooltip.cpp                       |   164 [31m-[m
+ src_tmp/gui/unit_tooltip.hpp                       |    23 [31m-[m
+ src_tmp/gui/widgets/table.cpp                      |     2 [31m-[m
+ src_tmp/gui/widgets/table.hpp                      |   700 [31m-[m
+ src_tmp/launcher/launcher_main.hpp                 |  1289 [31m-[m
+ src_tmp/launcher/launcher_main_nix.cpp             |  1209 [31m-[m
+ src_tmp/launcher/launcher_main_win.cpp             |  1543 [31m--[m
+ src_tmp/main.cpp                                   |    84 [31m-[m
+ src_tmp/map/map.cpp                                |  3543 [31m---[m
+ src_tmp/map/map.hpp                                |   399 [31m-[m
+ src_tmp/map/map_borders.cpp                        |  2016 [31m--[m
+ src_tmp/map/map_data_loading.cpp                   |   700 [31m-[m
+ src_tmp/map/map_modes.cpp                          |  1023 [31m-[m
+ src_tmp/map/map_modes.hpp                          |    62 [31m-[m
+ src_tmp/map/map_state.cpp                          |  2163 [31m--[m
+ src_tmp/map/map_state.hpp                          |   108 [31m-[m
+ src_tmp/map/modes/admin.hpp                        |    40 [31m-[m
+ src_tmp/map/modes/civilization_level.hpp           |    40 [31m-[m
+ src_tmp/map/modes/colonial.hpp                     |    30 [31m-[m
+ src_tmp/map/modes/crisis.hpp                       |    21 [31m-[m
+ src_tmp/map/modes/diplomatic.hpp                   |   141 [31m-[m
+ src_tmp/map/modes/infrastructure.hpp               |    52 [31m-[m
+ src_tmp/map/modes/migration.hpp                    |    86 [31m-[m
+ src_tmp/map/modes/national_focus.hpp               |    19 [31m-[m
+ src_tmp/map/modes/nationality.hpp                  |    97 [31m-[m
+ src_tmp/map/modes/naval.hpp                        |    44 [31m-[m
+ src_tmp/map/modes/party_loyalty.hpp                |    62 [31m-[m
+ src_tmp/map/modes/political.hpp                    |   110 [31m-[m
+ src_tmp/map/modes/population.hpp                   |    83 [31m-[m
+ src_tmp/map/modes/rank.hpp                         |    73 [31m-[m
+ src_tmp/map/modes/recruitment.hpp                  |    36 [31m-[m
+ src_tmp/map/modes/region.hpp                       |    19 [31m-[m
+ src_tmp/map/modes/relation.hpp                     |    50 [31m-[m
+ src_tmp/map/modes/religion.hpp                     |    92 [31m-[m
+ src_tmp/map/modes/revolt.hpp                       |    41 [31m-[m
+ src_tmp/map/modes/rgo_output.hpp                   |    37 [31m-[m
+ src_tmp/map/modes/sphere.hpp                       |   176 [31m-[m
+ src_tmp/map/modes/supply.hpp                       |    25 [31m-[m
+ src_tmp/military/military.cpp                      | 10288 [31m--------[m
+ src_tmp/military/military.hpp                      |   708 [31m-[m
+ src_tmp/military/military_templates.hpp            |    74 [31m-[m
+ src_tmp/nations/nations.cpp                        |  4204 [31m----[m
+ src_tmp/nations/nations.hpp                        |   450 [31m-[m
+ src_tmp/nations/nations_templates.hpp              |    61 [31m-[m
+ src_tmp/network/SHA512.cpp                         |   180 [31m-[m
+ src_tmp/network/SHA512.hpp                         |    94 [31m-[m
+ src_tmp/network/default_config.h                   |    88 [31m-[m
+ src_tmp/network/net/findsaddr-udp.c                |   166 [31m-[m
+ src_tmp/network/net/findsaddr.h                    |    35 [31m-[m
+ src_tmp/network/net/gateway.c                      |   958 [31m-[m
+ src_tmp/network/net/gateway.h                      |    33 [31m-[m
+ src_tmp/network/net/pcp_socket.c                   |   336 [31m-[m
+ src_tmp/network/net/pcp_socket.h                   |   122 [31m-[m
+ src_tmp/network/net/sock_ntop.c                    |   353 [31m-[m
+ src_tmp/network/net/unp.h                          |    61 [31m-[m
+ src_tmp/network/network.cpp                        |  1828 [31m--[m
+ src_tmp/network/network.hpp                        |   315 [31m-[m
+ src_tmp/network/pcp.cpp                            |    17 [31m-[m
+ src_tmp/network/pcp.h                              |   334 [31m-[m
+ src_tmp/network/pcp_api.c                          |   777 [31m-[m
+ src_tmp/network/pcp_client_db.c                    |   444 [31m-[m
+ src_tmp/network/pcp_client_db.h                    |   262 [31m-[m
+ src_tmp/network/pcp_event_handler.c                |  1199 [31m-[m
+ src_tmp/network/pcp_event_handler.h                |    98 [31m-[m
+ src_tmp/network/pcp_logger.c                       |   178 [31m-[m
+ src_tmp/network/pcp_logger.h                       |   107 [31m-[m
+ src_tmp/network/pcp_msg.c                          |   714 [31m-[m
+ src_tmp/network/pcp_msg.h                          |    50 [31m-[m
+ src_tmp/network/pcp_msg_structs.h                  |   316 [31m-[m
+ src_tmp/network/pcp_server_discovery.c             |   235 [31m-[m
+ src_tmp/network/pcp_server_discovery.h             |    35 [31m-[m
+ src_tmp/network/pcp_utils.h                        |   236 [31m-[m
+ src_tmp/network/persistent_server_extensions.hpp   |   121 [31m-[m
+ src_tmp/network/webapi/controllers.hpp             |   311 [31m-[m
+ src_tmp/network/webapi/httplib.h                   | 10349 [31m--------[m
+ src_tmp/network/webapi/json.hpp                    | 24863 [31m-------------------[m
+ src_tmp/network/webapi/jsonlayer.cpp               |   380 [31m-[m
+ src_tmp/network/webapi/jsonlayer.hpp               |    32 [31m-[m
+ src_tmp/network/windows/pcp_gettimeofday.c         |    89 [31m-[m
+ src_tmp/network/windows/pcp_gettimeofday.h         |    31 [31m-[m
+ src_tmp/network/windows/pcp_win_defines.h          |    85 [31m-[m
+ src_tmp/parsing/cultures_parsing.cpp               |   631 [31m-[m
+ src_tmp/parsing/cultures_parsing.hpp               |     5 [31m-[m
+ src_tmp/parsing/defines.cpp                        |   150 [31m-[m
+ src_tmp/parsing/defines.hpp                        |   792 [31m-[m
+ src_tmp/parsing/econ_parsing.cpp                   |   267 [31m-[m
+ src_tmp/parsing/effect_parser_defs.txt             |   370 [31m-[m
+ src_tmp/parsing/effect_parsing.cpp                 |  1939 [31m--[m
+ src_tmp/parsing/effect_parsing.hpp                 |  3881 [31m---[m
+ src_tmp/parsing/float_from_chars.cpp               |   115 [31m-[m
+ src_tmp/parsing/gamerule_parsing.cpp               |    57 [31m-[m
+ src_tmp/parsing/gamerule_parsing.hpp               |    13 [31m-[m
+ src_tmp/parsing/gui_graphics_parsers.cpp           |   961 [31m-[m
+ src_tmp/parsing/gui_parser_defs.txt                |   184 [31m-[m
+ src_tmp/parsing/military_parsing.cpp               |   232 [31m-[m
+ src_tmp/parsing/nations_parsing.cpp                |  1472 [31m--[m
+ src_tmp/parsing/news_parser_defs.txt               |   102 [31m-[m
+ src_tmp/parsing/parser_defs.txt                    |  1395 [31m--[m
+ src_tmp/parsing/parsers.cpp                        |   407 [31m-[m
+ src_tmp/parsing/parsers.hpp                        |   284 [31m-[m
+ src_tmp/parsing/parsers_declarations.cpp           |  3561 [31m---[m
+ src_tmp/parsing/parsers_declarations.hpp           |  3084 [31m---[m
+ src_tmp/parsing/provinces_parsing.cpp              |   760 [31m-[m
+ src_tmp/parsing/save_parser_defs.txt               |   292 [31m-[m
+ src_tmp/parsing/trigger_parser_defs.txt            |   352 [31m-[m
+ src_tmp/parsing/trigger_parsing.cpp                |  1006 [31m-[m
+ src_tmp/parsing/trigger_parsing.hpp                |  6155 [31m-----[m
+ src_tmp/parsing/tutorial_parser_defs.txt           |    61 [31m-[m
+ src_tmp/platform_specific.cpp                      |    31 [31m-[m
+ src_tmp/provinces/province.cpp                     |  3032 [31m---[m
+ src_tmp/provinces/province.hpp                     |   156 [31m-[m
+ src_tmp/provinces/province_templates.hpp           |    63 [31m-[m
+ src_tmp/random123/MicroURNG.hpp                    |   152 [31m-[m
+ src_tmp/random123/ReinterpretCtr.hpp               |    89 [31m-[m
+ src_tmp/random123/aes.h                            |   381 [31m-[m
+ src_tmp/random123/array.h                          |   360 [31m-[m
+ src_tmp/random123/ars.h                            |   199 [31m-[m
+ src_tmp/random123/boxmuller.hpp                    |   143 [31m-[m
+ src_tmp/random123/conventional/Engine.hpp          |   291 [31m-[m
+ src_tmp/random123/conventional/gsl_cbrng.h         |   118 [31m-[m
+ src_tmp/random123/features/clangfeatures.h         |    89 [31m-[m
+ src_tmp/random123/features/compilerfeatures.h      |   345 [31m-[m
+ src_tmp/random123/features/fujitsufeatures.h       |    86 [31m-[m
+ src_tmp/random123/features/gccfeatures.h           |   286 [31m-[m
+ src_tmp/random123/features/iccfeatures.h           |   212 [31m-[m
+ src_tmp/random123/features/metalfeatures.h         |   111 [31m-[m
+ src_tmp/random123/features/msvcfeatures.h          |   201 [31m-[m
+ src_tmp/random123/features/nvccfeatures.h          |   133 [31m-[m
+ src_tmp/random123/features/open64features.h        |    50 [31m-[m
+ src_tmp/random123/features/openclfeatures.h        |    89 [31m-[m
+ src_tmp/random123/features/pgccfeatures.h          |   195 [31m-[m
+ src_tmp/random123/features/sse.h                   |   269 [31m-[m
+ src_tmp/random123/features/sunprofeatures.h        |   172 [31m-[m
+ src_tmp/random123/features/xlcfeatures.h           |   211 [31m-[m
+ src_tmp/random123/gsl_microrng.h                   |   123 [31m-[m
+ src_tmp/random123/philox.h                         |   521 [31m-[m
+ src_tmp/random123/threefry.h                       |  1345 [31m-[m
+ src_tmp/random123/u01fixedpt.h                     |   182 [31m-[m
+ src_tmp/random123/uniform.hpp                      |   319 [31m-[m
+ src_tmp/resource.h                                 |    16 [31m-[m
+ src_tmp/scripting/effects.cpp                      |  5505 [31m----[m
+ src_tmp/scripting/effects.hpp                      |    16 [31m-[m
+ src_tmp/scripting/events.cpp                       |   796 [31m-[m
+ src_tmp/scripting/fif.hpp                          |  9934 [31m--------[m
+ src_tmp/scripting/fif_common.hpp                   |  1549 [31m--[m
+ src_tmp/scripting/fif_triggers.cpp                 |  3687 [31m---[m
+ src_tmp/scripting/llvm-c/Analysis.h                |    62 [31m-[m
+ src_tmp/scripting/llvm-c/BitReader.h               |    87 [31m-[m
+ src_tmp/scripting/llvm-c/BitWriter.h               |    56 [31m-[m
+ src_tmp/scripting/llvm-c/Comdat.h                  |    82 [31m-[m
+ src_tmp/scripting/llvm-c/Core.h                    |  4478 [31m----[m
+ src_tmp/scripting/llvm-c/DataTypes.h               |    80 [31m-[m
+ src_tmp/scripting/llvm-c/DebugInfo.h               |  1400 [31m--[m
+ src_tmp/scripting/llvm-c/Deprecated.h              |    38 [31m-[m
+ src_tmp/scripting/llvm-c/Disassembler.h            |   110 [31m-[m
+ src_tmp/scripting/llvm-c/DisassemblerTypes.h       |   170 [31m-[m
+ src_tmp/scripting/llvm-c/Error.h                   |    83 [31m-[m
+ src_tmp/scripting/llvm-c/ErrorHandling.h           |    57 [31m-[m
+ src_tmp/scripting/llvm-c/ExecutionEngine.h         |   202 [31m-[m
+ src_tmp/scripting/llvm-c/ExternC.h                 |    39 [31m-[m
+ src_tmp/scripting/llvm-c/IRReader.h                |    48 [31m-[m
+ src_tmp/scripting/llvm-c/LLJIT.h                   |   251 [31m-[m
+ src_tmp/scripting/llvm-c/LLJITUtils.h              |    52 [31m-[m
+ src_tmp/scripting/llvm-c/LLVM-C.dll                |   Bin [31m90627584[m -> [32m0[m bytes
+ src_tmp/scripting/llvm-c/LLVM-C.lib                |   Bin [31m297518[m -> [32m0[m bytes
+ src_tmp/scripting/llvm-c/Linker.h                  |    49 [31m-[m
+ src_tmp/scripting/llvm-c/Object.h                  |   232 [31m-[m
+ src_tmp/scripting/llvm-c/Orc.h                     |  1292 [31m-[m
+ src_tmp/scripting/llvm-c/OrcEE.h                   |   103 [31m-[m
+ src_tmp/scripting/llvm-c/Remarks.h                 |   344 [31m-[m
+ src_tmp/scripting/llvm-c/Support.h                 |    72 [31m-[m
+ src_tmp/scripting/llvm-c/Target.h                  |   292 [31m-[m
+ src_tmp/scripting/llvm-c/TargetMachine.h           |   244 [31m-[m
+ src_tmp/scripting/llvm-c/Transforms/PassBuilder.h  |   116 [31m-[m
+ src_tmp/scripting/llvm-c/Types.h                   |   178 [31m-[m
+ src_tmp/scripting/llvm-c/blake3.h                  |    79 [31m-[m
+ src_tmp/scripting/llvm-c/lto.h                     |   959 [31m-[m
+ src_tmp/scripting/llvm/Config/AsmParsers.def       |    46 [31m-[m
+ src_tmp/scripting/llvm/Config/AsmPrinters.def      |    48 [31m-[m
+ src_tmp/scripting/llvm/Config/Disassemblers.def    |    47 [31m-[m
+ src_tmp/scripting/llvm/Config/TargetExegesis.def   |    33 [31m-[m
+ src_tmp/scripting/llvm/Config/TargetMCAs.def       |    32 [31m-[m
+ src_tmp/scripting/llvm/Config/Targets.def          |    47 [31m-[m
+ src_tmp/scripting/llvm/Config/abi-breaking.h       |    62 [31m-[m
+ src_tmp/scripting/llvm/Config/llvm-config.h        |   201 [31m-[m
+ src_tmp/scripting/script_constants.hpp             |  1721 [31m--[m
+ src_tmp/scripting/triggers.cpp                     |  5944 [31m-----[m
+ src_tmp/scripting/triggers.hpp                     |   195 [31m-[m
+ src_tmp/scripting/ve_scalar_extensions.hpp         |    73 [31m-[m
+ src_tmp/sound/sound.hpp                            |    97 [31m-[m
+ src_tmp/sound/sound_nix.cpp                        |   431 [31m-[m
+ src_tmp/sound/sound_nix.hpp                        |    98 [31m-[m
+ src_tmp/sound/sound_win.cpp                        |   641 [31m-[m
+ src_tmp/sound/sound_win.hpp                        |   140 [31m-[m
+ src_tmp/text/bmfont.cpp                            |   211 [31m-[m
+ src_tmp/text/bmfont.hpp                            |   106 [31m-[m
+ src_tmp/text/bmfont_defs.txt                       |    33 [31m-[m
+ src_tmp/text/font_defs.txt                         |     9 [31m-[m
+ src_tmp/text/fonts.cpp                             |  1142 [31m-[m
+ src_tmp/text/fonts.hpp                             |   246 [31m-[m
+ src_tmp/text/text.cpp                              |  2367 [31m--[m
+ src_tmp/text/text.hpp                              |  1035 [31m-[m
+ src_tmp/window/window.hpp                          |   106 [31m-[m
+ src_tmp/window/window_nix.cpp                      |   399 [31m-[m
+ src_tmp/window/window_win.cpp                      |  1608 [31m--[m
+ src_tmp/zstd/common/allocations.h                  |    55 [31m-[m
+ src_tmp/zstd/common/bits.h                         |   200 [31m-[m
+ src_tmp/zstd/common/bitstream.h                    |   457 [31m-[m
+ src_tmp/zstd/common/compiler.h                     |   450 [31m-[m
+ src_tmp/zstd/common/cpu.h                          |   249 [31m-[m
+ src_tmp/zstd/common/debug.c                        |    30 [31m-[m
+ src_tmp/zstd/common/debug.h                        |   116 [31m-[m
+ src_tmp/zstd/common/entropy_common.c               |   340 [31m-[m
+ src_tmp/zstd/common/error_private.c                |    63 [31m-[m
+ src_tmp/zstd/common/error_private.h                |   168 [31m-[m
+ src_tmp/zstd/common/fse.h                          |   640 [31m-[m
+ src_tmp/zstd/common/fse_decompress.c               |   313 [31m-[m
+ src_tmp/zstd/common/huf.h                          |   286 [31m-[m
+ src_tmp/zstd/common/mem.h                          |   426 [31m-[m
+ src_tmp/zstd/common/pool.c                         |   371 [31m-[m
+ src_tmp/zstd/common/pool.h                         |    90 [31m-[m
+ src_tmp/zstd/common/portability_macros.h           |   158 [31m-[m
+ src_tmp/zstd/common/threading.c                    |   182 [31m-[m
+ src_tmp/zstd/common/threading.h                    |   150 [31m-[m
+ src_tmp/zstd/common/xxhash.c                       |    18 [31m-[m
+ src_tmp/zstd/common/xxhash.h                       |  7020 [31m------[m
+ src_tmp/zstd/common/zstd_common.c                  |    48 [31m-[m
+ src_tmp/zstd/common/zstd_deps.h                    |   111 [31m-[m
+ src_tmp/zstd/common/zstd_internal.h                |   392 [31m-[m
+ src_tmp/zstd/common/zstd_trace.h                   |   163 [31m-[m
+ src_tmp/zstd/compress/clevels.h                    |   134 [31m-[m
+ src_tmp/zstd/compress/fse_compress.c               |   625 [31m-[m
+ src_tmp/zstd/compress/hist.c                       |   181 [31m-[m
+ src_tmp/zstd/compress/hist.h                       |    75 [31m-[m
+ src_tmp/zstd/compress/huf_compress.c               |  1464 [31m--[m
+ src_tmp/zstd/compress/zstd_compress.c              |  7153 [31m------[m
+ src_tmp/zstd/compress/zstd_compress_internal.h     |  1534 [31m--[m
+ src_tmp/zstd/compress/zstd_compress_literals.c     |   235 [31m-[m
+ src_tmp/zstd/compress/zstd_compress_literals.h     |    39 [31m-[m
+ src_tmp/zstd/compress/zstd_compress_sequences.c    |   442 [31m-[m
+ src_tmp/zstd/compress/zstd_compress_sequences.h    |    54 [31m-[m
+ src_tmp/zstd/compress/zstd_compress_superblock.c   |   688 [31m-[m
+ src_tmp/zstd/compress/zstd_compress_superblock.h   |    32 [31m-[m
+ src_tmp/zstd/compress/zstd_cwksp.h                 |   748 [31m-[m
+ src_tmp/zstd/compress/zstd_double_fast.c           |   770 [31m-[m
+ src_tmp/zstd/compress/zstd_double_fast.h           |    50 [31m-[m
+ src_tmp/zstd/compress/zstd_fast.c                  |   968 [31m-[m
+ src_tmp/zstd/compress/zstd_fast.h                  |    38 [31m-[m
+ src_tmp/zstd/compress/zstd_lazy.c                  |  2199 [31m--[m
+ src_tmp/zstd/compress/zstd_lazy.h                  |   202 [31m-[m
+ src_tmp/zstd/compress/zstd_ldm.c                   |   730 [31m-[m
+ src_tmp/zstd/compress/zstd_ldm.h                   |   117 [31m-[m
+ src_tmp/zstd/compress/zstd_ldm_geartab.h           |   106 [31m-[m
+ src_tmp/zstd/compress/zstd_opt.c                   |  1576 [31m--[m
+ src_tmp/zstd/compress/zstd_opt.h                   |    80 [31m-[m
+ src_tmp/zstd/compress/zstdmt_compress.c            |  1882 [31m--[m
+ src_tmp/zstd/compress/zstdmt_compress.h            |   113 [31m-[m
+ src_tmp/zstd/decompress/huf_decompress.c           |  1944 [31m--[m
+ src_tmp/zstd/decompress/huf_decompress_amd64.S     |   595 [31m-[m
+ src_tmp/zstd/decompress/zstd_ddict.c               |   244 [31m-[m
+ src_tmp/zstd/decompress/zstd_ddict.h               |    44 [31m-[m
+ src_tmp/zstd/decompress/zstd_decompress.c          |  2407 [31m--[m
+ src_tmp/zstd/decompress/zstd_decompress_block.c    |  2215 [31m--[m
+ src_tmp/zstd/decompress/zstd_decompress_block.h    |    73 [31m-[m
+ src_tmp/zstd/decompress/zstd_decompress_internal.h |   240 [31m-[m
+ src_tmp/zstd/dictBuilder/cover.c                   |  1261 [31m-[m
+ src_tmp/zstd/dictBuilder/cover.h                   |   152 [31m-[m
+ src_tmp/zstd/dictBuilder/divsufsort.c              |  1913 [31m--[m
+ src_tmp/zstd/dictBuilder/divsufsort.h              |    67 [31m-[m
+ src_tmp/zstd/dictBuilder/fastcover.c               |   766 [31m-[m
+ src_tmp/zstd/dictBuilder/zdict.c                   |  1133 [31m-[m
+ src_tmp/zstd/zdict.h                               |   474 [31m-[m
+ src_tmp/zstd/zstd.cpp                              |    26 [31m-[m
+ src_tmp/zstd/zstd.h                                |  3089 [31m---[m
+ src_tmp/zstd/zstd_errors.h                         |   114 [31m-[m
+ tests/CMakeLists.txt                               |    48 [32m+[m[31m-[m
+ tests/determinism_tests.cpp                        |  1041 [32m+[m[31m-[m
+ tests/file_system_tests.cpp                        |     3 [32m+[m[31m-[m
+ tests/misc_tests.cpp                               |     4 [32m+[m[31m-[m
+ tests/network_tests.cpp                            |     7 [32m+[m[31m-[m
+ tests/scenario_building.cpp                        |     4 [32m+[m[31m-[m
+ tests/test_main.cpp                                |    51 [32m+[m[31m-[m
+ tests/text_tests.cpp                               |     4 [32m+[m[31m-[m
+ tests/triggers_tests.cpp                           |    10 [32m+[m[31m-[m
+ 1234 files changed, 148642 insertions(+), 586055 deletions(-)

@@ -2879,6 +2879,8 @@ void state::load_scenario_data(parsers::error_handler& err, sys::year_month_day 
 	nations_by_military_score.resize(2000);
 	nations_by_prestige_score.resize(2000);
 	crisis_participants.resize(2000);
+	crisis_attacker_wargoals.resize(2000);
+	crisis_defender_wargoals.resize(2000);
 
 	for(auto t : world.in_technology) {
 		for(auto n : world.in_nation) {
@@ -3639,6 +3641,8 @@ void state::fill_unsaved_data() { // reconstructs derived values that are not di
 	nations_by_military_score.resize(2000);
 	nations_by_prestige_score.resize(2000);
 	crisis_participants.resize(2000);
+	crisis_attacker_wargoals.resize(2000);
+	crisis_defender_wargoals.resize(2000);
 
 	world.for_each_issue([&](dcon::issue_id id) {
 		for(auto& opt : world.issue_get_options(id)) {

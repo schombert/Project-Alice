@@ -433,7 +433,7 @@ static_assert(sizeof(crisis_member_def) ==
 	+ sizeof(crisis_member_def::supports_attacker)
 	+ sizeof(crisis_member_def::merely_interested));
 
-enum class crisis_type : uint32_t { none = 0, claim = 1, liberation = 2, colonial = 3, influence = 4 };
+enum class crisis_type : uint32_t { none = 0, claim = 1, liberation = 2, colonial = 3, influence = 4, wargoals = 5 };
 enum class crisis_mode : uint32_t { inactive = 0, finding_attacker = 1, finding_defender = 2, heating_up = 3 };
 
 struct great_nation {
@@ -523,6 +523,8 @@ struct alignas(64) state {
 
 	dcon::state_instance_id crisis_state;
 	std::vector<crisis_member_def> crisis_participants;
+	std::vector<military::full_wg> crisis_attacker_wargoals;
+	std::vector<military::full_wg> crisis_defender_wargoals;
 	crisis_type current_crisis = crisis_type::none;
 	float crisis_temperature = 0;
 	dcon::nation_id primary_crisis_attacker;

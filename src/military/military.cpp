@@ -1352,6 +1352,19 @@ float cb_infamy(sys::state const& state, dcon::cb_type_id t) {
 	return total * state.world.cb_type_get_badboy_factor(t);
 }
 
+float war_declaration_infamy_cost(sys::state& state, dcon::cb_type_id type, dcon::nation_id from, dcon::nation_id target) {
+	auto bits = state.world.cb_type_get_type_bits(type);
+	if((bits & military::cb_flag::is_not_constructing_cb) != 0)
+		return 0.0f;
+
+	for(auto const& cb : state.world.nation_get_available_cbs(from)) {
+		if(cb.target == target && cb.cb_type == type && cb_conditions_satisfied(state, from, target, type))
+			return 0.0f;
+	}
+
+	return cb_infamy(state, type);
+}
+
 float truce_break_cb_prestige_cost(sys::state& state, dcon::cb_type_id t) {
 	float total = 0.0f;
 	auto bits = state.world.cb_type_get_type_bits(t);
@@ -3394,6 +3407,94 @@ void implement_peace_offer(sys::state& state, dcon::peace_offer_id offer) {
 		}
 	} else { // crisis offer
 		bool crisis_attackers_won = (from == state.primary_crisis_attacker) == (state.world.peace_offer_get_is_concession(offer) == false);
+		if(state.current_crisis == sys::crisis_type::wargoals) {
+			auto truce_months = military::peace_offer_truce_months(state, offer);
+			for(auto item : state.world.peace_offer_get_peace_offer_item(offer)) {
+				auto wg = item.get_wargoal();
+				add_truce(state, wg.get_added_by(), wg.get_target_nation(), truce_months * 31);
+			}
+
+			auto was_in_offer = [&](military::full_wg const& goal) {
+				for(auto item : state.world.peace_offer_get_peace_offer_item(offer)) {
+					auto wg = item.get_wargoal();
+					if(wg.get_added_by() == goal.added_by && wg.get_target_nation() == goal.target_nation &&
+							wg.get_type() == goal.cb && wg.get_associated_state() == goal.state &&
+							wg.get_associated_tag() == goal.wg_tag && wg.get_secondary_nation() == goal.secondary_nation)
+						return true;
+				}
+				return false;
+			};
+			auto penalize_ignored_goal = [&](military::full_wg const& goal) {
+				float prestige_loss = std::min(state.defines.war_failed_goal_prestige_base,
+						state.defines.war_failed_goal_prestige * state.defines.crisis_wargoal_prestige_mult *
+								nations::prestige_score(state, goal.added_by)) * state.world.cb_type_get_penalty_factor(goal.cb);
+				nations::adjust_prestige(state, goal.added_by, prestige_loss);
+
+				auto pop_militancy = state.defines.war_failed_goal_militancy * state.defines.crisis_wargoal_militancy_mult *
+						state.world.cb_type_get_penalty_factor(goal.cb);
+				if(pop_militancy > 0) {
+					for(auto province : state.world.nation_get_province_ownership(goal.added_by)) {
+						for(auto pop : province.get_province().get_pop_location()) {
+							auto militancy = pop_demographics::get_militancy(state, pop.get_pop());
+							pop_demographics::set_militancy(state, pop.get_pop().id, std::min(militancy + pop_militancy, 10.0f));
+						}
+					}
+				}
+			};
+			auto settle_goal = [&](military::full_wg const& goal) {
+				bool enforced = was_in_offer(goal);
+				if(!enforced)
+					penalize_ignored_goal(goal);
+
+				auto relation_leader = crisis_attackers_won ? state.primary_crisis_attacker : state.primary_crisis_defender;
+				auto relation_change = enforced ? state.defines.crisis_winner_relations_impact : -state.defines.crisis_winner_relations_impact;
+				if(goal.added_by != relation_leader)
+					nations::adjust_relationship(state, goal.added_by, relation_leader, relation_change);
+			};
+
+			for(auto const& goal : state.crisis_attacker_wargoals) {
+				if(!goal.cb)
+					break;
+				settle_goal(goal);
+			}
+			for(auto const& goal : state.crisis_defender_wargoals) {
+				if(!goal.cb)
+					break;
+				settle_goal(goal);
+			}
+
+			for(auto const& participant : state.crisis_participants) {
+				if(!participant.id)
+					break;
+				if(participant.merely_interested || participant.id == state.primary_crisis_attacker ||
+						participant.id == state.primary_crisis_defender)
+					continue;
+
+				bool has_goal = false;
+				for(auto const& goal : state.crisis_attacker_wargoals) {
+					if(!goal.cb)
+						break;
+					if(goal.added_by == participant.id) {
+						has_goal = true;
+						break;
+					}
+				}
+				for(auto const& goal : state.crisis_defender_wargoals) {
+					if(!goal.cb)
+						break;
+					if(goal.added_by == participant.id) {
+						has_goal = true;
+						break;
+					}
+				}
+				if(!has_goal) {
+					auto relation_leader = participant.supports_attacker ? state.primary_crisis_attacker : state.primary_crisis_defender;
+					auto relation_change = participant.supports_attacker == crisis_attackers_won
+							? state.defines.crisis_winner_relations_impact : -state.defines.crisis_winner_relations_impact;
+					nations::adjust_relationship(state, participant.id, relation_leader, relation_change);
+				}
+			}
+		} else {
 
 		for(auto& par : state.crisis_participants) {
 			if(!par.id)
@@ -3423,23 +3524,11 @@ void implement_peace_offer(sys::state& state, dcon::peace_offer_id offer) {
 								}
 							}
 						}
-
-						if(par.supports_attacker) {
-							nations::adjust_relationship(state, par.id, state.primary_crisis_attacker,
-									-state.defines.crisis_winner_relations_impact);
-						} else {
-							nations::adjust_relationship(state, par.id, state.primary_crisis_defender,
-									-state.defines.crisis_winner_relations_impact);
-						}
-					} else {
-						if(par.supports_attacker) {
-							nations::adjust_relationship(state, par.id, state.primary_crisis_attacker,
-									state.defines.crisis_winner_relations_impact);
-						} else {
-							nations::adjust_relationship(state, par.id, state.primary_crisis_defender,
-									state.defines.crisis_winner_relations_impact);
-						}
 					}
+					auto relation_leader = crisis_attackers_won ? state.primary_crisis_attacker : state.primary_crisis_defender;
+					auto relation_change = was_part_of_offer ? state.defines.crisis_winner_relations_impact : -state.defines.crisis_winner_relations_impact;
+					if(par.id != relation_leader)
+						nations::adjust_relationship(state, par.id, relation_leader, relation_change);
 				} else {
 					if(crisis_attackers_won != par.supports_attacker) {
 						if(par.supports_attacker) {
@@ -3460,6 +3549,7 @@ void implement_peace_offer(sys::state& state, dcon::peace_offer_id offer) {
 					}
 				}
 			}
+		}
 		}
 
 		if(crisis_attackers_won) {
