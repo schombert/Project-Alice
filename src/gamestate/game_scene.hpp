@@ -167,6 +167,13 @@ inline scene_properties basic_game() {
 		.on_game_state_update_update_ui = update_ui_state_basic,
 	};
 }
+// same as basic_game but with enforced pause
+inline scene_properties ingame_preview()
+{
+	auto scene = basic_game();
+	scene.enforced_pause = true;
+	return scene;
+}
 
 inline scene_properties battleplan_editor() { return scene_properties{
 		.id = scene_id::in_game_military,

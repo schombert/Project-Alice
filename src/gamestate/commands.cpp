@@ -41,7 +41,7 @@ bool is_console_command(command_type t) {
 // This overload will broadcast the command to all clients in MP and SP, if is_host_broadcast_command is true
 void add_to_command_queue(sys::state& state, command_data& p) {
 	switch(p.header.type) {
-
+	case command_type::notify_preview_game:
 	case command_type::notify_player_joins:
 	case command_type::notify_player_leaves:
 	case command_type::notify_player_picks_nation:
@@ -55,7 +55,6 @@ void add_to_command_queue(sys::state& state, command_data& p) {
 	case command_type::notify_player_is_loading:
 	case command_type::chat_message:
 	case command_type::change_ai_nation_state:
-	case command_type::notify_start_game:
 	case command_type::notify_stop_game:
 	case command_type::resync_lobby:
 	case command_type::notify_oos_gamestate:
@@ -104,6 +103,7 @@ void add_to_command_queue(sys::state& state, network::host_command_wrapper& p) {
 
 	switch(p.cmd_data.header.type) {
 
+	case command_type::notify_preview_game:
 	case command_type::notify_player_joins:
 	case command_type::notify_player_leaves:
 	case command_type::notify_player_picks_nation:
@@ -117,7 +117,6 @@ void add_to_command_queue(sys::state& state, network::host_command_wrapper& p) {
 	case command_type::notify_player_is_loading:
 	case command_type::chat_message:
 	case command_type::change_ai_nation_state:
-	case command_type::notify_start_game:
 	case command_type::notify_stop_game:
 	case command_type::resync_lobby:
 	case command_type::notify_oos_gamestate:
@@ -6347,11 +6346,11 @@ void execute_notify_start_game(sys::state& state, dcon::nation_id source) {
 		});
 
 		// take ai decisions on start incase important ai decisions need to fire exactly at the start, and not later
-		//ai::take_ai_decisions(state);
+		ai::take_ai_decisions(state);
 		// Run nations garbage collection incase any nations were made non-existant in the effects
-		//nations::run_gc(state);
+		nations::run_gc(state);
 		// update any events which were queued, so that they appear for players as soon as the game has started
-		//event::update_future_events(state);
+		event::update_future_events(state);
 	}
 }
 void notify_start_game(sys::state& state) {
@@ -6360,9 +6359,21 @@ void notify_start_game(sys::state& state) {
 	add_to_command_queue(state, p);
 }
 
-void notify_start_game(sys::state& state,network::selector_arg arg, bool host_execute,  network::selector_function client_selector) {
+bool can_notify_preview_game(const sys::state& state, dcon::nation_id source) {
+	// Only in singleplayer. Not really useful at all in MP
+	return state.network_mode == sys::network_mode_type::single_player;
+}
+void execute_notify_preview_game(sys::state& state, dcon::nation_id source) {
+	game_scene::switch_scene(state, game_scene::scene_id::in_game_preview);
+	state.ui_state.invoke_on_ui_thread([](sys::state& state, ui::ui_function_argument) {
+		state.set_selected_province(dcon::province_id{});
+		for(auto& v : state.ctrl_armies) v.clear();
+		for(auto& v : state.ctrl_navies) v.clear();
+	});
+}
+void notify_preview_game(sys::state& state) {
 
-	network::host_command_wrapper p{ network::host_command_wrapper{ command_data{ command_type::notify_start_game, state.local_player_id },arg, client_selector, host_execute } };
+	command_data p{ command_type::notify_preview_game, state.local_player_id };
 	add_to_command_queue(state, p);
 }
 
@@ -7312,6 +7323,10 @@ bool can_perform_command(sys::state& state, command_data& c) {
 	{
 		return can_set_supply_priority_for_navies_in_battle(state, c);
 	}
+	case command_type::notify_preview_game:
+	{
+		return can_notify_preview_game(state, source);
+	}
 
 		// common mp commands
 	case command_type::chat_message:
@@ -8146,7 +8161,11 @@ void execute_command(sys::state& state, command_data& c) {
 		execute_change_building_construction_consumption_setting(state, source_nation, c);
 		break;
 	}
-
+	case command_type::notify_preview_game:
+	{
+		execute_notify_preview_game(state, source_nation);
+		break;
+	}
 		// common mp commands
 	case command_type::chat_message:
 	{

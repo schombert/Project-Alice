@@ -140,6 +140,7 @@ enum class command_type : uint8_t {
 		set_supply_priority_for_armies_in_battle = 129,
 		set_supply_priority_for_navies_in_battle = 130,
 		// network
+		notify_preview_game = 232, // Previews the game by starting it with no AI or other actions or mutations being performed on the gamestate. Only singleplayer for now
 		notify_player_timeout = 233,// Sent to every client in the lobby to notify a client has timed out. Is also sent to the timed-out client socket, incase they get can receive it.
 		notify_oos_gamestate = 234, // sent from Client to Host, with the clients OOS gamestate for the host to compare, and generate report from. NOT SAFE for use to untrusted clients as there is no safety in seralizing the binary blob which the client sends.
 		notify_mp_data = 235, // notify client that MP data (not save) is here and should be loaded. MP data is data which needs to be sent to the client from host, but dosent make sense to store in the save (eg. player data and which nations are on ai)
@@ -785,6 +786,7 @@ constexpr enum_array<command_type, command_handler> command_type_handlers = {
 	{ command_type::set_supply_priority_for_armies_in_battle ,command_handler{ sizeof(command::set_supply_priority_for_units_in_battle_data), sizeof(command::set_supply_priority_for_units_in_battle_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
 	{ command_type::set_supply_priority_for_navies_in_battle ,command_handler{ sizeof(command::set_supply_priority_for_units_in_battle_data), sizeof(command::set_supply_priority_for_units_in_battle_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
 	// network
+	{ command_type::notify_preview_game, command_handler{ 0, 0, &command_handler::false_is_host_receive_command, &command_handler::false_is_host_broadcast_command   } },
 	{ command_type::notify_oos_gamestate, command_handler{ sizeof(command::notify_oos_gamestate_data), sizeof(command::notify_oos_gamestate_data) + max_mp_state_size, &notify_oos_gamestate_is_host_receive_command, &command_handler::false_is_host_broadcast_command   } },
 	{ command_type::notify_player_ban, command_handler{ sizeof(command::notify_player_ban_data), sizeof(command::notify_player_ban_data), &command_handler::false_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
 	{ command_type::notify_player_kick, command_handler{ sizeof(command::notify_player_kick_data), sizeof(command::notify_player_kick_data), &command_handler::false_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
@@ -1267,8 +1269,9 @@ void notify_player_oos(sys::state& state, dcon::nation_id source);
 void notify_save_loaded(sys::state& state, network::selector_arg arg, bool host_execute, network::selector_function client_selector);
 void notify_reload(sys::state& state, network::selector_arg arg, bool host_execute, network::selector_function client_selector);
 bool can_notify_start_game(sys::state& state, dcon::nation_id source);
-void notify_start_game(sys::state& state, network::selector_arg arg, bool host_execute, network::selector_function client_selector);
 void notify_start_game(sys::state& state);
+bool can_notify_preview_game(const sys::state& state, dcon::nation_id source);
+void notify_preview_game(sys::state& state);
 void notify_player_is_loading(sys::state& state, dcon::mp_player_id loading_player);
 void execute_notify_player_is_loading(sys::state& state, dcon::mp_player_id loading_player);
 void notify_player_fully_loaded(sys::state& state, dcon::nation_id source);

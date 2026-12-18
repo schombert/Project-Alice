@@ -2219,4 +2219,6 @@ expected_export_price;Expected export price
 trade_volume_speed_multiplier;Speed mulltiplier
 leader_entry_tt;?GLeft-click?W to select. Star(*) means they are currently assigned.
 show_assigned_leaders_tt;Show already-assigned leaders in the leader listbox
-
+alice_preview_btn_text;PREVIEW
+alice_preview_btn_tooltip;Start the game without any changes being made to the save (no AI activated and no other changes to the gamestate) without the ability to un-pause
+alice_preview_btn_no_mp_tooltip;Preview game is only allowed in single-player
