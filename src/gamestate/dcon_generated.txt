@@ -3984,6 +3984,7 @@ object {
 	storage_type{ erasable }
 	size{ 2000 }
 	tag{ save }
+	tag { keep_after_state_reload }
 	tag{ mp_data }
 
 	property{
@@ -4576,6 +4577,7 @@ object {
 	property{
 		name{ is_player_controlled }
 		type{ bitfield }
+		tag { keep_after_state_reload }
 		tag { mp_data }
 	}
 	property{

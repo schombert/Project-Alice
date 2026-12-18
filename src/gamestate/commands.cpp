@@ -5815,7 +5815,7 @@ void change_gamerule_setting(sys::state& state, dcon::nation_id source, dcon::ga
 
 }
 
-dcon::mp_player_id execute_notify_player_joins(sys::state& state, dcon::client_id client, const sys::player_name& name, const sys::player_password_raw& password, bool needs_loading, dcon::nation_id player_nation) {
+void execute_notify_player_joins(sys::state& state, dcon::client_id client, const sys::player_name& name, const sys::player_password_raw& password, bool needs_loading, dcon::nation_id player_nation) {
 #ifndef NDEBUG
 	state.console_log("receive:cmd | type:notify_player_joins | nation: " + std::to_string(player_nation.index()) + " | name: " + name.to_string());
 #endif
@@ -5823,7 +5823,6 @@ dcon::mp_player_id execute_notify_player_joins(sys::state& state, dcon::client_i
 	auto player_id = network::create_mp_player(state, name, password, !needs_loading, false, player_nation);
 
 	if(needs_loading) {
-
 		execute_notify_player_is_loading(state, player_id);
 	}
 	// make the chat message appear as if it is sent by the host
@@ -5844,8 +5843,6 @@ dcon::mp_player_id execute_notify_player_joins(sys::state& state, dcon::client_i
 		network::server_send_handshake(state, client, player_nation, player_id);
 		network::send_post_handshake_commands(state, client);
 	}
-
-	return player_id;
 }
 
 void notify_player_leaves(sys::state& state, dcon::nation_id source, bool make_ai, dcon::mp_player_id leaving_player) {
@@ -6576,10 +6573,6 @@ void execute_load_save_game(sys::state& state, std::string_view filename, bool i
 			win->set_visible(state, false);
 		ui::clear_event_windows(state);
 	});
-	std::vector<dcon::nation_id> no_ai_nations;
-	for(const auto n : state.world.in_nation)
-		if(state.world.nation_get_is_player_controlled(n))
-			no_ai_nations.push_back(n);
 	state.clear_unsaved_data();
 	bool loaded_save = [&]() {
 		if(is_new_game) {
@@ -6616,7 +6609,6 @@ void execute_load_save_game(sys::state& state, std::string_view filename, bool i
 		}
 	}();
 	if(loaded_save) {
-		network::set_no_ai_nations_after_reload(state, no_ai_nations);
 		state.fill_unsaved_data();
 	}
 	

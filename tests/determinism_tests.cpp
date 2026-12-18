@@ -127,15 +127,9 @@ void write_test_save(sys::state& state) {
 
 void test_load_save(sys::state& state, uint8_t* ptr_in, uint32_t length) {
 
-	std::vector<dcon::nation_id> players;
-	for(const auto n : state.world.in_nation)
-		if(state.world.nation_get_is_player_controlled(n))
-			players.push_back(n);
-	state.local_player_nation = dcon::nation_id{ };
 	// Then reload from network
 	state.clear_unsaved_data();
 	read_save_section(ptr_in, ptr_in + length, state);
-	network::set_no_ai_nations_after_reload(state, players);
 	state.fill_unsaved_data();
 }
 

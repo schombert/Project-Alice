@@ -1081,15 +1081,9 @@ static dcon::nation_id choose_nation_for_player(sys::state& state) {
 	return state.world.national_identity_get_nation_from_identity_holder(state.national_definitions.rebel_id);
 }
 
-void set_no_ai_nations_after_reload(sys::state& state, std::vector<dcon::nation_id>& no_ai_nations) {
-	for(auto no_ai_nation : no_ai_nations) {
-		state.world.nation_set_is_player_controlled(no_ai_nation, true);
-	}
-}
-
 bool any_player_oos(sys::state& state) {
 	for(auto player : state.world.in_mp_player) {
-		if(player && player.get_is_oos()) {
+		if(player.is_valid() && player.get_is_oos()) {
 			return true;
 		}
 	}
@@ -1273,8 +1267,8 @@ void init(sys::state& state) {
 
 		assert(bool(state.local_player_nation));
 
-		// execute player joins command to create the host player in in the lobby. There should not be any other players yet connected.
-		state.local_player_id = command::execute_notify_player_joins(state, dcon::client_id{ }, state.network_state.nickname, state.network_state.player_password, false, state.local_player_nation);
+		// create the host player in in the lobby. There should not be any other players yet connected.
+		state.local_player_id = network::create_mp_player(state, state.network_state.nickname, state.network_state.player_password, true, false, state.local_player_nation);
 
 	}
 	else if(state.network_mode == sys::network_mode_type::client) {
@@ -1604,16 +1598,11 @@ void load_network_save(sys::state& state, const uint8_t* save_buffer) {
 	state.yield_game_state_resetting_lock = true;
 	std::unique_lock lock(state.game_state_resetting_lock);
 
-	std::vector<dcon::nation_id> no_ai_nations;
-	for(const auto n : state.world.in_nation)
-		if(state.world.nation_get_is_player_controlled(n))
-			no_ai_nations.push_back(n);
 	// Then reload from network
 	state.clear_unsaved_data();
 	with_network_decompressed_section(save_buffer, [&state](uint8_t const* ptr_in, uint32_t length) {
 		read_save_section(ptr_in, ptr_in + length, state);
 	});
-	network::set_no_ai_nations_after_reload(state, no_ai_nations);
 	state.fill_unsaved_data();
 	assert(state.world.nation_get_is_player_controlled(state.local_player_nation));
 
@@ -2046,10 +2035,6 @@ void reload_save_locally(sys::state& state) {
 	state.yield_game_state_resetting_lock = true;
 	std::unique_lock lock(state.game_state_resetting_lock);
 
-	std::vector<dcon::nation_id> no_ai_nations;
-	for(const auto n : state.world.in_nation)
-		if(state.world.nation_get_is_player_controlled(n))
-			no_ai_nations.push_back(n);
 	/* Save the buffer before we fill the unsaved data */
 	size_t length = sizeof_save_section(state);
 	auto save_buffer = std::unique_ptr<uint8_t[]>(new uint8_t[length]);
@@ -2057,7 +2042,6 @@ void reload_save_locally(sys::state& state) {
 	/* Then reload as if we loaded the save data */
 	state.clear_unsaved_data();
 	sys::read_save_section(save_buffer.get(), save_buffer.get() + length, state);
-	network::set_no_ai_nations_after_reload(state, no_ai_nations);
 	state.fill_unsaved_data();
 
 	state.yield_game_state_resetting_lock = false;
