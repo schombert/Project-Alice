@@ -1,0 +1,61 @@
+i_immigrator = {
+	limit = {
+		state_n_government = 1
+		has_country_flag = direct_immigration
+		ai = no
+	}
+
+	news = no
+
+	chance = {
+		base = 0
+		modifier = {
+			factor = 0
+				ai = yes
+		}
+		modifier = {
+			factor = 0
+				NOT = { has_country_flag = direct_immigration }
+		}
+		modifier = {
+			factor = 50
+			has_country_flag = direct_immigration #Ai will never ever have this flag
+			#ai = no
+		}
+	}
+
+	effect = {
+		activate_building = immigrator
+	}
+}
+
+i_province_selector = {
+	limit = {
+		state_n_government = 1
+		has_country_flag = direct_immigration
+		ai = no
+	}
+
+	news = no
+
+	chance = {
+		base = 0
+		modifier = {
+			factor = 0
+				ai = yes
+		}
+		modifier = {
+			factor = 0
+				NOT = { has_country_flag = direct_immigration }
+		}
+		modifier = {
+			factor = 50
+			has_country_flag = direct_immigration
+			#ai = no
+		}
+	}
+
+	effect = {
+		activate_building = province_selector
+	}
+}

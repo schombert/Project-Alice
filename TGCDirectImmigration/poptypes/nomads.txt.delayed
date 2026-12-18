@@ -1,0 +1,4230 @@
+sprite = 16
+strata = poor
+allowed_to_vote = no
+color = { 245 234 174 }
+unemployment = yes
+
+rebel = {
+	cavalry = 1
+	artillery = 0.0
+	cuirassier = 0.0
+	dragoon = 0.0
+	guard = 0.0
+	hussar = 0.0
+	infantry = 0.0
+	irregular = 0.0
+}
+
+## Needs ##
+	life_needs = {
+		cattle = 2
+		wool = 1
+		grain = 1
+	}
+
+	everyday_needs = {
+		tea = 2
+		coal = 1
+		liquor = 1
+		regular_clothes = 1.2
+	}
+
+	luxury_needs = {
+		opium = 1
+	}
+
+	ideologies = {
+
+		fascist = {
+			factor = 0.5
+
+			## Needs if not Reactionary or Fascist ##
+				modifier = {
+					factor = 1.3
+					life_needs = 0
+					NOT = { life_needs = 0.1 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+				modifier = {
+					factor = 1.27
+					life_needs = 0.1
+					NOT = { life_needs = 0.2 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+				modifier = {
+					factor = 1.24
+					life_needs = 0.2
+					NOT = { life_needs = 0.3 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+				modifier = {
+					factor = 1.21
+					life_needs = 0.3
+					NOT = { life_needs = 0.4 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+				modifier = {
+					factor = 1.18
+					life_needs = 0.4
+					NOT = { life_needs = 0.5 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+				modifier = {
+					factor = 1.15
+					life_needs = 0.5
+					NOT = { life_needs = 0.6 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+				modifier = {
+					factor = 1.12
+					life_needs = 0.6
+					NOT = { life_needs = 0.7 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+				modifier = {
+					factor = 1.09
+					life_needs = 0.7
+					NOT = { life_needs = 0.8 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+				modifier = {
+					factor = 1.06
+					life_needs = 0.8
+					NOT = { life_needs = 0.9 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+				modifier = {
+					factor = 1.03
+					life_needs = 0.9
+					NOT = { life_needs = 1 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.15
+					everyday_needs = 0
+					NOT = { everyday_needs = 0.1 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+				modifier = {
+					factor = 1.12
+					everyday_needs = 0.1
+					NOT = { everyday_needs = 0.2 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+				modifier = {
+					factor = 1.09
+					everyday_needs = 0.2
+					NOT = { everyday_needs = 0.3 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+				modifier = {
+					factor = 1.06
+					everyday_needs = 0.3
+					NOT = { everyday_needs = 0.4 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+				modifier = {
+					factor = 1.03
+					everyday_needs = 0.4
+					NOT = { everyday_needs = 0.5 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+
+			## Needs if Fascist ##
+				modifier = {
+					factor = 1.03
+					everyday_needs = 0.6
+					NOT = { everyday_needs = 0.7 }
+					country = { ruling_party_ideology = fascist }
+				}
+
+				modifier = {
+					factor = 1.06
+					everyday_needs = 0.7
+					NOT = { everyday_needs = 0.8 }
+					country = { ruling_party_ideology = fascist }
+				}
+
+				modifier = {
+					factor = 1.09
+					everyday_needs = 0.8
+					NOT = { everyday_needs = 0.9 }
+					country = { ruling_party_ideology = fascist }
+				}
+
+				modifier = {
+					factor = 1.12
+					everyday_needs = 0.9
+					NOT = { everyday_needs = 1 }
+					country = { ruling_party_ideology = fascist }
+				}
+
+				modifier = {
+					factor = 1.15
+					everyday_needs = 1
+					country = { ruling_party_ideology = fascist }
+				}
+
+				modifier = {
+					factor = 1.05
+					luxury_needs = 0.1
+					NOT = { luxury_needs = 0.2 }
+					country = { ruling_party_ideology = fascist }
+				}
+
+				modifier = {
+					factor = 1.1
+					luxury_needs = 0.2
+					NOT = { luxury_needs = 0.3 }
+					country = { ruling_party_ideology = fascist }
+				}
+
+				modifier = {
+					factor = 1.15
+					luxury_needs = 0.3
+					NOT = { luxury_needs = 0.4 }
+					country = { ruling_party_ideology = fascist }
+				}
+
+				modifier = {
+					factor = 1.2
+					luxury_needs = 0.4
+					NOT = { luxury_needs = 0.5 }
+					country = { ruling_party_ideology = fascist }
+				}
+
+				modifier = {
+					factor = 1.25
+					luxury_needs = 0.5
+					NOT = { luxury_needs = 0.6 }
+					country = { ruling_party_ideology = fascist }
+				}
+
+				modifier = {
+					factor = 1.35
+					luxury_needs = 0.6
+					NOT = { luxury_needs = 0.7 }
+					country = { ruling_party_ideology = fascist }
+				}
+
+				modifier = {
+					factor = 1.4
+					luxury_needs = 0.7
+					NOT = { luxury_needs = 0.8 }
+					country = { ruling_party_ideology = fascist }
+				}
+
+				modifier = {
+					factor = 1.45
+					luxury_needs = 0.8
+					NOT = { luxury_needs = 0.9 }
+					country = { ruling_party_ideology = fascist }
+				}
+
+				modifier = {
+					factor = 1.5
+					luxury_needs = 0.9
+					NOT = { luxury_needs = 1 }
+					country = { ruling_party_ideology = fascist }
+				}
+
+				modifier = {
+					factor = 1.55
+					luxury_needs = 1
+					country = { ruling_party_ideology = fascist }
+				}
+
+			## Fascists in power ##
+				modifier = {
+					factor = 2
+					ruling_party_ideology = fascist
+				}
+				modifier = {
+					factor = 2
+					country = {
+						government = fascist_dictatorship
+						NOT = { has_country_flag = totalitarian_government }
+					}
+				}
+				modifier = {
+					factor = 4
+					country = {
+						government = fascist_dictatorship
+						has_country_flag = totalitarian_government
+					}
+				}
+
+			## National Values ##
+				modifier = {
+					factor = 1.2
+					nationalvalue = nv_autocracy
+					OR = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+					country = { civilized = yes }
+				}
+				modifier = {
+					factor = 1.1
+					nationalvalue = nv_order
+					OR = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+					country = { civilized = yes }
+				}
+
+			## Recently Lost War ##
+				modifier = {
+					factor = 2
+					has_recently_lost_war = yes
+				}
+
+				modifier = {
+					factor = 1.2
+					is_disarmed = yes
+				}
+
+			## Other Governments ##
+				modifier = {
+					factor = 1.4
+					country = { has_country_flag = democracy_gov }
+					OR = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+				}
+				modifier = {
+					factor = 1.1
+					country = { has_country_flag = semi_constitutional_monarchy_gov }
+					OR = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+				}
+				modifier = {
+					factor = 0.9
+					country = { government = presidential_dictatorship }
+					OR = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+				}
+				modifier = {
+					factor = 0.66
+					country = {
+						OR = {
+							has_country_flag = absolute_monarchy_gov
+							government = theocracy
+						}
+					}
+					OR = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+					is_state_religion = yes
+				}
+
+			## Revanchism ##
+				modifier = {
+					factor = 1.02
+					revanchism = 0.02
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.04
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.06
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.08
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.10
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.12
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.14
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.16
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.18
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.20
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.22
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.24
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.26
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.28
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.30
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.32
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.34
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.36
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.38
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.40
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.42
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.44
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.46
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.48
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.50
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.52
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.54
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.56
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.58
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.60
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.62
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.64
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.66
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.68
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.70
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.72
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.74
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.76
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.78
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.80
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.82
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.84
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.86
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.88
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.90
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.92
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.94
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.96
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 0.98
+				}
+				modifier = {
+					factor = 1.02
+					revanchism = 1.00
+				}
+
+			## Fascist Great Powers ##
+				modifier = {
+					factor = 1.1
+					any_greater_power = {
+						ruling_party_ideology = fascist
+						NOT = { government = fascist_dictatorship }
+					}
+				}
+				modifier = {
+					factor = 1.25
+					any_greater_power = { government = fascist_dictatorship }
+				}
+			## Fascist Neighbors ##
+				modifier = {
+					factor = 1.25
+					any_neighbor_country = {
+						ruling_party_ideology = fascist
+						NOT = { government = fascist_dictatorship }
+					}
+				}
+				modifier = {
+					factor = 1.4
+					any_neighbor_country = { government = fascist_dictatorship }
+				}
+
+			## International Zone ##
+				modifier = {
+					factor = 0
+					country = { has_country_flag = international_zone }
+				}
+
+			## Non-Accepted ##
+				modifier = {
+					factor = 0
+					NOT = {
+						is_primary_culture = yes
+						is_accepted_culture = yes
+					}
+				}
+
+			## Two-Party System ##
+				modifier = {
+					factor = 0.5
+					## Only pops that can normally vote
+					OR = {
+						is_primary_culture = yes
+						is_accepted_culture = yes
+						country = { citizens_rights = all_voting_pops }
+					}
+					location = { NOT = { is_colonial = yes } }
+					## Country with a two-party system
+					country = {
+						NOT = { vote_franschise = none_voting }
+						voting_system = first_past_the_post
+						OR = {
+							upper_house_composition = appointed
+							upper_house_composition = state_equal_weight
+						}
+					}
+				}
+		}
+
+		reactionary = {
+			factor = 0.7
+
+			## Militancy ##
+				modifier = {
+					factor = 1.1
+					militancy = 5
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 6
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 7
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 8
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 9
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 10
+				}
+
+			## Needs if not Reactionary or Fascist ##
+				modifier = {
+					factor = 1.3
+					life_needs = 0
+					NOT = { life_needs = 0.1 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.27
+					life_needs = 0.1
+					NOT = { life_needs = 0.2 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.24
+					life_needs = 0.2
+					NOT = { life_needs = 0.3 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.21
+					life_needs = 0.3
+					NOT = { life_needs = 0.4 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.18
+					life_needs = 0.4
+					NOT = { life_needs = 0.5 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.15
+					life_needs = 0.5
+					NOT = { life_needs = 0.6 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.12
+					life_needs = 0.6
+					NOT = { life_needs = 0.7 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.09
+					life_needs = 0.7
+					NOT = { life_needs = 0.8 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.06
+					life_needs = 0.8
+					NOT = { life_needs = 0.9 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.03
+					life_needs = 0.9
+					NOT = { life_needs = 1 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.15
+					everyday_needs = 0
+					NOT = { everyday_needs = 0.1 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.12
+					everyday_needs = 0.1
+					NOT = { everyday_needs = 0.2 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.09
+					everyday_needs = 0.2
+					NOT = { everyday_needs = 0.3 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.06
+					everyday_needs = 0.3
+					NOT = { everyday_needs = 0.4 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.03
+					everyday_needs = 0.4
+					NOT = { everyday_needs = 0.5 }
+					country = {
+						NOT = {
+							ruling_party_ideology = fascist
+							ruling_party_ideology = reactionary
+						}
+					}
+				}
+
+			## Needs if Reactionary ##
+				modifier = {
+					factor = 1.03
+					everyday_needs = 0.6
+					NOT = { everyday_needs = 0.7 }
+					country = { ruling_party_ideology = reactionary }
+				}
+
+				modifier = {
+					factor = 1.06
+					everyday_needs = 0.7
+					NOT = { everyday_needs = 0.8 }
+					country = { ruling_party_ideology = reactionary }
+				}
+
+				modifier = {
+					factor = 1.09
+					everyday_needs = 0.8
+					NOT = { everyday_needs = 0.9 }
+					country = { ruling_party_ideology = reactionary }
+				}
+
+				modifier = {
+					factor = 1.12
+					everyday_needs = 0.9
+					NOT = { everyday_needs = 1 }
+					country = { ruling_party_ideology = reactionary }
+				}
+
+				modifier = {
+					factor = 1.15
+					everyday_needs = 1
+					country = { ruling_party_ideology = reactionary }
+				}
+
+				modifier = {
+					factor = 1.05
+					luxury_needs = 0.1
+					NOT = { luxury_needs = 0.2 }
+					country = { ruling_party_ideology = reactionary }
+				}
+
+				modifier = {
+					factor = 1.1
+					luxury_needs = 0.2
+					NOT = { luxury_needs = 0.3 }
+					country = { ruling_party_ideology = reactionary }
+				}
+
+				modifier = {
+					factor = 1.15
+					luxury_needs = 0.3
+					NOT = { luxury_needs = 0.4 }
+					country = { ruling_party_ideology = reactionary }
+				}
+
+				modifier = {
+					factor = 1.2
+					luxury_needs = 0.4
+					NOT = { luxury_needs = 0.5 }
+					country = { ruling_party_ideology = reactionary }
+				}
+
+				modifier = {
+					factor = 1.25
+					luxury_needs = 0.5
+					NOT = { luxury_needs = 0.6 }
+					country = { ruling_party_ideology = reactionary }
+				}
+
+				modifier = {
+					factor = 1.35
+					luxury_needs = 0.6
+					NOT = { luxury_needs = 0.7 }
+					country = { ruling_party_ideology = reactionary }
+				}
+
+				modifier = {
+					factor = 1.4
+					luxury_needs = 0.7
+					NOT = { luxury_needs = 0.8 }
+					country = { ruling_party_ideology = reactionary }
+				}
+
+				modifier = {
+					factor = 1.45
+					luxury_needs = 0.8
+					NOT = { luxury_needs = 0.9 }
+					country = { ruling_party_ideology = reactionary }
+				}
+
+				modifier = {
+					factor = 1.5
+					luxury_needs = 0.9
+					NOT = { luxury_needs = 1 }
+					country = { ruling_party_ideology = reactionary }
+				}
+
+				modifier = {
+					factor = 1.55
+					luxury_needs = 1
+					country = { ruling_party_ideology = reactionary }
+				}
+
+			## National Values ##
+				modifier = {
+					factor = 1.2
+					nationalvalue = nv_autocracy
+					OR = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+					country = { civilized = yes }
+				}
+				modifier = {
+					factor = 1.1
+					nationalvalue = nv_order
+					OR = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+					country = { civilized = yes }
+				}
+
+			## Other Governments ##
+				modifier = {
+					factor = 1.5
+					country = {
+						OR = {
+							has_country_flag = absolute_monarchy_gov
+							government = theocracy
+						}
+					}
+					OR = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+					is_ideology_enabled = fascist
+					country = { civilized = yes }
+				}
+				modifier = {
+					factor = 1.1
+					country = { government = presidential_dictatorship }
+					OR = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+					is_ideology_enabled = fascist
+					country = { civilized = yes }
+				}
+				modifier = {
+					factor = 0.9
+					country = { has_country_flag = semi_constitutional_monarchy_gov }
+					OR = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+					is_ideology_enabled = fascist
+					country = { civilized = yes }
+				}
+				modifier = {
+					factor = 0.71
+					country = { has_country_flag = democracy_gov }
+					OR = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+					is_ideology_enabled = fascist
+					country = { civilized = yes }
+				}
+
+			## Ruling Party Ideology ##
+				modifier = {
+					factor = 1.3
+					ruling_party_ideology = reactionary
+				}
+
+			## Two-Party System ##
+				modifier = {
+					factor = 0.5
+					## Only pops that can normally vote
+					OR = {
+						is_primary_culture = yes
+						is_accepted_culture = yes
+						country = { citizens_rights = all_voting_pops }
+					}
+					location = { NOT = { is_colonial = yes } }
+					## Country with a two-party system
+					country = {
+						NOT = { vote_franschise = none_voting }
+						voting_system = first_past_the_post
+						OR = {
+							upper_house_composition = appointed
+							upper_house_composition = state_equal_weight
+						}
+					}
+				}
+
+			## Non-Accepted ##
+				modifier = {
+					factor = 0.5
+					NOT = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+				}
+		}
+
+		conservative = {
+			factor = 1.5
+
+			## Needs if not Reactionary or Conservative ##
+				modifier = {
+					factor = 1.3
+					life_needs = 0
+					NOT = { life_needs = 0.1 }
+					country = {
+						NOT = {
+							ruling_party_ideology = reactionary
+							ruling_party_ideology = conservative
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.27
+					life_needs = 0.1
+					NOT = { life_needs = 0.2 }
+					country = {
+						NOT = {
+							ruling_party_ideology = reactionary
+							ruling_party_ideology = conservative
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.24
+					life_needs = 0.2
+					NOT = { life_needs = 0.3 }
+					country = {
+						NOT = {
+							ruling_party_ideology = reactionary
+							ruling_party_ideology = conservative
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.21
+					life_needs = 0.3
+					NOT = { life_needs = 0.4 }
+					country = {
+						NOT = {
+							ruling_party_ideology = reactionary
+							ruling_party_ideology = conservative
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.18
+					life_needs = 0.4
+					NOT = { life_needs = 0.5 }
+					country = {
+						NOT = {
+							ruling_party_ideology = reactionary
+							ruling_party_ideology = conservative
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.15
+					life_needs = 0.5
+					NOT = { life_needs = 0.6 }
+					country = {
+						NOT = {
+							ruling_party_ideology = reactionary
+							ruling_party_ideology = conservative
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.12
+					life_needs = 0.6
+					NOT = { life_needs = 0.7 }
+					country = {
+						NOT = {
+							ruling_party_ideology = reactionary
+							ruling_party_ideology = conservative
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.09
+					life_needs = 0.7
+					NOT = { life_needs = 0.8 }
+					country = {
+						NOT = {
+							ruling_party_ideology = reactionary
+							ruling_party_ideology = conservative
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.06
+					life_needs = 0.8
+					NOT = { life_needs = 0.9 }
+					country = {
+						NOT = {
+							ruling_party_ideology = reactionary
+							ruling_party_ideology = conservative
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.03
+					life_needs = 0.9
+					NOT = { life_needs = 1 }
+					country = {
+						NOT = {
+							ruling_party_ideology = reactionary
+							ruling_party_ideology = conservative
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.15
+					everyday_needs = 0
+					NOT = { everyday_needs = 0.1 }
+					country = {
+						NOT = {
+							ruling_party_ideology = reactionary
+							ruling_party_ideology = conservative
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.12
+					everyday_needs = 0.1
+					NOT = { everyday_needs = 0.2 }
+					country = {
+						NOT = {
+							ruling_party_ideology = reactionary
+							ruling_party_ideology = conservative
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.09
+					everyday_needs = 0.2
+					NOT = { everyday_needs = 0.3 }
+					country = {
+						NOT = {
+							ruling_party_ideology = reactionary
+							ruling_party_ideology = conservative
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.06
+					everyday_needs = 0.3
+					NOT = { everyday_needs = 0.4 }
+					country = {
+						NOT = {
+							ruling_party_ideology = reactionary
+							ruling_party_ideology = conservative
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.03
+					everyday_needs = 0.4
+					NOT = { everyday_needs = 0.5 }
+					country = {
+						NOT = {
+							ruling_party_ideology = reactionary
+							ruling_party_ideology = conservative
+						}
+					}
+				}
+
+			## Needs if Conservative ##
+				modifier = {
+					factor = 1.03
+					everyday_needs = 0.6
+					NOT = { everyday_needs = 0.7 }
+					country = { ruling_party_ideology = conservative }
+				}
+
+				modifier = {
+					factor = 1.06
+					everyday_needs = 0.7
+					NOT = { everyday_needs = 0.8 }
+					country = { ruling_party_ideology = conservative }
+				}
+
+				modifier = {
+					factor = 1.09
+					everyday_needs = 0.8
+					NOT = { everyday_needs = 0.9 }
+					country = { ruling_party_ideology = conservative }
+				}
+
+				modifier = {
+					factor = 1.12
+					everyday_needs = 0.9
+					NOT = { everyday_needs = 1 }
+					country = { ruling_party_ideology = conservative }
+				}
+
+				modifier = {
+					factor = 1.15
+					everyday_needs = 1
+					country = { ruling_party_ideology = conservative }
+				}
+
+				modifier = {
+					factor = 1.05
+					luxury_needs = 0.1
+					NOT = { luxury_needs = 0.2 }
+					country = { ruling_party_ideology = conservative }
+				}
+
+				modifier = {
+					factor = 1.1
+					luxury_needs = 0.2
+					NOT = { luxury_needs = 0.3 }
+					country = { ruling_party_ideology = conservative }
+				}
+
+				modifier = {
+					factor = 1.15
+					luxury_needs = 0.3
+					NOT = { luxury_needs = 0.4 }
+					country = { ruling_party_ideology = conservative }
+				}
+
+				modifier = {
+					factor = 1.2
+					luxury_needs = 0.4
+					NOT = { luxury_needs = 0.5 }
+					country = { ruling_party_ideology = conservative }
+				}
+
+				modifier = {
+					factor = 1.25
+					luxury_needs = 0.5
+					NOT = { luxury_needs = 0.6 }
+					country = { ruling_party_ideology = conservative }
+				}
+
+				modifier = {
+					factor = 1.35
+					luxury_needs = 0.6
+					NOT = { luxury_needs = 0.7 }
+					country = { ruling_party_ideology = conservative }
+				}
+
+				modifier = {
+					factor = 1.4
+					luxury_needs = 0.7
+					NOT = { luxury_needs = 0.8 }
+					country = { ruling_party_ideology = conservative }
+				}
+
+				modifier = {
+					factor = 1.45
+					luxury_needs = 0.8
+					NOT = { luxury_needs = 0.9 }
+					country = { ruling_party_ideology = conservative }
+				}
+
+				modifier = {
+					factor = 1.5
+					luxury_needs = 0.9
+					NOT = { luxury_needs = 1 }
+					country = { ruling_party_ideology = conservative }
+				}
+
+				modifier = {
+					factor = 1.55
+					luxury_needs = 1
+					country = { ruling_party_ideology = conservative }
+				}
+
+			## Literacy ##
+				modifier = {
+					factor = 5.5
+					literacy = 0
+					NOT = { literacy = 0.05 }
+				}
+				modifier = {
+					factor = 4.6
+					literacy = 0.05
+					NOT = { literacy = 0.1 }
+				}
+				modifier = {
+					factor = 3.8
+					literacy = 0.1
+					NOT = { literacy = 0.15 }
+				}
+				modifier = {
+					factor = 3.1
+					literacy = 0.15
+					NOT = { literacy = 0.2 }
+				}
+				modifier = {
+					factor = 2.5
+					literacy = 0.2
+					NOT = { literacy = 0.25 }
+				}
+				modifier = {
+					factor = 2
+					literacy = 0.25
+					NOT = { literacy = 0.3 }
+				}
+				modifier = {
+					factor = 1.6
+					literacy = 0.3
+					NOT = { literacy = 0.35 }
+				}
+				modifier = {
+					factor = 1.3
+					literacy = 0.35
+					NOT = { literacy = 0.4 }
+				}
+				modifier = {
+					factor = 1.1
+					literacy = 0.4
+					NOT = { literacy = 0.45 }
+				}
+
+			## National Values ##
+				modifier = {
+					factor = 1.3
+					nationalvalue = nv_order
+					OR = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+				}
+				modifier = {
+					factor = 1.1
+					nationalvalue = nv_autocracy
+					OR = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+				}
+
+			## Recently Lost War ##
+				modifier = {
+					factor = 0.9
+					has_recently_lost_war = yes
+				}
+				modifier = {
+					factor = 0.75
+					has_country_flag = punitive_effects
+				}
+
+			## Religious and Cultural influences ##
+
+				modifier = {
+					factor = 1.1
+					is_state_religion = yes
+					OR = {
+						is_primary_culture = yes
+						is_accepted_culture = yes
+					}
+				}
+
+				modifier = {
+					factor = 0.8
+					NOT = {
+						OR = {
+							is_accepted_culture = yes
+							is_primary_culture = yes
+						}
+					}
+				}
+
+			## International Zone ##
+				modifier = {
+					factor = 10
+					country = { has_country_flag = international_zone }
+				}
+		}
+
+		liberal = {
+			factor = 0.6
+
+			## Consciousness ##
+				modifier = {
+					factor = 1.05
+					consciousness = 1
+				}
+				modifier = {
+					factor = 1.05
+					consciousness = 2
+				}
+				modifier = {
+					factor = 1.05
+					consciousness = 3
+				}
+				modifier = {
+					factor = 1.05
+					consciousness = 4
+				}
+				modifier = {
+					factor = 1.05
+					consciousness = 5
+				}
+				modifier = {
+					factor = 1.05
+					consciousness = 6
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 7
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 8
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 9
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 10
+				}
+
+			## Militancy ##
+				modifier = {
+					factor = 1.1
+					militancy = 1
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 2
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 3
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 4
+				}
+				modifier = {
+					factor = 1.05
+					militancy = 5
+				}
+				modifier = {
+					factor = 1.05
+					militancy = 6
+				}
+				modifier = {
+					factor = 1.05
+					militancy = 7
+				}
+				modifier = {
+					factor = 1.05
+					militancy = 8
+				}
+				modifier = {
+					factor = 1.05
+					militancy = 9
+				}
+				modifier = {
+					factor = 1.05
+					militancy = 10
+				}
+
+			## Needs if not Liberal or Radical ##
+				modifier = {
+					factor = 1.3
+					life_needs = 0
+					NOT = { life_needs = 0.1 }
+					country = {
+						NOT = {
+							ruling_party_ideology = anarcho_liberal
+							ruling_party_ideology = liberal
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.27
+					life_needs = 0.1
+					NOT = { life_needs = 0.2 }
+					country = {
+						NOT = {
+							ruling_party_ideology = anarcho_liberal
+							ruling_party_ideology = liberal
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.24
+					life_needs = 0.2
+					NOT = { life_needs = 0.3 }
+					country = {
+						NOT = {
+							ruling_party_ideology = anarcho_liberal
+							ruling_party_ideology = liberal
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.21
+					life_needs = 0.3
+					NOT = { life_needs = 0.4 }
+					country = {
+						NOT = {
+							ruling_party_ideology = anarcho_liberal
+							ruling_party_ideology = liberal
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.18
+					life_needs = 0.4
+					NOT = { life_needs = 0.5 }
+					country = {
+						NOT = {
+							ruling_party_ideology = anarcho_liberal
+							ruling_party_ideology = liberal
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.15
+					life_needs = 0.5
+					NOT = { life_needs = 0.6 }
+					country = {
+						NOT = {
+							ruling_party_ideology = anarcho_liberal
+							ruling_party_ideology = liberal
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.12
+					life_needs = 0.6
+					NOT = { life_needs = 0.7 }
+					country = {
+						NOT = {
+							ruling_party_ideology = anarcho_liberal
+							ruling_party_ideology = liberal
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.09
+					life_needs = 0.7
+					NOT = { life_needs = 0.8 }
+					country = {
+						NOT = {
+							ruling_party_ideology = anarcho_liberal
+							ruling_party_ideology = liberal
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.06
+					life_needs = 0.8
+					NOT = { life_needs = 0.9 }
+					country = {
+						NOT = {
+							ruling_party_ideology = anarcho_liberal
+							ruling_party_ideology = liberal
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.03
+					life_needs = 0.9
+					NOT = { life_needs = 1 }
+					country = {
+						NOT = {
+							ruling_party_ideology = anarcho_liberal
+							ruling_party_ideology = liberal
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.15
+					everyday_needs = 0
+					NOT = { everyday_needs = 0.1 }
+					country = {
+						NOT = {
+							ruling_party_ideology = anarcho_liberal
+							ruling_party_ideology = liberal
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.12
+					everyday_needs = 0.1
+					NOT = { everyday_needs = 0.2 }
+					country = {
+						NOT = {
+							ruling_party_ideology = anarcho_liberal
+							ruling_party_ideology = liberal
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.09
+					everyday_needs = 0.2
+					NOT = { everyday_needs = 0.3 }
+					country = {
+						NOT = {
+							ruling_party_ideology = anarcho_liberal
+							ruling_party_ideology = liberal
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.06
+					everyday_needs = 0.3
+					NOT = { everyday_needs = 0.4 }
+					country = {
+						NOT = {
+							ruling_party_ideology = anarcho_liberal
+							ruling_party_ideology = liberal
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.03
+					everyday_needs = 0.4
+					NOT = { everyday_needs = 0.5 }
+					country = {
+						NOT = {
+							ruling_party_ideology = anarcho_liberal
+							ruling_party_ideology = liberal
+						}
+					}
+				}
+
+			## Needs if Liberal ##
+				modifier = {
+					factor = 1.03
+					everyday_needs = 0.6
+					NOT = { everyday_needs = 0.7 }
+					country = { ruling_party_ideology = liberal }
+				}
+
+				modifier = {
+					factor = 1.06
+					everyday_needs = 0.7
+					NOT = { everyday_needs = 0.8 }
+					country = { ruling_party_ideology = liberal }
+				}
+
+				modifier = {
+					factor = 1.09
+					everyday_needs = 0.8
+					NOT = { everyday_needs = 0.9 }
+					country = { ruling_party_ideology = liberal }
+				}
+
+				modifier = {
+					factor = 1.12
+					everyday_needs = 0.9
+					NOT = { everyday_needs = 1 }
+					country = { ruling_party_ideology = liberal }
+				}
+
+				modifier = {
+					factor = 1.15
+					everyday_needs = 1
+					country = { ruling_party_ideology = liberal }
+				}
+
+				modifier = {
+					factor = 1.05
+					luxury_needs = 0.1
+					NOT = { luxury_needs = 0.2 }
+					country = { ruling_party_ideology = liberal }
+				}
+
+				modifier = {
+					factor = 1.1
+					luxury_needs = 0.2
+					NOT = { luxury_needs = 0.3 }
+					country = { ruling_party_ideology = liberal }
+				}
+
+				modifier = {
+					factor = 1.15
+					luxury_needs = 0.3
+					NOT = { luxury_needs = 0.4 }
+					country = { ruling_party_ideology = liberal }
+				}
+
+				modifier = {
+					factor = 1.2
+					luxury_needs = 0.4
+					NOT = { luxury_needs = 0.5 }
+					country = { ruling_party_ideology = liberal }
+				}
+
+				modifier = {
+					factor = 1.25
+					luxury_needs = 0.5
+					NOT = { luxury_needs = 0.6 }
+					country = { ruling_party_ideology = liberal }
+				}
+
+				modifier = {
+					factor = 1.35
+					luxury_needs = 0.6
+					NOT = { luxury_needs = 0.7 }
+					country = { ruling_party_ideology = liberal }
+				}
+
+				modifier = {
+					factor = 1.4
+					luxury_needs = 0.7
+					NOT = { luxury_needs = 0.8 }
+					country = { ruling_party_ideology = liberal }
+				}
+
+				modifier = {
+					factor = 1.45
+					luxury_needs = 0.8
+					NOT = { luxury_needs = 0.9 }
+					country = { ruling_party_ideology = liberal }
+				}
+
+				modifier = {
+					factor = 1.5
+					luxury_needs = 0.9
+					NOT = { luxury_needs = 1 }
+					country = { ruling_party_ideology = liberal }
+				}
+
+				modifier = {
+					factor = 1.6
+					luxury_needs = 1
+					country = { ruling_party_ideology = liberal }
+				}
+
+			## National Values ##
+				modifier = {
+					factor = 1.2
+					nationalvalue = nv_liberty
+					OR = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+				}
+
+			## Recently Lost War ##
+				modifier = {
+					factor = 0.9
+					has_recently_lost_war = yes
+				}
+				modifier = {
+					factor = 0.75
+					has_country_flag = punitive_effects
+				}
+
+			## Craftsmen Saturation ##
+				modifier = {
+					factor = 0.98
+					location = { craftsmen = 0.05 }
+					NOT = { location = { craftsmen = 0.1 } }
+				}
+				modifier = {
+					factor = 0.96
+					location = { craftsmen = 0.1 }
+					NOT = { location = { craftsmen = 0.15 } }
+				}
+				modifier = {
+					factor = 0.94
+					location = { craftsmen = 0.15 }
+					NOT = { location = { craftsmen = 0.2 } }
+				}
+				modifier = {
+					factor = 0.92
+					location = { craftsmen = 0.2 }
+					NOT = { location = { craftsmen = 0.25 } }
+				}
+				modifier = {
+					factor = 0.9
+					location = { craftsmen = 0.25 }
+					NOT = { location = { craftsmen = 0.3 } }
+				}
+				modifier = {
+					factor = 0.88
+					location = { craftsmen = 0.3 }
+					NOT = { location = { craftsmen = 0.35 } }
+				}
+				modifier = {
+					factor = 0.86
+					location = { craftsmen = 0.35 }
+					NOT = { location = { craftsmen = 0.4 } }
+				}
+				modifier = {
+					factor = 0.84
+					location = { craftsmen = 0.4 }
+					NOT = { location = { craftsmen = 0.45 } }
+				}
+				modifier = {
+					factor = 0.82
+					location = { craftsmen = 0.45 }
+					NOT = { location = { craftsmen = 0.5 } }
+				}
+				modifier = {
+					factor = 0.8
+					location = { craftsmen = 0.5 }
+					NOT = { location = { craftsmen = 0.55 } }
+				}
+				modifier = {
+					factor = 0.78
+					location = { craftsmen = 0.55 }
+					NOT = { location = { craftsmen = 0.6 } }
+				}
+				modifier = {
+					factor = 0.76
+					location = { craftsmen = 0.6 }
+					NOT = { location = { craftsmen = 0.65 } }
+				}
+				modifier = {
+					factor = 0.74
+					location = { craftsmen = 0.65 }
+					NOT = { location = { craftsmen = 0.7 } }
+				}
+				modifier = {
+					factor = 0.72
+					location = { craftsmen = 0.7 }
+					NOT = { location = { craftsmen = 0.75 } }
+				}
+				modifier = {
+					factor = 0.7
+					location = { craftsmen = 0.75 }
+					NOT = { location = { craftsmen = 0.8 } }
+				}
+				modifier = {
+					factor = 0.68
+					location = { craftsmen = 0.8 }
+					NOT = { location = { craftsmen = 0.85 } }
+				}
+				modifier = {
+					factor = 0.66
+					location = { craftsmen = 0.85 }
+					NOT = { location = { craftsmen = 0.9 } }
+				}
+				modifier = {
+					factor = 0.64
+					location = { craftsmen = 0.9 }
+				}
+
+			## Political Reform Want ##
+				modifier = {
+					factor = 1.1
+					political_reform_want = 0.03
+				}
+				modifier = {
+					factor = 1.1
+					political_reform_want = 0.06
+				}
+				modifier = {
+					factor = 1.1
+					political_reform_want = 0.09
+				}
+				modifier = {
+					factor = 1.1
+					political_reform_want = 0.12
+				}
+				modifier = {
+					factor = 1.1
+					political_reform_want = 0.15
+				}
+				modifier = {
+					factor = 1.1
+					political_reform_want = 0.18
+				}
+				modifier = {
+					factor = 1.1
+					political_reform_want = 0.21
+				}
+				modifier = {
+					factor = 1.1
+					political_reform_want = 0.24
+				}
+				modifier = {
+					factor = 1.1
+					political_reform_want = 0.27
+				}
+				modifier = {
+					factor = 1.1
+					political_reform_want = 0.30
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.40
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.50
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.60
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.70
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.80
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.90
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 1
+				}
+
+			## Non-Accepted ##
+				modifier = {
+					factor = 1.3
+					NOT = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+				}
+		}
+
+		anarcho_liberal = {
+			factor = 0.3
+
+			## Consciousness ##
+				modifier = {
+					factor = 1.05
+					consciousness = 2
+				}
+				modifier = {
+					factor = 1.05
+					consciousness = 3
+				}
+				modifier = {
+					factor = 1.05
+					consciousness = 4
+				}
+				modifier = {
+					factor = 1.05
+					consciousness = 5
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 6
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 7
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 8
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 9
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 10
+				}
+
+			## Militancy ##
+				modifier = {
+					factor = 1.1
+					militancy = 2
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 3
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 4
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 5
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 6
+				}
+				modifier = {
+					factor = 1.05
+					militancy = 7
+				}
+				modifier = {
+					factor = 1.05
+					militancy = 8
+				}
+				modifier = {
+					factor = 1.05
+					militancy = 9
+				}
+				modifier = {
+					factor = 1.05
+					militancy = 10
+				}
+
+			## Needs if not Radical ##
+				modifier = {
+					factor = 1.3
+					life_needs = 0
+					NOT = { life_needs = 0.1 }
+					NOT = { country = { ruling_party_ideology = anarcho_liberal } }
+				}
+
+				modifier = {
+					factor = 1.27
+					life_needs = 0.1
+					NOT = { life_needs = 0.2 }
+					NOT = { country = { ruling_party_ideology = anarcho_liberal } }
+				}
+
+				modifier = {
+					factor = 1.24
+					life_needs = 0.2
+					NOT = { life_needs = 0.3 }
+					NOT = { country = { ruling_party_ideology = anarcho_liberal } }
+				}
+
+				modifier = {
+					factor = 1.21
+					life_needs = 0.3
+					NOT = { life_needs = 0.4 }
+					NOT = { country = { ruling_party_ideology = anarcho_liberal } }
+				}
+
+				modifier = {
+					factor = 1.18
+					life_needs = 0.4
+					NOT = { life_needs = 0.5 }
+					NOT = { country = { ruling_party_ideology = anarcho_liberal } }
+				}
+
+				modifier = {
+					factor = 1.15
+					life_needs = 0.5
+					NOT = { life_needs = 0.6 }
+					NOT = { country = { ruling_party_ideology = anarcho_liberal } }
+				}
+
+				modifier = {
+					factor = 1.12
+					life_needs = 0.6
+					NOT = { life_needs = 0.7 }
+					NOT = { country = { ruling_party_ideology = anarcho_liberal } }
+				}
+
+				modifier = {
+					factor = 1.09
+					life_needs = 0.7
+					NOT = { life_needs = 0.8 }
+					NOT = { country = { ruling_party_ideology = anarcho_liberal } }
+				}
+
+				modifier = {
+					factor = 1.06
+					life_needs = 0.8
+					NOT = { life_needs = 0.9 }
+					NOT = { country = { ruling_party_ideology = anarcho_liberal } }
+				}
+
+				modifier = {
+					factor = 1.03
+					life_needs = 0.9
+					NOT = { life_needs = 1 }
+					NOT = { country = { ruling_party_ideology = anarcho_liberal } }
+				}
+
+				modifier = {
+					factor = 1.15
+					everyday_needs = 0
+					NOT = { everyday_needs = 0.1 }
+					NOT = { country = { ruling_party_ideology = anarcho_liberal } }
+				}
+
+				modifier = {
+					factor = 1.12
+					everyday_needs = 0.1
+					NOT = { everyday_needs = 0.2 }
+					NOT = { country = { ruling_party_ideology = anarcho_liberal } }
+				}
+
+				modifier = {
+					factor = 1.09
+					everyday_needs = 0.2
+					NOT = { everyday_needs = 0.3 }
+					NOT = { country = { ruling_party_ideology = anarcho_liberal } }
+				}
+
+				modifier = {
+					factor = 1.06
+					everyday_needs = 0.3
+					NOT = { everyday_needs = 0.4 }
+					NOT = { country = { ruling_party_ideology = anarcho_liberal } }
+				}
+
+				modifier = {
+					factor = 1.03
+					everyday_needs = 0.4
+					NOT = { everyday_needs = 0.5 }
+					NOT = { country = { ruling_party_ideology = anarcho_liberal } }
+				}
+
+			## Needs if Radical ##
+				modifier = {
+					factor = 1.03
+					everyday_needs = 0.6
+					NOT = { everyday_needs = 0.7 }
+					country = { ruling_party_ideology = anarcho_liberal }
+				}
+
+				modifier = {
+					factor = 1.06
+					everyday_needs = 0.7
+					NOT = { everyday_needs = 0.8 }
+					country = { ruling_party_ideology = anarcho_liberal }
+				}
+
+				modifier = {
+					factor = 1.09
+					everyday_needs = 0.8
+					NOT = { everyday_needs = 0.9 }
+					country = { ruling_party_ideology = anarcho_liberal }
+				}
+
+				modifier = {
+					factor = 1.12
+					everyday_needs = 0.9
+					NOT = { everyday_needs = 1 }
+					country = { ruling_party_ideology = anarcho_liberal }
+				}
+
+				modifier = {
+					factor = 1.15
+					everyday_needs = 1
+					country = { ruling_party_ideology = anarcho_liberal }
+				}
+
+				modifier = {
+					factor = 1.05
+					luxury_needs = 0.1
+					NOT = { luxury_needs = 0.2 }
+					country = { ruling_party_ideology = anarcho_liberal }
+				}
+
+				modifier = {
+					factor = 1.1
+					luxury_needs = 0.2
+					NOT = { luxury_needs = 0.3 }
+					country = { ruling_party_ideology = anarcho_liberal }
+				}
+
+				modifier = {
+					factor = 1.15
+					luxury_needs = 0.3
+					NOT = { luxury_needs = 0.4 }
+					country = { ruling_party_ideology = anarcho_liberal }
+				}
+
+				modifier = {
+					factor = 1.2
+					luxury_needs = 0.4
+					NOT = { luxury_needs = 0.5 }
+					country = { ruling_party_ideology = anarcho_liberal }
+				}
+
+				modifier = {
+					factor = 1.25
+					luxury_needs = 0.5
+					NOT = { luxury_needs = 0.6 }
+					country = { ruling_party_ideology = anarcho_liberal }
+				}
+
+				modifier = {
+					factor = 1.35
+					luxury_needs = 0.6
+					NOT = { luxury_needs = 0.7 }
+					country = { ruling_party_ideology = anarcho_liberal }
+				}
+
+				modifier = {
+					factor = 1.4
+					luxury_needs = 0.7
+					NOT = { luxury_needs = 0.8 }
+					country = { ruling_party_ideology = anarcho_liberal }
+				}
+
+				modifier = {
+					factor = 1.45
+					luxury_needs = 0.8
+					NOT = { luxury_needs = 0.9 }
+					country = { ruling_party_ideology = anarcho_liberal }
+				}
+
+				modifier = {
+					factor = 1.5
+					luxury_needs = 0.9
+					NOT = { luxury_needs = 1 }
+					country = { ruling_party_ideology = anarcho_liberal }
+				}
+
+				modifier = {
+					factor = 1.6
+					luxury_needs = 1
+					country = { ruling_party_ideology = anarcho_liberal }
+				}
+
+			## National Values ##
+				modifier = {
+					factor = 1.2
+					nationalvalue = nv_liberty
+					OR = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+				}
+				modifier = {
+					factor = 1.1
+					nationalvalue = nv_equality
+					OR = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+				}
+
+			## Recently Lost War ##
+				modifier = {
+					factor = 0.9
+					has_recently_lost_war = yes
+				}
+				modifier = {
+					factor = 0.75
+					has_country_flag = punitive_effects
+				}
+
+			## Ideologies Enabled ##
+				modifier = {
+					factor = 0.9
+					is_ideology_enabled = socialist
+				}
+
+			## Craftsmen Saturation ##
+				modifier = {
+					factor = 1.05
+					location = { craftsmen = 0.05 }
+					NOT = { location = { craftsmen = 0.1 } }
+				}
+				modifier = {
+					factor = 1.1
+					location = { craftsmen = 0.1 }
+					NOT = { location = { craftsmen = 0.15 } }
+				}
+				modifier = {
+					factor = 1.15
+					location = { craftsmen = 0.15 }
+					NOT = { location = { craftsmen = 0.2 } }
+				}
+				modifier = {
+					factor = 1.2
+					location = { craftsmen = 0.2 }
+					NOT = { location = { craftsmen = 0.25 } }
+				}
+				modifier = {
+					factor = 1.25
+					location = { craftsmen = 0.25 }
+					NOT = { location = { craftsmen = 0.3 } }
+				}
+				modifier = {
+					factor = 1.3
+					location = { craftsmen = 0.3 }
+					NOT = { location = { craftsmen = 0.35 } }
+				}
+				modifier = {
+					factor = 1.35
+					location = { craftsmen = 0.35 }
+					NOT = { location = { craftsmen = 0.4 } }
+				}
+				modifier = {
+					factor = 1.4
+					location = { craftsmen = 0.4 }
+					NOT = { location = { craftsmen = 0.45 } }
+				}
+				modifier = {
+					factor = 1.45
+					location = { craftsmen = 0.45 }
+					NOT = { location = { craftsmen = 0.5 } }
+				}
+				modifier = {
+					factor = 1.5
+					location = { craftsmen = 0.5 }
+					NOT = { location = { craftsmen = 0.55 } }
+				}
+				modifier = {
+					factor = 1.55
+					location = { craftsmen = 0.55 }
+					NOT = { location = { craftsmen = 0.6 } }
+				}
+				modifier = {
+					factor = 1.6
+					location = { craftsmen = 0.6 }
+					NOT = { location = { craftsmen = 0.65 } }
+				}
+				modifier = {
+					factor = 1.65
+					location = { craftsmen = 0.65 }
+					NOT = { location = { craftsmen = 0.7 } }
+				}
+				modifier = {
+					factor = 1.7
+					location = { craftsmen = 0.7 }
+					NOT = { location = { craftsmen = 0.75 } }
+				}
+				modifier = {
+					factor = 1.75
+					location = { craftsmen = 0.75 }
+					NOT = { location = { craftsmen = 0.8 } }
+				}
+				modifier = {
+					factor = 1.8
+					location = { craftsmen = 0.8 }
+					NOT = { location = { craftsmen = 0.85 } }
+				}
+				modifier = {
+					factor = 1.85
+					location = { craftsmen = 0.85 }
+					NOT = { location = { craftsmen = 0.9 } }
+				}
+				modifier = {
+					factor = 1.9
+					location = { craftsmen = 0.9 }
+				}
+
+			## Political Reform Want ##
+				modifier = {
+					factor = 1.1
+					political_reform_want = 0.30
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.40
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.50
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.60
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.70
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.80
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.90
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 1
+				}
+
+			## Social Reform Want ##
+				modifier = {
+					factor = 1.1
+					social_reform_want = 0.03
+				}
+				modifier = {
+					factor = 1.1
+					social_reform_want = 0.06
+				}
+				modifier = {
+					factor = 1.1
+					social_reform_want = 0.09
+				}
+				modifier = {
+					factor = 1.1
+					social_reform_want = 0.12
+				}
+				modifier = {
+					factor = 1.1
+					social_reform_want = 0.15
+				}
+				modifier = {
+					factor = 1.1
+					social_reform_want = 0.18
+				}
+				modifier = {
+					factor = 1.1
+					social_reform_want = 0.21
+				}
+				modifier = {
+					factor = 1.1
+					social_reform_want = 0.24
+				}
+				modifier = {
+					factor = 1.1
+					social_reform_want = 0.27
+				}
+				modifier = {
+					factor = 1.1
+					social_reform_want = 0.30
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 0.40
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 0.50
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 0.60
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 0.70
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 0.80
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 0.90
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 1
+				}
+
+			## Two-Party System ##
+				modifier = {
+					factor = 0.5
+					## Only pops that can normally vote
+					OR = {
+						is_primary_culture = yes
+						is_accepted_culture = yes
+						country = { citizens_rights = all_voting_pops }
+					}
+					location = { NOT = { is_colonial = yes } }
+					## Country with a two-party system
+					country = {
+						NOT = { vote_franschise = none_voting }
+						voting_system = first_past_the_post
+						OR = {
+							upper_house_composition = appointed
+							upper_house_composition = state_equal_weight
+						}
+					}
+				}
+
+			## Non-Accepted ##
+				modifier = {
+					factor = 1.1
+					NOT = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+				}
+
+			## International Zone ##
+				modifier = {
+					factor = 0
+					country = { has_country_flag = international_zone }
+				}
+		}
+
+		socialist = {
+			factor = 1
+
+			## Consciousness ##
+				modifier = {
+					factor = 1.05
+					consciousness = 3
+				}
+				modifier = {
+					factor = 1.05
+					consciousness = 4
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 5
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 6
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 7
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 8
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 9
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 10
+				}
+
+			## Militancy ##
+				modifier = {
+					factor = 1.1
+					militancy = 3
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 4
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 5
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 6
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 7
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 8
+				}
+				modifier = {
+					factor = 1.05
+					militancy = 9
+				}
+				modifier = {
+					factor = 1.05
+					militancy = 10
+				}
+
+			## Needs if not Socialist or Communist ##
+				modifier = {
+					factor = 1.3
+					life_needs = 0
+					NOT = { life_needs = 0.1 }
+					country = {
+						NOT = {
+							ruling_party_ideology = communist
+							ruling_party_ideology = socialist
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.27
+					life_needs = 0.1
+					NOT = { life_needs = 0.2 }
+					country = {
+						NOT = {
+							ruling_party_ideology = communist
+							ruling_party_ideology = socialist
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.24
+					life_needs = 0.2
+					NOT = { life_needs = 0.3 }
+					country = {
+						NOT = {
+							ruling_party_ideology = communist
+							ruling_party_ideology = socialist
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.21
+					life_needs = 0.3
+					NOT = { life_needs = 0.4 }
+					country = {
+						NOT = {
+							ruling_party_ideology = communist
+							ruling_party_ideology = socialist
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.18
+					life_needs = 0.4
+					NOT = { life_needs = 0.5 }
+					country = {
+						NOT = {
+							ruling_party_ideology = communist
+							ruling_party_ideology = socialist
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.15
+					life_needs = 0.5
+					NOT = { life_needs = 0.6 }
+					country = {
+						NOT = {
+							ruling_party_ideology = communist
+							ruling_party_ideology = socialist
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.12
+					life_needs = 0.6
+					NOT = { life_needs = 0.7 }
+					country = {
+						NOT = {
+							ruling_party_ideology = communist
+							ruling_party_ideology = socialist
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.09
+					life_needs = 0.7
+					NOT = { life_needs = 0.8 }
+					country = {
+						NOT = {
+							ruling_party_ideology = communist
+							ruling_party_ideology = socialist
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.06
+					life_needs = 0.8
+					NOT = { life_needs = 0.9 }
+					country = {
+						NOT = {
+							ruling_party_ideology = communist
+							ruling_party_ideology = socialist
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.03
+					life_needs = 0.9
+					NOT = { life_needs = 1 }
+					country = {
+						NOT = {
+							ruling_party_ideology = communist
+							ruling_party_ideology = socialist
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.15
+					everyday_needs = 0
+					NOT = { everyday_needs = 0.1 }
+					country = {
+						NOT = {
+							ruling_party_ideology = communist
+							ruling_party_ideology = socialist
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.12
+					everyday_needs = 0.1
+					NOT = { everyday_needs = 0.2 }
+					country = {
+						NOT = {
+							ruling_party_ideology = communist
+							ruling_party_ideology = socialist
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.09
+					everyday_needs = 0.2
+					NOT = { everyday_needs = 0.3 }
+					country = {
+						NOT = {
+							ruling_party_ideology = communist
+							ruling_party_ideology = socialist
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.06
+					everyday_needs = 0.3
+					NOT = { everyday_needs = 0.4 }
+					country = {
+						NOT = {
+							ruling_party_ideology = communist
+							ruling_party_ideology = socialist
+						}
+					}
+				}
+
+				modifier = {
+					factor = 1.03
+					everyday_needs = 0.4
+					NOT = { everyday_needs = 0.5 }
+					country = {
+						NOT = {
+							ruling_party_ideology = communist
+							ruling_party_ideology = socialist
+						}
+					}
+				}
+
+			## Needs if Socialist ##
+				modifier = {
+					factor = 1.03
+					everyday_needs = 0.6
+					NOT = { everyday_needs = 0.7 }
+					country = { ruling_party_ideology = socialist }
+				}
+
+				modifier = {
+					factor = 1.06
+					everyday_needs = 0.7
+					NOT = { everyday_needs = 0.8 }
+					country = { ruling_party_ideology = socialist }
+				}
+
+				modifier = {
+					factor = 1.09
+					everyday_needs = 0.8
+					NOT = { everyday_needs = 0.9 }
+					country = { ruling_party_ideology = socialist }
+				}
+
+				modifier = {
+					factor = 1.12
+					everyday_needs = 0.9
+					NOT = { everyday_needs = 1 }
+					country = { ruling_party_ideology = socialist }
+				}
+
+				modifier = {
+					factor = 1.15
+					everyday_needs = 1
+					country = { ruling_party_ideology = socialist }
+				}
+
+				modifier = {
+					factor = 1.05
+					luxury_needs = 0.1
+					NOT = { luxury_needs = 0.2 }
+					country = { ruling_party_ideology = socialist }
+				}
+
+				modifier = {
+					factor = 1.1
+					luxury_needs = 0.2
+					NOT = { luxury_needs = 0.3 }
+					country = { ruling_party_ideology = socialist }
+				}
+
+				modifier = {
+					factor = 1.15
+					luxury_needs = 0.3
+					NOT = { luxury_needs = 0.4 }
+					country = { ruling_party_ideology = socialist }
+				}
+
+				modifier = {
+					factor = 1.2
+					luxury_needs = 0.4
+					NOT = { luxury_needs = 0.5 }
+					country = { ruling_party_ideology = socialist }
+				}
+
+				modifier = {
+					factor = 1.25
+					luxury_needs = 0.5
+					NOT = { luxury_needs = 0.6 }
+					country = { ruling_party_ideology = socialist }
+				}
+
+				modifier = {
+					factor = 1.35
+					luxury_needs = 0.6
+					NOT = { luxury_needs = 0.7 }
+					country = { ruling_party_ideology = socialist }
+				}
+
+				modifier = {
+					factor = 1.4
+					luxury_needs = 0.7
+					NOT = { luxury_needs = 0.8 }
+					country = { ruling_party_ideology = socialist }
+				}
+
+				modifier = {
+					factor = 1.45
+					luxury_needs = 0.8
+					NOT = { luxury_needs = 0.9 }
+					country = { ruling_party_ideology = socialist }
+				}
+
+				modifier = {
+					factor = 1.5
+					luxury_needs = 0.9
+					NOT = { luxury_needs = 1 }
+					country = { ruling_party_ideology = socialist }
+				}
+
+				modifier = {
+					factor = 1.6
+					luxury_needs = 1
+					country = { ruling_party_ideology = socialist }
+				}
+
+			modifier = {
+				factor = 0.6
+				NOT = { country = { has_country_flag = communist_gov } }
+			}
+
+			## National Values ##
+				modifier = {
+					factor = 1.2
+					nationalvalue = nv_equality
+					OR = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+				}
+
+			modifier = {
+				factor = 0.5
+				NOT = { invention = mass_party }
+			}
+
+			## Recently Lost War ##
+				modifier = {
+					factor = 0.9
+					has_recently_lost_war = yes
+				}
+				modifier = {
+					factor = 0.75
+					has_country_flag = punitive_effects
+				}
+
+			## Ideologies Enabled ##
+				modifier = {
+					factor = 1.5
+					NOT = { is_ideology_enabled = communist }
+				}
+
+			## Craftsmen Saturation ##
+				modifier = {
+					factor = 1.05
+					location = { craftsmen = 0.05 }
+					NOT = { location = { craftsmen = 0.1 } }
+				}
+				modifier = {
+					factor = 1.1
+					location = { craftsmen = 0.1 }
+					NOT = { location = { craftsmen = 0.15 } }
+				}
+				modifier = {
+					factor = 1.15
+					location = { craftsmen = 0.15 }
+					NOT = { location = { craftsmen = 0.2 } }
+				}
+				modifier = {
+					factor = 1.2
+					location = { craftsmen = 0.2 }
+					NOT = { location = { craftsmen = 0.25 } }
+				}
+				modifier = {
+					factor = 1.25
+					location = { craftsmen = 0.25 }
+					NOT = { location = { craftsmen = 0.3 } }
+				}
+				modifier = {
+					factor = 1.3
+					location = { craftsmen = 0.3 }
+					NOT = { location = { craftsmen = 0.35 } }
+				}
+				modifier = {
+					factor = 1.35
+					location = { craftsmen = 0.35 }
+					NOT = { location = { craftsmen = 0.4 } }
+				}
+				modifier = {
+					factor = 1.4
+					location = { craftsmen = 0.4 }
+					NOT = { location = { craftsmen = 0.45 } }
+				}
+				modifier = {
+					factor = 1.45
+					location = { craftsmen = 0.45 }
+					NOT = { location = { craftsmen = 0.5 } }
+				}
+				modifier = {
+					factor = 1.5
+					location = { craftsmen = 0.5 }
+					NOT = { location = { craftsmen = 0.55 } }
+				}
+				modifier = {
+					factor = 1.55
+					location = { craftsmen = 0.55 }
+					NOT = { location = { craftsmen = 0.6 } }
+				}
+				modifier = {
+					factor = 1.6
+					location = { craftsmen = 0.6 }
+					NOT = { location = { craftsmen = 0.65 } }
+				}
+				modifier = {
+					factor = 1.65
+					location = { craftsmen = 0.65 }
+					NOT = { location = { craftsmen = 0.7 } }
+				}
+				modifier = {
+					factor = 1.7
+					location = { craftsmen = 0.7 }
+					NOT = { location = { craftsmen = 0.75 } }
+				}
+				modifier = {
+					factor = 1.75
+					location = { craftsmen = 0.75 }
+					NOT = { location = { craftsmen = 0.8 } }
+				}
+				modifier = {
+					factor = 1.8
+					location = { craftsmen = 0.8 }
+					NOT = { location = { craftsmen = 0.85 } }
+				}
+				modifier = {
+					factor = 1.85
+					location = { craftsmen = 0.85 }
+					NOT = { location = { craftsmen = 0.9 } }
+				}
+				modifier = {
+					factor = 1.9
+					location = { craftsmen = 0.9 }
+				}
+
+			## Political Reform Want ##
+				modifier = {
+					factor = 1.1
+					political_reform_want = 0.30
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.40
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.50
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.60
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.70
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.80
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.90
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 1
+				}
+
+			## Social Reform Want ##
+				modifier = {
+					factor = 1.1
+					social_reform_want = 0.30
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 0.40
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 0.50
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 0.60
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 0.70
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 0.80
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 0.90
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 1
+				}
+
+			## War Exhaustion ##
+				modifier = {
+					factor = 1.025
+					country = { war_exhaustion = 0.05 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.1
+								ruling_party_ideology = socialist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.05
+					country = { war_exhaustion = 0.1 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.15
+								ruling_party_ideology = socialist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.075
+					country = { war_exhaustion = 0.15 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.2
+								ruling_party_ideology = socialist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.1
+					country = { war_exhaustion = 0.2 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.25
+								ruling_party_ideology = socialist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.125
+					country = { war_exhaustion = 0.25 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.3
+								ruling_party_ideology = socialist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.15
+					country = { war_exhaustion = 0.3 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.35
+								ruling_party_ideology = socialist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.175
+					country = { war_exhaustion = 0.35 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.4
+								ruling_party_ideology = socialist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.2
+					country = { war_exhaustion = 0.4 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.45
+								ruling_party_ideology = socialist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.225
+					country = { war_exhaustion = 0.45 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.5
+								ruling_party_ideology = socialist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.25
+					country = { war_exhaustion = 0.5 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.55
+								ruling_party_ideology = socialist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.275
+					country = { war_exhaustion = 0.55 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.6
+								ruling_party_ideology = socialist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.3
+					country = { war_exhaustion = 0.6 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.65
+								ruling_party_ideology = socialist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.325
+					country = { war_exhaustion = 0.65 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.7
+								ruling_party_ideology = socialist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.35
+					country = { war_exhaustion = 0.7 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.75
+								ruling_party_ideology = socialist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.375
+					country = { war_exhaustion = 0.75 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.8
+								ruling_party_ideology = socialist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.4
+					country = { war_exhaustion = 0.8 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.85
+								ruling_party_ideology = socialist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.425
+					country = { war_exhaustion = 0.85 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.9
+								ruling_party_ideology = socialist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.45
+					country = { war_exhaustion = 0.9 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.95
+								ruling_party_ideology = socialist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.475
+					country = { war_exhaustion = 0.95 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 1
+								ruling_party_ideology = socialist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.5
+					country = { war_exhaustion = 1 }
+					NOT = { country = { ruling_party_ideology = socialist } }
+				}
+
+			## Non-Accepted ##
+				modifier = {
+					factor = 1.1
+					NOT = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+				}
+
+			## Two-Party System ##
+				modifier = {
+					factor = 0.5
+					## Only pops that can normally vote
+					OR = {
+						is_primary_culture = yes
+						is_accepted_culture = yes
+						country = { citizens_rights = all_voting_pops }
+					}
+					location = { NOT = { is_colonial = yes } }
+					## Country with a two-party system
+					country = {
+						NOT = { vote_franschise = none_voting }
+						voting_system = first_past_the_post
+						OR = {
+							upper_house_composition = appointed
+							upper_house_composition = state_equal_weight
+						}
+					}
+				}
+		}
+
+		communist = {
+			factor = 1
+
+			## Consciousness ##
+				modifier = {
+					factor = 1.1
+					consciousness = 4
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 5
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 6
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 7
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 8
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 9
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 10
+				}
+
+			## Militancy ##
+				modifier = {
+					factor = 1.1
+					militancy = 4
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 5
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 6
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 7
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 8
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 9
+				}
+				modifier = {
+					factor = 1.1
+					militancy = 10
+				}
+
+			## Needs if not Communist ##
+				modifier = {
+					factor = 1.3
+					life_needs = 0
+					NOT = { life_needs = 0.1 }
+					NOT = { country = { ruling_party_ideology = communist } }
+				}
+
+				modifier = {
+					factor = 1.27
+					life_needs = 0.1
+					NOT = { life_needs = 0.2 }
+					NOT = { country = { ruling_party_ideology = communist } }
+				}
+
+				modifier = {
+					factor = 1.24
+					life_needs = 0.2
+					NOT = { life_needs = 0.3 }
+					NOT = { country = { ruling_party_ideology = communist } }
+				}
+
+				modifier = {
+					factor = 1.21
+					life_needs = 0.3
+					NOT = { life_needs = 0.4 }
+					NOT = { country = { ruling_party_ideology = communist } }
+				}
+
+				modifier = {
+					factor = 1.18
+					life_needs = 0.4
+					NOT = { life_needs = 0.5 }
+					NOT = { country = { ruling_party_ideology = communist } }
+				}
+
+				modifier = {
+					factor = 1.15
+					life_needs = 0.5
+					NOT = { life_needs = 0.6 }
+					NOT = { country = { ruling_party_ideology = communist } }
+				}
+
+				modifier = {
+					factor = 1.12
+					life_needs = 0.6
+					NOT = { life_needs = 0.7 }
+					NOT = { country = { ruling_party_ideology = communist } }
+				}
+
+				modifier = {
+					factor = 1.09
+					life_needs = 0.7
+					NOT = { life_needs = 0.8 }
+					NOT = { country = { ruling_party_ideology = communist } }
+				}
+
+				modifier = {
+					factor = 1.06
+					life_needs = 0.8
+					NOT = { life_needs = 0.9 }
+					NOT = { country = { ruling_party_ideology = communist } }
+				}
+
+				modifier = {
+					factor = 1.03
+					life_needs = 0.9
+					NOT = { life_needs = 1 }
+					NOT = { country = { ruling_party_ideology = communist } }
+				}
+
+				modifier = {
+					factor = 1.15
+					everyday_needs = 0
+					NOT = { everyday_needs = 0.1 }
+					NOT = { country = { ruling_party_ideology = communist } }
+				}
+
+				modifier = {
+					factor = 1.12
+					everyday_needs = 0.1
+					NOT = { everyday_needs = 0.2 }
+					NOT = { country = { ruling_party_ideology = communist } }
+				}
+
+				modifier = {
+					factor = 1.09
+					everyday_needs = 0.2
+					NOT = { everyday_needs = 0.3 }
+					NOT = { country = { ruling_party_ideology = communist } }
+				}
+
+				modifier = {
+					factor = 1.06
+					everyday_needs = 0.3
+					NOT = { everyday_needs = 0.4 }
+					NOT = { country = { ruling_party_ideology = communist } }
+				}
+
+				modifier = {
+					factor = 1.03
+					everyday_needs = 0.4
+					NOT = { everyday_needs = 0.5 }
+					NOT = { country = { ruling_party_ideology = communist } }
+				}
+
+			## Needs if Communist ##
+				modifier = {
+					factor = 1.03
+					everyday_needs = 0.6
+					NOT = { everyday_needs = 0.7 }
+					country = { ruling_party_ideology = communist }
+				}
+
+				modifier = {
+					factor = 1.06
+					everyday_needs = 0.7
+					NOT = { everyday_needs = 0.8 }
+					country = { ruling_party_ideology = communist }
+				}
+
+				modifier = {
+					factor = 1.09
+					everyday_needs = 0.8
+					NOT = { everyday_needs = 0.9 }
+					country = { ruling_party_ideology = communist }
+				}
+
+				modifier = {
+					factor = 1.12
+					everyday_needs = 0.9
+					NOT = { everyday_needs = 1 }
+					country = { ruling_party_ideology = communist }
+				}
+
+				modifier = {
+					factor = 1.15
+					everyday_needs = 1
+					country = { ruling_party_ideology = communist }
+				}
+
+				modifier = {
+					factor = 1.05
+					luxury_needs = 0.1
+					NOT = { luxury_needs = 0.2 }
+					country = { ruling_party_ideology = communist }
+				}
+
+				modifier = {
+					factor = 1.1
+					luxury_needs = 0.2
+					NOT = { luxury_needs = 0.3 }
+					country = { ruling_party_ideology = communist }
+				}
+
+				modifier = {
+					factor = 1.15
+					luxury_needs = 0.3
+					NOT = { luxury_needs = 0.4 }
+					country = { ruling_party_ideology = communist }
+				}
+
+				modifier = {
+					factor = 1.2
+					luxury_needs = 0.4
+					NOT = { luxury_needs = 0.5 }
+					country = { ruling_party_ideology = communist }
+				}
+
+				modifier = {
+					factor = 1.25
+					luxury_needs = 0.5
+					NOT = { luxury_needs = 0.6 }
+					country = { ruling_party_ideology = communist }
+				}
+
+				modifier = {
+					factor = 1.35
+					luxury_needs = 0.6
+					NOT = { luxury_needs = 0.7 }
+					country = { ruling_party_ideology = communist }
+				}
+
+				modifier = {
+					factor = 1.4
+					luxury_needs = 0.7
+					NOT = { luxury_needs = 0.8 }
+					country = { ruling_party_ideology = communist }
+				}
+
+				modifier = {
+					factor = 1.45
+					luxury_needs = 0.8
+					NOT = { luxury_needs = 0.9 }
+					country = { ruling_party_ideology = communist }
+				}
+
+				modifier = {
+					factor = 1.5
+					luxury_needs = 0.9
+					NOT = { luxury_needs = 1 }
+					country = { ruling_party_ideology = communist }
+				}
+
+				modifier = {
+					factor = 1.6
+					luxury_needs = 1
+					country = { ruling_party_ideology = communist }
+				}
+
+			modifier = {
+				factor = 0.15
+				NOT = { country = { has_country_flag = communist_gov } }
+			}
+
+			## National Values ##
+				modifier = {
+					factor = 1.1
+					nationalvalue = nv_equality
+					OR = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+				}
+
+			modifier = {
+				factor = 3
+				country = {
+					has_country_flag = communist_gov
+					has_country_flag = totalitarian_government
+				}
+			}
+
+			## Craftsmen Saturation ##
+				modifier = {
+					factor = 1.05
+					location = { craftsmen = 0.05 }
+					NOT = { location = { craftsmen = 0.1 } }
+				}
+				modifier = {
+					factor = 1.1
+					location = { craftsmen = 0.1 }
+					NOT = { location = { craftsmen = 0.15 } }
+				}
+				modifier = {
+					factor = 1.15
+					location = { craftsmen = 0.15 }
+					NOT = { location = { craftsmen = 0.2 } }
+				}
+				modifier = {
+					factor = 1.2
+					location = { craftsmen = 0.2 }
+					NOT = { location = { craftsmen = 0.25 } }
+				}
+				modifier = {
+					factor = 1.25
+					location = { craftsmen = 0.25 }
+					NOT = { location = { craftsmen = 0.3 } }
+				}
+				modifier = {
+					factor = 1.3
+					location = { craftsmen = 0.3 }
+					NOT = { location = { craftsmen = 0.35 } }
+				}
+				modifier = {
+					factor = 1.35
+					location = { craftsmen = 0.35 }
+					NOT = { location = { craftsmen = 0.4 } }
+				}
+				modifier = {
+					factor = 1.4
+					location = { craftsmen = 0.4 }
+					NOT = { location = { craftsmen = 0.45 } }
+				}
+				modifier = {
+					factor = 1.45
+					location = { craftsmen = 0.45 }
+					NOT = { location = { craftsmen = 0.5 } }
+				}
+				modifier = {
+					factor = 1.5
+					location = { craftsmen = 0.5 }
+					NOT = { location = { craftsmen = 0.55 } }
+				}
+				modifier = {
+					factor = 1.55
+					location = { craftsmen = 0.55 }
+					NOT = { location = { craftsmen = 0.6 } }
+				}
+				modifier = {
+					factor = 1.6
+					location = { craftsmen = 0.6 }
+					NOT = { location = { craftsmen = 0.65 } }
+				}
+				modifier = {
+					factor = 1.65
+					location = { craftsmen = 0.65 }
+					NOT = { location = { craftsmen = 0.7 } }
+				}
+				modifier = {
+					factor = 1.7
+					location = { craftsmen = 0.7 }
+					NOT = { location = { craftsmen = 0.75 } }
+				}
+				modifier = {
+					factor = 1.75
+					location = { craftsmen = 0.75 }
+					NOT = { location = { craftsmen = 0.8 } }
+				}
+				modifier = {
+					factor = 1.8
+					location = { craftsmen = 0.8 }
+					NOT = { location = { craftsmen = 0.85 } }
+				}
+				modifier = {
+					factor = 1.85
+					location = { craftsmen = 0.85 }
+					NOT = { location = { craftsmen = 0.9 } }
+				}
+				modifier = {
+					factor = 1.9
+					location = { craftsmen = 0.9 }
+				}
+
+			## Political Reform Want ##
+				modifier = {
+					factor = 1.1
+					political_reform_want = 0.30
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.40
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.50
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.60
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.70
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.80
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 0.90
+				}
+				modifier = {
+					factor = 1.35
+					political_reform_want = 1
+				}
+
+			## Social Reform Want ##
+				modifier = {
+					factor = 1.1
+					social_reform_want = 0.30
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 0.40
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 0.50
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 0.60
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 0.70
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 0.80
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 0.90
+				}
+				modifier = {
+					factor = 1.35
+					social_reform_want = 1
+				}
+
+			## War Exhaustion ##
+				modifier = {
+					factor = 1.05
+					country = { war_exhaustion = 0.05 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.1
+								ruling_party_ideology = communist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.1
+					country = { war_exhaustion = 0.1 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.15
+								ruling_party_ideology = communist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.15
+					country = { war_exhaustion = 0.15 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.2
+								ruling_party_ideology = communist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.2
+					country = { war_exhaustion = 0.2 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.25
+								ruling_party_ideology = communist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.25
+					country = { war_exhaustion = 0.25 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.3
+								ruling_party_ideology = communist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.3
+					country = { war_exhaustion = 0.3 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.35
+								ruling_party_ideology = communist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.35
+					country = { war_exhaustion = 0.35 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.4
+								ruling_party_ideology = communist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.4
+					country = { war_exhaustion = 0.4 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.45
+								ruling_party_ideology = communist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.45
+					country = { war_exhaustion = 0.45 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.5
+								ruling_party_ideology = communist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.5
+					country = { war_exhaustion = 0.5 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.55
+								ruling_party_ideology = communist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.55
+					country = { war_exhaustion = 0.55 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.6
+								ruling_party_ideology = communist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.6
+					country = { war_exhaustion = 0.6 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.65
+								ruling_party_ideology = communist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.65
+					country = { war_exhaustion = 0.65 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.7
+								ruling_party_ideology = communist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.7
+					country = { war_exhaustion = 0.7 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.75
+								ruling_party_ideology = communist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.75
+					country = { war_exhaustion = 0.75 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.8
+								ruling_party_ideology = communist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.8
+					country = { war_exhaustion = 0.8 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.85
+								ruling_party_ideology = communist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.85
+					country = { war_exhaustion = 0.85 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.9
+								ruling_party_ideology = communist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.9
+					country = { war_exhaustion = 0.9 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 0.95
+								ruling_party_ideology = communist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 1.95
+					country = { war_exhaustion = 0.95 }
+					NOT = {
+						country = {
+							OR = {
+								war_exhaustion = 1
+								ruling_party_ideology = communist
+							}
+						}
+					}
+				}
+				modifier = {
+					factor = 2
+					country = { war_exhaustion = 1 }
+					NOT = { country = { ruling_party_ideology = communist } }
+				}
+
+			## Non-Accepted ##
+				modifier = {
+					factor = 1.1
+					NOT = {
+						is_accepted_culture = yes
+						is_primary_culture = yes
+					}
+				}
+
+			## Two-Party System ##
+				modifier = {
+					factor = 0.5
+					## Only pops that can normally vote
+					OR = {
+						is_primary_culture = yes
+						is_accepted_culture = yes
+						country = { citizens_rights = all_voting_pops }
+					}
+					location = { NOT = { is_colonial = yes } }
+					## Country with a two-party system
+					country = {
+						NOT = { vote_franschise = none_voting }
+						voting_system = first_past_the_post
+						OR = {
+							upper_house_composition = appointed
+							upper_house_composition = state_equal_weight
+						}
+					}
+				}
+
+			## International Zone ##
+				modifier = {
+					factor = 0
+					country = { has_country_flag = international_zone }
+				}
+		}
+	}
+
+	issues = { # TODO determine what Serfs should care about
+
+		moralism = {
+			factor = 2
+
+			modifier = {
+				factor = 0
+				is_state_religion = no
+			}
+		}
+
+		pluralism = {
+			factor = 1
+
+			modifier = {
+				factor = 0
+				is_state_religion = yes
+			}
+		}
+
+		interventionism = {
+			factor = 2
+		}
+
+		protectionism = {
+			factor = 1
+		}
+
+		anti_military = {
+			factor = 1.1
+		}
+
+		peonage = {
+			factor = 1
+
+			modifier = {
+				factor = 0
+				OR = {
+					NOT = { is_next_reform = peonage }
+					country = { civilized = no }
+				}
+			}
+
+			modifier = {
+				factor = 1.2
+				OR = {
+					pop_majority_ideology = liberal
+					pop_majority_ideology = socialist
+					pop_majority_ideology = communist
+				}
+			}
+
+			modifier = {
+				factor = 1.2
+				literacy = 0.6
+			}
+
+			modifier = {
+				factor = 1.3
+				literacy = 0.7
+			}
+
+			modifier = {
+				factor = 1.8
+				country = {
+					OR = {
+						vote_franschise = universal_weighted_voting
+						vote_franschise = universal_voting
+					}
+				}
+			}
+
+			## Consciousness ##
+				modifier = {
+					factor = 1.1
+					consciousness = 6
+				}
+				modifier = {
+					factor = 1.1
+					consciousness = 7
+				}
+				modifier = {
+					factor = 1.3
+					consciousness = 8
+				}
+				modifier = {
+					factor = 2
+					consciousness = 9
+				}
+		}
+	}

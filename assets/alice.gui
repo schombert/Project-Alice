@@ -712,7 +712,7 @@ guiTypes = {
 				}
 				guiButtonType = {
 					name = "track"
-					quadTextureSprite = "GFX_bg_horizontal_slider_220wide"
+					quadTextureSprite = "GFX_bg_horizontal_slider_280wide"
 					position = { 0 0}
 				}
 				guiButtonType = {
@@ -779,7 +779,7 @@ guiTypes = {
 				}
 				guiButtonType = {
 					name = "track"
-					quadTextureSprite = "GFX_bg_horizontal_slider_220wide"
+					quadTextureSprite = "GFX_bg_horizontal_slider_280wide"
 					position = { 0 0}
 				}
 				guiButtonType = {
@@ -824,7 +824,7 @@ guiTypes = {
 				}
 				guiButtonType = {
 					name = "track"
-					quadTextureSprite = "GFX_bg_horizontal_slider_220wide"
+					quadTextureSprite = "GFX_bg_horizontal_slider_280wide"
 					position = { 0 0}
 				}
 				guiButtonType = {
@@ -869,7 +869,7 @@ guiTypes = {
 				}
 				guiButtonType = {
 					name = "track"
-					quadTextureSprite = "GFX_bg_horizontal_slider_220wide"
+					quadTextureSprite = "GFX_bg_horizontal_slider_280wide"
 					position = { 0 0}
 				}
 				guiButtonType = {
@@ -914,7 +914,7 @@ guiTypes = {
 				}
 				guiButtonType = {
 					name = "track"
-					quadTextureSprite = "GFX_bg_horizontal_slider_220wide"
+					quadTextureSprite = "GFX_bg_horizontal_slider_280wide"
 					position = { 0 0}
 				}
 				guiButtonType = {
@@ -4223,7 +4223,7 @@ guiTypes = {
 		}
 		guiButtonType = {
 			name = "track"
-			quadTextureSprite = "GFX_bg_horizontal_slider_220wide"
+			quadTextureSprite = "GFX_bg_horizontal_slider_280wide"
 			position = { 0 0 }
 		}
 		guiButtonType = {
@@ -4295,7 +4295,7 @@ guiTypes = {
 		}
 		guiButtonType = {
 			name = "track"
-			quadTextureSprite = "GFX_bg_horizontal_slider_220wide"
+			quadTextureSprite = "GFX_bg_horizontal_slider_280wide"
 			position = { 0 0 }
 		}
 		guiButtonType = {
@@ -4917,7 +4917,7 @@ guiTypes = {
 				}
 				guiButtonType = {
 					name = "track"
-					quadTextureSprite = "GFX_bg_horizontal_slider_220wide"
+					quadTextureSprite = "GFX_bg_horizontal_slider_280wide"
 					position = { x=0 y =0}	
 				}	
 				guiButtonType = {
@@ -5372,6 +5372,113 @@ guiTypes = {
 		maxHeight = 20
 		format = centre
 		extends = "DeclareWarDialog"
+	}
+
+	iconType = { name = "deportation_source_icon_native" extends = "province_view_header" position = { x = 260 y = 42 } spriteType = "GFX_deportation_source_select" }
+	checkboxType = { name = "deportation_source_toggle_native" extends = "province_view_header" position = { x = 262 y = 68 } quadTextureSprite = "GFX_checkbox_default" }
+	iconType = { name = "deportation_destination_icon_native" extends = "province_view_header" position = { x = 292 y = 42 } spriteType = "GFX_deportation_target_select" }
+	checkboxType = { name = "deportation_destination_toggle_native" extends = "province_view_header" position = { x = 294 y = 68 } quadTextureSprite = "GFX_checkbox_default" }
+	guiButtonType = { name = "deportation_category_primary_native" extends = "deportation_campaign_window_native" position = { x = 132 y = 204 } quadTextureSprite = "GFX_deportation_culture_primary" tooltip = "deportation_category_primary_native_tooltip" }
+	guiButtonType = { name = "deportation_category_accepted_native" extends = "deportation_campaign_window_native" position = { x = 164 y = 204 } quadTextureSprite = "GFX_deportation_culture_accepted" tooltip = "deportation_category_accepted_native_tooltip" }
+	guiButtonType = { name = "deportation_category_nonaccepted_native" extends = "deportation_campaign_window_native" position = { x = 196 y = 204 } quadTextureSprite = "GFX_deportation_culture_nonaccepted" tooltip = "deportation_category_nonaccepted_native_tooltip" }
+	provinceScriptButtonType = { name = "province_transfer_toggle_native" extends = "province_view_header" position = { x = 120 y = 42 } quadTextureSprite = "GFX_province_transfer_select" }
+	provinceScriptButtonType = { name = "province_transfer_state_toggle_native" extends = "province_view_header" position = { x = 148 y = 42 } quadTextureSprite = "GFX_province_transfer_state_select" }
+	provinceScriptButtonType = { name = "province_transfer_clear_native" extends = "province_view_header" position = { x = 176 y = 42 } quadTextureSprite = "GFX_province_transfer_clear" }
+	provinceScriptButtonType = { name = "province_transfer_execute_native" extends = "province_view_header" position = { x = 204 y = 42 } quadTextureSprite = "GFX_state_transfer_do_transfer_native" }
+	provinceScriptButtonType = { name = "direct_migration_in_native" extends = "province_statistics" position = { x = 325 y = 58 } quadTextureSprite = "GFX_direct_migration_in_native" }
+	provinceScriptButtonType = { name = "manual_pop_transfer_destination_native" extends = "province_view_header" position = { x = 260 y = 42 } quadTextureSprite = "GFX_direct_migration_in_native" }
+	guiButtonType = { name = "deportation_campaign_open_native" extends = "province_view_header" position = { x = 326 y = 42 } quadTextureSprite = "GFX_deportation_source_select" tooltip = "DEPORTATION_WINDOW_OPEN" }
+	guiButtonType = { name = "deportation_stop_native" extends = "province_view_header" position = { x = 358 y = 42 } quadTextureSprite = "GFX_main_close_button" tooltip = "DEPORTATION_STOP" }
+	windowType = {
+		name = "deportation_campaign_window_native"
+		extends = "province_view"
+		position = { x = 400 y = -268 }
+		size = { x = 550 y = 263 }
+		moveable = 0
+		backGround = ""
+		iconType = { name = "campaign_background" spriteType = "GFX_deportation_panel" position = { x = 0 y = 0 } }
+		instantTextBoxType = { name = "campaign_title" position = { x = 165 y = 12 } font = "vic_18_black" text = "DEPORTATION_WINDOW_TITLE" maxsize = { 220 24 } format = centre }
+		guiButtonType = { name = "close_button" quadTextureSprite = "GFX_main_close_button" position = { x = 520 y = 4 } tooltip = "CLOSE" }
+		instantTextBoxType = { name = "campaign_instructions" position = { x = 40 y = 40 } font = "Arial12_black" text = "DEPORTATION_WINDOW_INSTRUCTIONS" maxsize = { 470 20 } format = centre }
+		instantTextBoxType = { name = "campaign_selection_status_native" position = { x = 40 y = 60 } font = "Arial12_black" text = "DEPORTATION_WINDOW_STATUS" maxsize = { 470 18 } format = centre }
+		instantTextBoxType = { name = "campaign_state_context_native" position = { x = 40 y = 78 } font = "Arial12_black" text = "DEPORTATION_EDITING_STATE" maxsize = { 470 18 } format = centre }
+		instantTextBoxType = { name = "campaign_culture_slider_label" position = { x = 18 y = 108 } font = "Arial12_black" text = "DEPORTATION_CULTURE_LABEL" maxsize = { 110 18 } format = left }
+		instantTextBoxType = { name = "campaign_daily_slider_label" position = { x = 18 y = 140 } font = "Arial12_black" text = "DEPORTATION_DAILY_LABEL" maxsize = { 110 18 } format = left }
+		instantTextBoxType = { name = "campaign_total_slider_label" position = { x = 18 y = 172 } font = "Arial12_black" text = "DEPORTATION_REMAINING_LABEL" maxsize = { 110 18 } format = left }
+		instantTextBoxType = { name = "campaign_culture_value_native" position = { x = 438 y = 108 } font = "Arial12_black" text = "-" maxsize = { 96 18 } format = right }
+		instantTextBoxType = { name = "campaign_daily_value_native" position = { x = 438 y = 140 } font = "Arial12_black" text = "0" maxsize = { 96 18 } format = right }
+		instantTextBoxType = { name = "campaign_remaining_value_native" position = { x = 438 y = 172 } font = "Arial12_black" text = "0" maxsize = { 96 18 } format = right }
+	}
+	guiButtonType = { name = "manual_pop_transfer_select_native" extends = "popinfomember_popview" position = { x = 725 y = 5 } quadTextureSprite = "GFX_province_transfer_select" tooltip = "MANUAL_POP_TRANSFER_SELECT" }
+	guiButtonType = { name = "manual_pop_transfer_execute_native" extends = "country_pop" position = { x = 735 y = 615 } quadTextureSprite = "GFX_state_transfer_do_transfer_native" tooltip = "MANUAL_POP_TRANSFER_EXECUTE" }
+	instantTextBoxType = { name = "manual_pop_transfer_amount_text_native" extends = "country_pop" position = { x = 715 y = 615 } font = "Arial12_black" text = "0" maxsize = { 90 24 } format = right }
+	scrollbarType = {
+		name = "manual_pop_transfer_amount_native"
+		extends = "country_pop"
+		size = { 160 16 }
+		position = { x = 550 y = 615 }
+		maxValue = 65535
+		stepSize = 1
+		horizontal = 1
+		slider = "manual_pop_transfer_slider"
+		track = "manual_pop_transfer_track"
+		leftbutton = "manual_pop_transfer_left"
+		rightbutton = "manual_pop_transfer_right"
+		guiButtonType = { name = "manual_pop_transfer_slider" quadTextureSprite = "GFX_slider_circle" position = { 0 0 } }
+		guiButtonType = { name = "manual_pop_transfer_track" quadTextureSprite = "GFX_bg_horizontal_slider_280wide" position = { 0 0 } }
+		guiButtonType = { name = "manual_pop_transfer_left" quadTextureSprite = "GFX_slider_left" position = { 0 0 } }
+		guiButtonType = { name = "manual_pop_transfer_right" quadTextureSprite = "GFX_slider_right" position = { 140 0 } }
+	}
+	scrollbarType = {
+		name = "deportation_culture_slider_native"
+		extends = "deportation_campaign_window_native"
+		size = { 300 20 }
+		position = { x = 132 y = 106 }
+		maxValue = 4096
+		stepSize = 1
+		horizontal = 1
+		slider = "slider"
+		track = "track"
+		leftbutton = "left"
+		rightbutton = "right"
+		guiButtonType = { name = "slider" quadTextureSprite = "GFX_deportation_slider" position = { 0 0 } }
+		guiButtonType = { name = "track" quadTextureSprite = "GFX_deportation_track" position = { 0 0 } }
+		guiButtonType = { name = "left" quadTextureSprite = "GFX_deportation_arrow_left" position = { 0 0 } }
+		guiButtonType = { name = "right" quadTextureSprite = "GFX_deportation_arrow_right" position = { 280 0 } }
+	}
+	scrollbarType = {
+		name = "deportation_daily_slider_native"
+		extends = "deportation_campaign_window_native"
+		size = { 300 20 }
+		position = { x = 132 y = 138 }
+		maxValue = 65535
+		stepSize = 25
+		horizontal = 1
+		slider = "slider"
+		track = "track"
+		leftbutton = "left"
+		rightbutton = "right"
+		guiButtonType = { name = "slider" quadTextureSprite = "GFX_deportation_slider" position = { 0 0 } }
+		guiButtonType = { name = "track" quadTextureSprite = "GFX_deportation_track" position = { 0 0 } }
+		guiButtonType = { name = "left" quadTextureSprite = "GFX_deportation_arrow_left" position = { 0 0 } }
+		guiButtonType = { name = "right" quadTextureSprite = "GFX_deportation_arrow_right" position = { 280 0 } }
+	}
+	scrollbarType = {
+		name = "deportation_total_slider_native"
+		extends = "deportation_campaign_window_native"
+		size = { 300 20 }
+		position = { x = 132 y = 170 }
+		maxValue = 65535
+		stepSize = 25
+		horizontal = 1
+		slider = "slider"
+		track = "track"
+		leftbutton = "left"
+		rightbutton = "right"
+		guiButtonType = { name = "slider" quadTextureSprite = "GFX_deportation_slider" position = { 0 0 } }
+		guiButtonType = { name = "track" quadTextureSprite = "GFX_deportation_track" position = { 0 0 } }
+		guiButtonType = { name = "left" quadTextureSprite = "GFX_deportation_arrow_left" position = { 0 0 } }
+		guiButtonType = { name = "right" quadTextureSprite = "GFX_deportation_arrow_right" position = { 280 0 } }
 	}
     
 }

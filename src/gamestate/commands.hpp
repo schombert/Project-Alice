@@ -107,6 +107,13 @@ enum class command_type : uint8_t {
 	pbutton_script = 98,
 	nbutton_script = 99,
 	add_wargoal_to_crisis = 100,
+	set_direct_migration_in = 123,
+	transfer_pop_people = 124,
+	configure_deportation_campaign = 125,
+	select_transfer_province = 126,
+	transfer_selected_provinces = 127,
+	set_transfer_recipient = 128,
+	start_deportation_campaign = 129,
 
 	// network
 	notify_player_ban = 106,
@@ -278,6 +285,36 @@ struct message_data {
 struct state_transfer_data {
 	dcon::nation_id target;
 	dcon::state_definition_id state;
+};
+
+struct pop_transfer_data {
+	dcon::pop_id source_pop;
+	dcon::province_id destination;
+	int32_t amount;
+};
+
+enum class deportation_config_action : uint8_t { toggle_source = 0, toggle_destination = 1, set_culture = 2, set_daily_rate = 3, set_total = 4, stop_all = 5 };
+struct deportation_config_data {
+	dcon::state_definition_id source_state;
+	dcon::province_id province;
+	dcon::culture_id culture;
+	int32_t value;
+	deportation_config_action action;
+};
+struct deportation_start_data {
+	dcon::state_definition_id source_state;
+	dcon::province_id source_province;
+	std::array<dcon::province_id, 64> destinations{};
+	uint8_t destination_count = 0;
+	dcon::culture_id culture;
+	int32_t daily_rate = 0;
+	int32_t total_people = 0;
+};
+struct province_transfer_command_data {
+	dcon::province_id province;
+	dcon::nation_id target;
+	bool select_state;
+	bool clear_selection;
 };
 
 struct call_to_arms_data {
@@ -485,6 +522,10 @@ struct payload {
 		cb_fabrication_data cb_fabrication;
 		message_data message;
 		state_transfer_data state_transfer;
+		pop_transfer_data pop_transfer;
+		deportation_config_data deportation_config;
+		deportation_start_data deportation_start;
+		province_transfer_command_data province_transfer;
 		call_to_arms_data call_to_arms;
 		new_war_data new_war;
 		new_war_goal_data new_war_goal;
@@ -850,6 +891,28 @@ bool can_toggle_select_province(sys::state& state, dcon::nation_id source, dcon:
 
 void toggle_immigrator_province(sys::state& state, dcon::nation_id source, dcon::province_id prov);
 bool can_toggle_immigrator_province(sys::state& state, dcon::nation_id source, dcon::province_id prov);
+void set_direct_migration_in(sys::state& state, dcon::nation_id source, dcon::province_id prov);
+bool can_set_direct_migration_in(sys::state& state, dcon::nation_id source, dcon::province_id prov);
+void execute_set_direct_migration_in(sys::state& state, dcon::nation_id source, dcon::province_id prov);
+void transfer_pop(sys::state& state, dcon::nation_id source, dcon::pop_id pop, dcon::province_id destination, int32_t amount);
+bool can_transfer_pop(sys::state& state, dcon::nation_id source, dcon::pop_id pop, dcon::province_id destination, int32_t amount);
+void execute_transfer_pop(sys::state& state, dcon::nation_id source, dcon::pop_id pop, dcon::province_id destination, int32_t amount);
+void configure_deportation_campaign(sys::state& state, dcon::nation_id source, dcon::state_definition_id source_state, deportation_config_action action, dcon::province_id province = {}, dcon::culture_id culture = {}, int32_t value = 0);
+void stop_deportation_campaigns(sys::state& state, dcon::nation_id source);
+void start_deportation_campaign(sys::state& state, dcon::nation_id source, dcon::state_definition_id source_state, dcon::province_id source_province, std::vector<dcon::province_id> destinations, dcon::culture_id culture, int32_t daily_rate, int32_t total_people);
+bool can_start_deportation_campaign(sys::state& state, dcon::nation_id source, deportation_start_data const& data);
+void execute_start_deportation_campaign(sys::state& state, dcon::nation_id source, deportation_start_data const& data);
+bool can_configure_deportation_campaign(sys::state& state, dcon::nation_id source, dcon::state_definition_id source_state, deportation_config_action action, dcon::province_id province, dcon::culture_id culture, int32_t value);
+void execute_configure_deportation_campaign(sys::state& state, dcon::nation_id source, dcon::state_definition_id source_state, deportation_config_action action, dcon::province_id province, dcon::culture_id culture, int32_t value);
+void select_transfer_province(sys::state& state, dcon::nation_id source, dcon::province_id province, bool select_state = false, bool clear_selection = false);
+bool can_select_transfer_province(sys::state& state, dcon::nation_id source, dcon::province_id province, bool select_state, bool clear_selection);
+void execute_select_transfer_province(sys::state& state, dcon::nation_id source, dcon::province_id province, bool select_state, bool clear_selection);
+void transfer_selected_provinces(sys::state& state, dcon::nation_id source, dcon::nation_id target);
+bool can_transfer_selected_provinces(sys::state& state, dcon::nation_id source, dcon::nation_id target);
+void execute_transfer_selected_provinces(sys::state& state, dcon::nation_id source, dcon::nation_id target);
+void set_transfer_recipient(sys::state& state, dcon::nation_id source, dcon::province_id province);
+bool can_set_transfer_recipient(sys::state& state, dcon::nation_id source, dcon::province_id province);
+void execute_set_transfer_recipient(sys::state& state, dcon::nation_id source, dcon::province_id province);
 
 void chat_message(sys::state& state, dcon::nation_id source, std::string_view body, dcon::nation_id target);
 bool can_chat_message(sys::state& state, dcon::nation_id source, std::string_view body, dcon::nation_id target);

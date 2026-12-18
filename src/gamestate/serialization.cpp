@@ -678,11 +678,35 @@ scenario_size sizeof_scenario_section(sys::state& state) {
 }
 
 uint8_t const* read_save_section(uint8_t const* ptr_in, uint8_t const* section_end, sys::state& state) {
+	state.province_transfer_selections.clear();
+	state.deportation_culture_category = 0;
+	state.deportation_source_state_ui = dcon::state_definition_id{};
+	state.manual_transfer_pop_ui = dcon::pop_id{};
+	state.manual_transfer_destination_ui = dcon::province_id{};
+	state.manual_transfer_amount_ui = 0;
 	// hand-written contribution
 	ptr_in = deserialize(ptr_in, state.unit_names);
 	ptr_in = deserialize(ptr_in, state.unit_names_indices);
 	ptr_in = memcpy_deserialize(ptr_in, state.local_player_nation);
 	ptr_in = memcpy_deserialize(ptr_in, state.current_date);
+	ptr_in = deserialize(ptr_in, state.direct_migration_in_province);
+	{
+		uint32_t count = 0;
+		memcpy(&count, ptr_in, sizeof(count));
+		ptr_in += sizeof(count);
+		state.deportation_campaigns.resize(count);
+		for(auto& campaign : state.deportation_campaigns) {
+			ptr_in = memcpy_deserialize(ptr_in, campaign.owner);
+			ptr_in = memcpy_deserialize(ptr_in, campaign.source_state);
+			ptr_in = deserialize(ptr_in, campaign.source_provinces);
+			ptr_in = deserialize(ptr_in, campaign.destination_provinces);
+			ptr_in = memcpy_deserialize(ptr_in, campaign.culture);
+			ptr_in = memcpy_deserialize(ptr_in, campaign.total_people);
+			ptr_in = memcpy_deserialize(ptr_in, campaign.daily_rate);
+			ptr_in = memcpy_deserialize(ptr_in, campaign.remaining_people);
+			ptr_in = memcpy_deserialize(ptr_in, campaign.active);
+		}
+	}
 	ptr_in = memcpy_deserialize(ptr_in, state.game_seed);
 	ptr_in = memcpy_deserialize(ptr_in, state.crisis_state);
 	ptr_in = deserialize(ptr_in, state.crisis_participants);
@@ -739,6 +763,23 @@ uint8_t* write_save_section(uint8_t* ptr_in, sys::state& state) {
 	ptr_in = serialize(ptr_in, state.unit_names_indices);
 	ptr_in = memcpy_serialize(ptr_in, state.local_player_nation);
 	ptr_in = memcpy_serialize(ptr_in, state.current_date);
+	ptr_in = serialize(ptr_in, state.direct_migration_in_province);
+	{
+		uint32_t count = uint32_t(state.deportation_campaigns.size());
+		memcpy(ptr_in, &count, sizeof(count));
+		ptr_in += sizeof(count);
+		for(auto const& campaign : state.deportation_campaigns) {
+			ptr_in = memcpy_serialize(ptr_in, campaign.owner);
+			ptr_in = memcpy_serialize(ptr_in, campaign.source_state);
+			ptr_in = serialize(ptr_in, campaign.source_provinces);
+			ptr_in = serialize(ptr_in, campaign.destination_provinces);
+			ptr_in = memcpy_serialize(ptr_in, campaign.culture);
+			ptr_in = memcpy_serialize(ptr_in, campaign.total_people);
+			ptr_in = memcpy_serialize(ptr_in, campaign.daily_rate);
+			ptr_in = memcpy_serialize(ptr_in, campaign.remaining_people);
+			ptr_in = memcpy_serialize(ptr_in, campaign.active);
+		}
+	}
 	ptr_in = memcpy_serialize(ptr_in, state.game_seed);
 	ptr_in = memcpy_serialize(ptr_in, state.crisis_state);
 	ptr_in = serialize(ptr_in, state.crisis_participants);
@@ -789,6 +830,15 @@ size_t sizeof_save_section(sys::state& state) {
 	sz += serialize_size(state.unit_names_indices);
 	sz += sizeof(state.local_player_nation);
 	sz += sizeof(state.current_date);
+	sz += serialize_size(state.direct_migration_in_province);
+	sz += sizeof(uint32_t);
+	for(auto const& campaign : state.deportation_campaigns) {
+		sz += sizeof(campaign.owner);
+		sz += sizeof(campaign.source_state);
+		sz += serialize_size(campaign.source_provinces);
+		sz += serialize_size(campaign.destination_provinces);
+		sz += sizeof(campaign.culture) + sizeof(campaign.total_people) + sizeof(campaign.daily_rate) + sizeof(campaign.remaining_people) + sizeof(campaign.active);
+	}
 	sz += sizeof(state.game_seed);
 	sz += sizeof(state.crisis_state);
 	sz += serialize_size(state.crisis_participants);

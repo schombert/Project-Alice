@@ -1,0 +1,980 @@
+# Do not change tags in here without changing every other reference to them.
+# If adding new buildings, make sure they are uniquely named.
+#
+# Order in here matters for selection priority if icons are overlapping,
+# so leave bases on top
+
+#
+# cost = x #==> extra construction cost (added to goods cost estimations)
+# time = x #==> number of days to build.
+#
+# Audax Validator EnableCommentMetadata
+
+
+## LATE GAME FACTORIES ##
+
+	aeroplane_factory = {
+		type = factory
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 100
+			electric_gear = 300
+			steel = 300
+			cement = 300
+		}
+		time = 365
+		visibility = yes
+		onmap = no
+
+		production_type = aeroplane_factory
+		pop_build_factory = yes
+		advanced_factory = yes
+	}
+
+	barrel_factory = {
+		type = factory
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 100
+			electric_gear = 250
+			steel = 250
+			cement = 250
+		}
+
+		time = 365
+		visibility = yes
+		onmap = no
+
+		production_type = barrel_factory
+		pop_build_factory = yes
+		advanced_factory = yes
+	}
+
+	automobile_factory = {
+		type = factory
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 100
+			electric_gear = 100
+			steel = 200
+			cement = 200
+		}
+		time = 365
+		visibility = yes
+		onmap = no
+
+		production_type = automobile_factory
+		pop_build_factory = yes
+		advanced_factory = yes
+	}
+
+	tires_factory = {
+		type = factory
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 150
+			steel = 100
+			cement = 100
+		}
+		time = 90
+		visibility = yes
+		onmap = no
+
+		production_type = tires_factory
+		pop_build_factory = yes
+		advanced_factory = yes
+	}
+
+	plastics_factory = {
+		type = factory
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 150
+			steel = 100
+			cement = 100
+		}
+		time = 90
+		visibility = yes
+		onmap = no
+
+		production_type = plastics_factory
+		pop_build_factory = yes
+		advanced_factory = yes
+	}
+
+	radio_factory = {
+		type = factory
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 100
+			electric_gear = 100
+			steel = 100
+			cement = 100
+		}
+		time = 90
+		visibility = yes
+		onmap = no
+
+		production_type = radio_factory
+		pop_build_factory = yes
+		advanced_factory = yes
+	}
+
+	telephone_factory = {
+		type = factory
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 100
+			electric_gear = 100
+			steel = 100
+			cement = 100
+		}
+		time = 90
+		visibility = yes
+		onmap = no
+
+		production_type = telephone_factory
+		pop_build_factory = yes
+		advanced_factory = yes
+	}
+
+## STRATEGIC FACTORIES ##
+
+	electric_gear_factory = {
+		type = factory
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 150
+			steel = 100
+			cement = 100
+		}
+		time = 90
+		visibility = yes
+		onmap = no
+
+		production_type = electric_gear_factory
+		pop_build_factory = yes
+		#strategic_factory = yes
+		advanced_factory = yes
+	}
+
+	machine_parts_factory = {
+		type = factory
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			#machine_parts = 100
+			coal = 200
+			steel = 400 
+			iron = 300
+			explosives = 4
+			lumber = 100
+			cement = 100
+		}
+		time = 90
+		visibility = yes
+		onmap = no
+
+		production_type = machine_parts_factory
+		pop_build_factory = yes
+		#strategic_factory = yes
+	}
+
+	synthetic_oil_factory = {
+		type = factory
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 150
+			steel = 100
+			cement = 100
+		}
+		time = 180
+		visibility = yes
+		onmap = no
+
+		production_type = synthetic_oil_factory
+		pop_build_factory = yes
+		strategic_factory = yes
+	}
+
+	fuel_refinery = {
+		type = factory
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 100
+			steel = 100
+			cement = 100
+		}
+		time = 180
+		visibility = yes
+		onmap = no
+
+		production_type = fuel_refinery
+		pop_build_factory = yes
+		strategic_factory = yes
+	}
+
+	synthetic_sulphur_factory = {
+		type = factory
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 150
+			steel = 100
+			cement = 100
+		}
+		time = 180
+		visibility = yes
+		onmap = no
+
+		production_type = synthetic_sulphur_factory
+		pop_build_factory = yes
+		strategic_factory = yes
+	}
+
+## NAVAL FACTORIES ##
+
+	steamer_shipyard = {
+		type = factory
+
+		steam = yes
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 100 #halved
+			coal = 200
+			steel = 500 
+			iron = 200
+			explosives = 4
+			lumber = 100
+			cement = 100
+		}
+		time = 180
+		visibility = yes
+		onmap = no
+
+		production_type = steamer_shipyard
+		pop_build_factory = yes
+	}
+
+	clipper_shipyard = {
+		type = factory
+
+		sail = yes
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 50 #halved
+			coal = 150
+			steel = 200
+			iron = 250
+			explosives = 4
+			cement = 100
+		}
+		time = 90
+		visibility = yes
+		onmap = no
+
+		production_type = clipper_shipyard
+		pop_build_factory = yes
+	}
+
+## LUXURY GOODS FACTORIES ##
+
+	luxury_clothes_factory = {
+		type = factory
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 50 #halved
+			coal = 150
+			steel = 200
+			iron = 250
+			explosives = 4
+			cement = 100
+		}
+		time = 180
+		visibility = yes
+		onmap = no
+
+		production_type = luxury_clothes_factory
+		pop_build_factory = yes
+	}
+
+	luxury_furniture_factory = {
+		type = factory
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 50 #halved
+			coal = 150
+			steel = 200
+			iron = 250
+			explosives = 4
+			iron = 100
+			cement = 100
+		}
+		time = 180
+		visibility = yes
+		onmap = no
+
+		production_type = luxury_furniture_factory
+		pop_build_factory = yes
+	}
+
+## MEDIUM FACTORIES ##
+
+	steel_factory = {
+		type = factory
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 50 #halved
+			coal = 250
+			steel = 200
+			iron = 250
+			explosives = 4
+		}
+		time = 90
+		visibility = yes
+		onmap = no
+
+		production_type = steel_factory
+		pop_build_factory = yes
+	}
+
+	artillery_factory = {
+		type = factory
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 50 #halved
+			coal = 150
+			steel = 200
+			iron = 250
+			explosives = 4
+			cement = 100
+		}
+		time = 90
+		visibility = yes
+		onmap = no
+
+		production_type = artillery_factory
+		pop_build_factory = yes
+	}
+
+	small_arms_factory = {
+		type = factory
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			iron = 200
+			coal = 50
+			steel = 150
+			explosives = 4
+			machine_parts = 35 #halved
+			lumber = 100
+			cement = 100
+		}
+		time = 90
+		visibility = yes
+		onmap = no
+
+		production_type = small_arms_factory
+		pop_build_factory = yes
+	}
+
+## COMMON FACTORIES ##
+
+	furniture_factory = {
+		type = factory
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			iron = 200
+			coal = 50
+			steel = 150
+			explosives = 4
+			machine_parts = 35 #halved
+			lumber = 100
+			cement = 100
+		}
+		time = 180
+		visibility = yes
+		onmap = no
+
+		production_type = furniture_factory
+		pop_build_factory = yes
+	}
+
+	paper_mill = {
+		type = factory
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			iron = 200
+			coal = 50
+			steel = 150
+			explosives = 4
+			machine_parts = 35 #halved
+			lumber = 100
+			cement = 100
+		}
+		time = 180
+		visibility = yes
+		onmap = no
+
+		production_type = paper_mill
+		pop_build_factory = yes
+	}
+
+	regular_clothes_factory = {
+		type = factory
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			iron = 200
+			coal = 50
+			steel = 150
+			explosives = 4
+			machine_parts = 35 #halved
+			lumber = 100
+			cement = 100
+		}
+		time = 180
+		visibility = yes
+		onmap = no
+
+		production_type = regular_clothes_factory
+		pop_build_factory = yes
+	}
+
+	explosives_factory = {
+		type = factory
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			iron = 200
+			coal = 50
+			steel = 150
+			explosives = 4
+			machine_parts = 35 #halved
+			lumber = 100
+			cement = 100
+		}
+		time = 180
+		visibility = yes
+		onmap = no
+
+		production_type = explosives_factory
+		pop_build_factory = yes
+	}
+
+## CHEAP FACTORIES ##
+
+	ammunition_factory = {
+		type = factory
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 25 #halved
+			iron = 150
+			steel = 100
+			coal = 50
+			explosives = 2
+			lumber = 130
+			cement = 100
+		}
+		time = 90
+		visibility = yes
+		onmap = no
+
+		production_type = ammunition_factory
+		pop_build_factory = yes
+	}
+
+	canned_food_factory = {
+		type = factory
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 20 #halved
+			coal = 70
+			iron = 200
+			steel = 60
+			cement = 100
+		}
+		time = 90
+		visibility = yes
+		onmap = no
+
+		production_type = canned_food_factory
+		pop_build_factory = yes
+	}
+
+	soap_factory = {
+		type = factory
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 20 #halved
+			coal = 70
+			iron = 200
+			steel = 60
+			cement = 100
+		}
+		time = 90
+		visibility = yes
+		onmap = no
+
+		production_type = soap_factory
+		pop_build_factory = yes
+	}
+
+	pharmaceuticals_factory = {
+		type = factory
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 20 #halved
+			coal = 70
+			iron = 200
+			steel = 60
+			cement = 100
+		}
+		time = 90
+		visibility = yes
+		onmap = no
+
+		production_type = pharmaceuticals_factory
+		pop_build_factory = yes
+	}
+
+	dye_factory = {
+		type = factory
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 20 #halved
+			coal = 60
+			iron = 200
+			steel = 60
+			explosives = 1
+			cement = 100
+		}
+		time = 90
+		visibility = yes
+		onmap = no
+
+		production_type = dye_factory
+		pop_build_factory = yes
+		strategic_factory = yes #Wasn't strategic
+	}
+
+	liquor_distillery = {
+		type = factory
+
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 20 #halved
+			coal = 60
+			iron = 200
+			steel = 60
+			explosives = 1
+			cement = 100
+		}
+		time = 180
+		visibility = yes
+		onmap = no
+
+		default_enabled = yes
+		production_type = liquor_distillery
+		pop_build_factory = yes
+	}
+
+	winery = {
+		type = factory
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 20 #halved
+			coal = 60
+			iron = 200
+			steel = 60
+			explosives = 1
+			cement = 100
+		}
+		time = 180
+		visibility = yes
+		onmap = no
+
+		production_type = winery
+		pop_build_factory = yes
+	}
+
+## BASIC FACTORIES ##
+
+	lumber_mill = {
+		type = factory
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 5 #halved
+			coal = 20
+			steel = 10
+			iron = 120
+			explosives = 1
+			cement = 100
+		}
+		time = 90
+		visibility = yes
+		onmap = no
+
+		production_type = lumber_mill
+		pop_build_factory = yes
+	}
+
+	fabric_factory = {
+		type = factory
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 5 #halved
+			coal = 20
+			steel = 10
+			iron = 120
+			lumber = 30
+			cement = 100
+		}
+		time = 90
+		visibility = yes
+		onmap = no
+
+		production_type = fabric_factory
+		pop_build_factory = yes
+	}
+
+	cement_factory = {
+		type = factory
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 5 #halved
+			coal = 20
+			steel = 10
+			iron = 120
+			lumber = 130
+		}
+		time = 90
+		visibility = yes
+		onmap = no
+
+		production_type = cement_factory
+		pop_build_factory = yes
+	}
+
+	glass_factory = {
+		type = factory
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 10 #halved
+			coal = 30
+			steel = 30
+			iron = 150
+			explosives = 1
+			cement = 100
+		}
+		time = 90
+		visibility = yes
+		onmap = no
+
+		default_enabled = yes
+		production_type = glass_factory
+		pop_build_factory = yes
+	}
+
+	fertilizer_factory = {
+		type = factory
+		on_completion = factory
+		completion_size = 0.2
+		max_level = 399
+		goods_cost =
+		{
+			machine_parts = 50 #halved
+			coal = 150
+			steel = 200
+			iron = 250
+			explosives = 4
+			cement = 100
+		}
+		time = 90
+		visibility = yes
+		onmap = no
+
+		production_type = fertilizer_factory
+		pop_build_factory = yes
+	}
+
+## Military Buildings and Infrastructure ##
+
+	fort = {
+		type = fort
+		goods_cost =
+		{
+			steel = 100
+			lumber = 100
+			cement = 100
+			explosives = 50
+			small_arms = 50
+			artillery = 40
+			ammunition = 10
+		}
+		time = 1080
+		visibility = yes
+		onmap = yes
+		max_level = 6
+		province = yes
+		fort_level = 1
+	}
+
+	naval_base = {
+		type = naval_base
+		# Audax Validator "." Ignore_NEXT
+		cost = 15000
+		goods_cost =
+		{
+			lumber = 100
+			cement = 100
+			steel = 100
+			machine_parts = 1
+		}
+		time = 1080
+		naval_capacity = 1
+		capital = yes
+		onmap = yes
+		port = yes
+		visibility = yes
+		max_level = 6
+		# Audax Validator "." Ignore_NEXT
+		colonial_points = { 30 50 70 90 110 130 } #points at levels 1-6
+		province = yes
+		one_per_state = yes
+		colonial_range = 25
+		local_ship_build = -0.10
+	}
+
+	railroad = {
+		type = infrastructure
+		goods_cost =
+		{
+			lumber = 100
+			cement = 100
+			steel = 100
+		}
+		time = 730
+		visibility = yes
+		onmap = yes
+		max_level = 6
+		province = yes
+
+		infrastructure = 0.16
+		movement_cost = -0.05
+
+		pop_build_factory = yes
+		spawn_railway_track = yes
+	}
+
+	## New TGC buildings
+
+	## University
+	university = {
+		# Audax Validator "." Ignore_NEXT
+		type = university
+		# Audax Validator "." Ignore_NEXT
+		cost = 15000
+		goods_cost =
+		{
+			steel = 30
+			lumber = 90
+			cement = 90
+			paper = 20
+			#dye = 10
+			#glass = 10
+		}
+
+		time = 800
+		visibility = yes
+		onmap = no
+		max_level = 6
+		province = yes
+		# Audax Validator "." Ignore_NEXT
+		one_per_state = yes
+		pop_build_factory = yes
+
+		research_points_modifier = 0.001 
+		#education_efficiency_modifier = 0.01
+	}
+
+	## Bank
+	bank = {
+		# Audax Validator "." Ignore_NEXT
+		type = bank
+		# Audax Validator "." Ignore_NEXT
+		cost = 3000
+		goods_cost =
+		{
+			steel = 5
+			lumber = 30
+			cement = 20
+			paper = 5
+		}
+
+		time = 500
+		visibility = yes
+		onmap = no
+		max_level = 6
+		province = yes
+
+		pop_build_factory = yes
+		local_rgo_output = 0.221		
+		infrastructure = 0.0525
+		
+	}
+
+	## Province Selectors for the Immigration mods
+
+	province_selector = {
+		type = province_selector
+		goods_cost =
+		{
+			steel = 10
+			paper = 10
+			fruit = 10
+		}
+		time = 5
+		visibility = no
+		onmap = no
+		max_level = 2
+		province = yes
+		pop_build_factory = no
+
+		immigrant_push = 1.0
+	}
+
+	immigrator = {
+		type = immigrator
+		goods_cost =
+		{
+			steel = 10
+			paper = 10
+			fruit = 10
+		}
+		time = 5
+		visibility = no
+		onmap = no
+		max_level = 2
+		province = yes
+		pop_build_factory = no
+
+		immigrant_attract = 1.5
+	}

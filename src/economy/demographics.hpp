@@ -300,6 +300,11 @@ void apply_immigration(sys::state& state, uint32_t offset, uint32_t divisions, m
 void remove_size_zero_pops(sys::state& state);
 void remove_small_pops(sys::state& state);
 
+// Move an exact number of people from one pop group to a province. The source
+// and destination ownership checks belong to the synchronized command caller.
+bool transfer_pop_people(sys::state& state, dcon::pop_id source, dcon::province_id destination, int32_t amount);
+void run_deportation_campaigns(sys::state& state);
+
 float get_monthly_pop_increase(sys::state& state, dcon::pop_id);
 int64_t get_monthly_pop_increase(sys::state& state, dcon::nation_id n);
 int64_t get_monthly_pop_increase(sys::state& state, dcon::state_instance_id n);

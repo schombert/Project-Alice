@@ -2143,12 +2143,65 @@ void flag_button::update_tooltip(sys::state& state, int32_t x, int32_t y, text::
 
 void province_script_button::button_action(sys::state& state) noexcept {
 	auto p = retrieve<dcon::province_id>(state, parent);
-	if(p && state.local_player_nation)
-		command::use_province_button(state, state.local_player_nation, base_definition, p);
+	if(p && state.local_player_nation) {
+		auto name = state.to_string_view(state.ui_defs.gui[base_definition].name);
+		if(name == "direct_migration_in_native") {
+			command::set_direct_migration_in(state, state.local_player_nation, p);
+		} else if(name == "province_transfer_toggle_native") {
+			command::select_transfer_province(state, state.local_player_nation, p);
+		} else if(name == "province_transfer_state_toggle_native") {
+			command::select_transfer_province(state, state.local_player_nation, p, true);
+		} else if(name == "province_transfer_recipient_native") {
+			command::set_transfer_recipient(state, state.local_player_nation, p);
+		} else if(name == "province_transfer_clear_native") {
+			command::select_transfer_province(state, state.local_player_nation, {}, false, true);
+		} else if(name == "province_transfer_execute_native") {
+			command::transfer_selected_provinces(state, state.local_player_nation,
+				state.world.province_get_nation_from_province_ownership(p));
+		} else if(name == "manual_pop_transfer_destination_native") {
+			state.manual_transfer_destination_ui = p;
+		} else {
+			command::use_province_button(state, state.local_player_nation, base_definition, p);
+		}
+	}
 }
 void province_script_button::on_update(sys::state& state) noexcept {
 	disabled = false;
 	auto& def = state.ui_defs.gui[base_definition];
+	auto p = retrieve<dcon::province_id>(state, parent);
+	auto name = state.to_string_view(def.name);
+	if(name == "direct_migration_in_native") {
+		disabled = !p || !state.local_player_nation
+			|| !command::can_set_direct_migration_in(state, state.local_player_nation, p);
+		return;
+	}
+	if(name == "manual_pop_transfer_destination_native") {
+		auto owner = p ? state.world.province_get_nation_from_province_ownership(p) : dcon::nation_id{};
+		auto subject = owner ? state.world.nation_get_overlord_as_subject(owner) : dcon::overlord_id{};
+		disabled = !p || !state.local_player_nation || (owner != state.local_player_nation && (!subject || state.world.overlord_get_ruler(subject) != state.local_player_nation));
+		return;
+	}
+	if(name == "province_transfer_toggle_native" || name == "province_transfer_state_toggle_native") {
+		disabled = !p || !state.local_player_nation || !command::can_select_transfer_province(state, state.local_player_nation, p,
+			name == "province_transfer_state_toggle_native", false);
+		return;
+	}
+	if(name == "province_transfer_recipient_native") {
+		disabled = !p || !state.local_player_nation || !command::can_set_transfer_recipient(state, state.local_player_nation, p);
+		return;
+	}
+	if(name == "province_transfer_clear_native") {
+		auto selection = std::find_if(state.province_transfer_selections.begin(), state.province_transfer_selections.end(), [&](auto const& item) {
+			return item.source == state.local_player_nation;
+		});
+		disabled = !state.local_player_nation || selection == state.province_transfer_selections.end() || selection->provinces.empty();
+		return;
+	}
+	if(name == "province_transfer_execute_native") {
+		auto recipient = p ? state.world.province_get_nation_from_province_ownership(p) : dcon::nation_id{};
+		disabled = !state.local_player_nation || !command::can_transfer_selected_provinces(state, state.local_player_nation, recipient);
+		return;
+	}
 	if(def.get_element_type() != ui::element_type::button) {
 		disabled = true;
 		return;
@@ -2157,7 +2210,6 @@ void province_script_button::on_update(sys::state& state) noexcept {
 		disabled = true;
 		return;
 	}
-	auto p = retrieve<dcon::province_id>(state, parent);
 	if(!p) {
 		disabled = true;
 		return;
@@ -2295,7 +2347,14 @@ std::unique_ptr<element_base> make_element_immediate(sys::state& state, dcon::gu
 		res->on_create(state);
 		return res;
 	} else if(def.get_element_type() == ui::element_type::scrollbar) {
-		auto res = std::make_unique<scrollbar>();
+		auto name = state.to_string_view(def.name);
+		std::unique_ptr<scrollbar> res;
+		if(name == "deportation_culture_slider_native" || name == "deportation_daily_slider_native" || name == "deportation_total_slider_native")
+			res = std::make_unique<deportation_scrollbar>(id);
+		else if(name == "manual_pop_transfer_amount_native")
+			res = std::make_unique<manual_pop_transfer_scrollbar>();
+		else
+			res = std::make_unique<scrollbar>();
 		std::memcpy(&(res->base_data), &def, sizeof(ui::element_data));
 		res->on_create(state);
 		return res;
@@ -2308,6 +2367,30 @@ std::unique_ptr<element_base> make_element_immediate(sys::state& state, dcon::gu
 	// TODO: other defaults
 
 	return nullptr;
+}
+
+void manual_pop_transfer_scrollbar::on_update(sys::state& state) noexcept {
+	auto pop = state.manual_transfer_pop_ui;
+	if(!pop || uint32_t(pop.index()) >= state.world.pop_size()) {
+		set_visible(state, false);
+		return;
+	}
+	set_visible(state, true);
+	auto pop_size = std::max(1, int32_t(state.world.pop_get_size(pop)));
+	auto maximum = std::min(pop_size, 65535);
+	change_settings(state, mutable_scrollbar_settings{0, maximum, 0, maximum, true});
+	auto scale = (pop_size + maximum - 1) / maximum;
+	stored_value = std::clamp((state.manual_transfer_amount_ui + scale - 1) / scale, 1, maximum);
+	update_raw_value(state, stored_value);
+}
+
+void manual_pop_transfer_scrollbar::on_value_change(sys::state& state, int32_t value) noexcept {
+	auto pop = state.manual_transfer_pop_ui;
+	if(!pop || uint32_t(pop.index()) >= state.world.pop_size()) return;
+	auto pop_size = std::max(1, int32_t(state.world.pop_get_size(pop)));
+	auto maximum = std::min(pop_size, 65535);
+	auto scale = (pop_size + maximum - 1) / maximum;
+	state.manual_transfer_amount_ui = std::clamp(value * scale, 1, pop_size);
 }
 
 void scrollbar_left::button_action(sys::state& state) noexcept {
@@ -2653,6 +2736,98 @@ message_result scrollbar::get(sys::state& state, Cyto::Any& payload) noexcept {
 		return message_result::unseen;
 	} else {
 		return message_result::unseen;
+	}
+}
+
+void deportation_scrollbar::on_update(sys::state& state) noexcept {
+	auto province = retrieve<dcon::province_id>(state, parent);
+	auto source_state = deportation_active_source_state(state, province);
+	auto campaign = deportation_find_campaign_for_state(state, source_state);
+	auto name = state.to_string_view(state.ui_defs.gui[definition].name);
+	set_visible(state, true);
+	int32_t value = 0;
+	int32_t upper = 65535;
+	if(name == "deportation_culture_slider_native") {
+		auto cultures = deportation_cultures_for_state(state, source_state, state.deportation_culture_category);
+		if(cultures.empty()) {
+			set_visible(state, false);
+			return;
+		}
+		upper = int32_t(cultures.size()) - 1;
+		auto selected = campaign ? std::find(cultures.begin(), cultures.end(), campaign->culture) : cultures.end();
+		value = selected == cultures.end() ? 0 : int32_t(selected - cultures.begin());
+	} else if(name == "deportation_daily_slider_native") {
+		value = campaign ? campaign->daily_rate : 0;
+	} else {
+		value = campaign ? campaign->remaining_people : 0;
+	}
+	change_settings(state, mutable_scrollbar_settings{0, std::max(upper, 1), 0, upper, true});
+	stored_value = value;
+	update_raw_value(state, value);
+}
+
+void deportation_scrollbar::on_value_change(sys::state& state, int32_t value) noexcept {
+	auto province = retrieve<dcon::province_id>(state, parent);
+	if(!state.local_player_nation)
+		return;
+	auto source_state = deportation_active_source_state(state, province);
+	if(!source_state)
+		return;
+	auto name = state.to_string_view(state.ui_defs.gui[definition].name);
+	if(name == "deportation_daily_slider_native") {
+		int32_t clamped = std::max(0, value);
+		if(command::can_configure_deportation_campaign(state, state.local_player_nation, source_state,
+				command::deportation_config_action::set_daily_rate, {}, {}, clamped)) {
+			command::configure_deportation_campaign(state, state.local_player_nation, source_state,
+				command::deportation_config_action::set_daily_rate, {}, {}, clamped);
+		}
+		return;
+	}
+	if(name == "deportation_total_slider_native") {
+		int32_t clamped = std::max(0, value);
+		if(command::can_configure_deportation_campaign(state, state.local_player_nation, source_state,
+				command::deportation_config_action::set_total, {}, {}, clamped)) {
+			command::configure_deportation_campaign(state, state.local_player_nation, source_state,
+				command::deportation_config_action::set_total, {}, {}, clamped);
+		}
+		return;
+	}
+	if(name == "deportation_culture_slider_native") {
+		auto cultures = deportation_cultures_for_state(state, source_state, state.deportation_culture_category);
+		if(value >= 0 && size_t(value) < cultures.size()) {
+			auto culture = cultures[size_t(value)];
+			if(command::can_configure_deportation_campaign(state, state.local_player_nation, source_state,
+					command::deportation_config_action::set_culture, {}, culture, 0)) {
+				command::configure_deportation_campaign(state, state.local_player_nation, source_state,
+					command::deportation_config_action::set_culture, {}, culture, 0);
+			}
+		}
+	}
+}
+
+void deportation_scrollbar::update_tooltip(sys::state& state, int32_t, int32_t, text::columnar_layout& contents) noexcept {
+	auto province = retrieve<dcon::province_id>(state, parent);
+	auto source_state = deportation_active_source_state(state, province);
+	auto campaign = deportation_find_campaign_for_state(state, source_state);
+	auto name = state.to_string_view(state.ui_defs.gui[definition].name);
+	if(name == "deportation_culture_slider_native") {
+		text::add_line(state, contents, "DEPORTATION_CULTURE_TOOLTIP");
+		auto box = text::open_layout_box(contents);
+		if(campaign && campaign->culture)
+			text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, state.world.culture_get_name(campaign->culture)));
+		else
+			text::add_to_layout_box(state, contents, box, std::string_view("-"));
+		text::close_layout_box(contents, box);
+	} else if(name == "deportation_daily_slider_native") {
+		text::add_line(state, contents, "DEPORTATION_DAILY_TOOLTIP");
+		auto box = text::open_layout_box(contents);
+		text::add_to_layout_box(state, contents, box, std::to_string(campaign ? campaign->daily_rate : 0));
+		text::close_layout_box(contents, box);
+	} else {
+		text::add_line(state, contents, "DEPORTATION_REMAINING_TOOLTIP");
+		auto box = text::open_layout_box(contents);
+		text::add_to_layout_box(state, contents, box, std::to_string(campaign ? campaign->remaining_people : 0));
+		text::close_layout_box(contents, box);
 	}
 }
 

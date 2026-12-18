@@ -1,0 +1,200 @@
+# Direct Immigration
+country_event = {
+
+	id = 980000
+	title = "EVTNAME980000"
+	desc = "EVTDESC980000"
+
+	is_triggered_only = yes
+
+	option = {
+		name = "EVTOPTA980000"
+		country_event = 980006 #please explain to me the mechanics im a dummy
+	}
+
+	option = {
+		name = "EVTOPTB980000" #this allows for immigrator screw ups by player to be cleaned up
+		any_owned = {
+			# Audax Validator "." Ignore_NEXT
+			immigrator = -1
+			immigrator = -1
+			immigrator = -1
+		}
+	}
+
+	option = {
+		name = "EVTOPTE980000"
+		clr_country_flag = direct_immigration
+		any_owned = {
+			province_selector = -1
+			province_selector = -1
+			province_selector = -1
+			# Audax Validator "." Ignore_NEXT
+			immigrator = -1
+			immigrator = -1
+			immigrator = -1
+			remove_province_modifier = forced_expulsion
+		}
+		set_variable = { which = has_province_selector value = 0 }
+		all_land_provinces = { #failsafe in case AI builds it
+			province_selector = -1
+			province_selector = -1
+			province_selector = -1
+			immigrator = -1
+			immigrator = -1
+			immigrator = -1
+			remove_province_modifier = forced_expulsion
+		}
+		remove_country_modifier = direct_immigration_program
+	}
+	
+	#option = { #on hold
+	#	name = "Send pop to XZY country"
+	#	badboy = 1
+	#	random_country = {
+	#		limit = {
+	#			exists = yes
+	#			civilized = yes
+	#			vassal_of = THIS
+	#			neighbour = THIS
+	#			NOT = {
+	#			    has_country_flag = accepting_overlord_population
+	#			}
+	#		}
+	#		set_country_flag = accepting_overlord_population
+	#		random_owned = {
+	#		limit = {
+	#			is_capital = yes
+	#		}
+	#		immigrator = 1
+	#	}
+	#	}
+	#	set_country_flag = sending_pops_overseas
+	#}
+
+	option = {
+		name = "EVTOPTF980000"
+	}
+}
+
+#Expulsion consequences
+province_event = {
+	id = 980003
+	title = "EVTNAME980003"
+	desc = "EVTDESC980003"
+	picture = "prov_unrest"
+
+	trigger = {
+		owner = { ai = no 
+		NOT = { check_variable = { which = has_province_selector value = 5 } } 
+		}
+		has_building = province_selector
+		NOT = { has_province_modifier = forced_expulsion }
+	}
+
+	option = {
+		name = "EVTOPTA980003"
+			add_province_modifier = { name = forced_expulsion duration = -1 } #subject to change
+			any_pop = { consciousness = 2 militancy = 3 }
+		owner = { change_variable = { which = has_province_selector value = 1 } }
+	}
+}
+
+# 5-province-limit
+country_event = {
+
+	id = 980004
+	title = "EVTNAME980004"
+	desc = "EVTDESC980004"
+
+	trigger = {
+			check_variable = { which = has_province_selector value = 5 }
+			any_owned_province = {
+				has_building = province_selector
+				NOT = { has_province_modifier = forced_expulsion }
+				}
+		}
+
+	option = {
+		name = "EVTOPTA980004"
+		any_owned = {
+			limit = { has_building = province_selector 
+			NOT = { has_province_modifier = forced_expulsion } }
+			# Audax Validator "." Ignore_NEXT
+			province_selector = -1
+			province_selector = -1
+			province_selector = -1
+			# Audax Validator "." Ignore_NEXT
+		}
+	}
+}
+
+#Immigrator effects
+province_event = {
+	id = 980005
+	title = "EVTNAME980005"
+	desc = "EVTDESC980005"
+	picture = "prov_unrest"
+
+	trigger = {
+		owner = { ai = no }
+		has_building = immigrator
+		NOT = { has_province_modifier = lingering_effects_DI }
+	}
+
+	option = {
+		name = "EVTOPTA980003"
+			add_province_modifier = { name = lingering_effects_DI duration = 1825 } 
+			any_pop = { consciousness = 2 militancy = 1 }
+	}
+}
+
+country_event = {
+
+	id = 980006
+	title = "EVTNAME980006"
+	desc = "EVTDESC980006"
+
+	is_triggered_only = yes
+
+	option = {
+		name = "EVTOPTA980006" #this explains the mechanics to the player once he first enables the direct immigration
+	}
+}
+
+country_event = {
+
+	id = 980007
+	title = "EVTNAME980007"
+	desc = "EVTDESC980007"
+
+	is_triggered_only = yes
+
+	option = {
+		name = "EVTOPTA980007"
+		random_state = {
+							limit = {
+								is_colonial = no
+								NOT = { any_owned_province = { has_province_modifier = nationalist_agitation } }
+								NOT = { any_owned_province = { has_province_modifier = integration_refusal } }
+								NOT = { any_owned_province = { has_province_modifier = national_assimilation_rejection } }
+								NOT = { any_owned_province = { is_core = U01 } }
+								any_owned_province = { is_accepted_culture = no is_core = THIS }
+							}
+							any_owned = { add_province_modifier = { name = national_assimilation_complete duration = 1800 } } #5yr campaign
+							any_pop = {
+								militancy = 2
+							}
+						}
+	add_country_modifier = { name = assimilation_campaign_in_progress duration = 1000 }
+	money = -30000
+	}
+	option = {
+		name = "EVTOPTB980007"
+		country_event = { id = 980007 days = 31 }
+	}
+	
+	option = {
+		name = "EVTOPTC980007"
+	}
+}

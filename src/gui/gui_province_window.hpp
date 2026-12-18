@@ -488,6 +488,254 @@ public:
 	}
 };
 
+struct deportation_campaign_toggle_signal { };
+struct deportation_campaign_open_signal { };
+
+inline dcon::state_definition_id deportation_active_source_state(sys::state& state, dcon::province_id fallback_province) {
+	if(state.deportation_source_state_ui) {
+		auto it = std::find_if(state.deportation_campaigns.begin(), state.deportation_campaigns.end(), [&](auto const& c) {
+			return c.owner == state.local_player_nation && c.source_state == state.deportation_source_state_ui;
+		});
+		if(it != state.deportation_campaigns.end())
+			return it->source_state;
+		return state.deportation_source_state_ui;
+	}
+	if(fallback_province)
+		return state.world.province_get_state_from_abstract_state_membership(fallback_province);
+	return dcon::state_definition_id{};
+}
+
+inline sys::deportation_campaign const* deportation_find_campaign_for_state(sys::state& state, dcon::state_definition_id source_state) {
+	if(!state.local_player_nation || !source_state)
+		return nullptr;
+	auto it = std::find_if(state.deportation_campaigns.begin(), state.deportation_campaigns.end(), [&](auto const& c) {
+		return c.owner == state.local_player_nation && c.source_state == source_state;
+	});
+	return it == state.deportation_campaigns.end() ? nullptr : &*it;
+}
+
+inline std::vector<dcon::culture_id> deportation_cultures_for_state(sys::state& state, dcon::state_definition_id source_state, uint8_t category) {
+	std::vector<dcon::culture_id> result;
+	if(!source_state || !state.local_player_nation)
+		return result;
+	auto campaign = deportation_find_campaign_for_state(state, source_state);
+	std::vector<dcon::culture_id> present;
+	if(campaign && !campaign->source_provinces.empty()) {
+		for(auto source : campaign->source_provinces) {
+			for(auto location : state.world.province_get_pop_location(source)) {
+				auto culture = location.get_pop().get_culture();
+				if(culture && std::find(present.begin(), present.end(), culture) == present.end())
+					present.push_back(culture);
+			}
+		}
+	} else {
+		for(auto source_membership : state.world.state_definition_get_abstract_state_membership(source_state)) {
+			auto source = source_membership.get_province();
+			for(auto location : state.world.province_get_pop_location(source)) {
+				auto culture = location.get_pop().get_culture();
+				if(culture && std::find(present.begin(), present.end(), culture) == present.end())
+					present.push_back(culture);
+			}
+		}
+	}
+	std::sort(present.begin(), present.end(), [](auto a, auto b) { return a.index() < b.index(); });
+	auto primary = state.world.nation_get_primary_culture(state.local_player_nation);
+	for(auto culture : present) {
+		bool is_primary = culture == primary;
+		bool is_accepted = state.world.nation_get_accepted_cultures(state.local_player_nation, culture);
+		if((category == 0 && is_primary) || (category == 1 && is_accepted && !is_primary)
+				|| (category == 2 && !is_primary && !is_accepted))
+			result.push_back(culture);
+	}
+	return result;
+}
+
+class deportation_static_tooltip_icon : public image_element_base {
+public:
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t, int32_t, text::columnar_layout& contents) noexcept override {
+		auto name = state.to_string_view(base_data.name);
+		if(name == "deportation_source_icon_native")
+			text::add_line(state, contents, "DEPORTATION_SELECT_SOURCE");
+		else if(name == "deportation_destination_icon_native")
+			text::add_line(state, contents, "DEPORTATION_SELECT_GOAL");
+	}
+};
+
+class deportation_source_checkbox : public checkbox_button {
+public:
+	bool is_active(sys::state& state) noexcept override {
+		auto p = retrieve<dcon::province_id>(state, parent);
+		if(!p || !state.local_player_nation)
+			return false;
+		auto sd = state.world.province_get_state_from_abstract_state_membership(p);
+		auto campaign = deportation_find_campaign_for_state(state, sd);
+		return campaign && std::find(campaign->source_provinces.begin(), campaign->source_provinces.end(), p) != campaign->source_provinces.end();
+	}
+	void on_update(sys::state& state) noexcept override {
+		auto p = retrieve<dcon::province_id>(state, parent);
+		if(!p || !state.local_player_nation) {
+			disabled = true;
+			return;
+		}
+		auto sd = state.world.province_get_state_from_abstract_state_membership(p);
+		disabled = !command::can_configure_deportation_campaign(state, state.local_player_nation, sd,
+			command::deportation_config_action::toggle_source, p, {}, int32_t(state.deportation_culture_category));
+	}
+	void button_action(sys::state& state) noexcept override {
+		auto p = retrieve<dcon::province_id>(state, parent);
+		if(!p || !state.local_player_nation)
+			return;
+		auto sd = state.world.province_get_state_from_abstract_state_membership(p);
+		if(!command::can_configure_deportation_campaign(state, state.local_player_nation, sd,
+				command::deportation_config_action::toggle_source, p, {}, int32_t(state.deportation_culture_category)))
+			return;
+		bool was_selected = is_active(state);
+		command::configure_deportation_campaign(state, state.local_player_nation, sd,
+			command::deportation_config_action::toggle_source, p, {}, int32_t(state.deportation_culture_category));
+		if(!was_selected) {
+			state.deportation_source_state_ui = sd;
+			for(auto dest : state.deportation_draft_destinations_ui) {
+				if(command::can_configure_deportation_campaign(state, state.local_player_nation, sd,
+						command::deportation_config_action::toggle_destination, dest, {}, 0)) {
+					command::configure_deportation_campaign(state, state.local_player_nation, sd,
+						command::deportation_config_action::toggle_destination, dest, {}, 0);
+				}
+			}
+			state.deportation_draft_destinations_ui.clear();
+			if(state.ui_state.province_window) {
+				Cyto::Any payload = deportation_campaign_open_signal{};
+				state.ui_state.province_window->impl_set(state, payload);
+			}
+		}
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t, int32_t, text::columnar_layout& contents) noexcept override {
+		text::add_line(state, contents, "deportation_source_toggle_native_tooltip");
+		auto p = retrieve<dcon::province_id>(state, parent);
+		if(p) {
+			text::add_line(state, contents, is_active(state) ? "DEPORTATION_SOURCE_SELECTED" : "DEPORTATION_SOURCE_NOT_SELECTED");
+		}
+	}
+};
+
+class deportation_destination_checkbox : public checkbox_button {
+private:
+	dcon::state_definition_id get_target_campaign_state(sys::state& state) const noexcept {
+		if(state.deportation_source_state_ui) {
+			auto campaign = deportation_find_campaign_for_state(state, state.deportation_source_state_ui);
+			if(campaign && !campaign->source_provinces.empty())
+				return campaign->source_state;
+		}
+		for(auto const& c : state.deportation_campaigns) {
+			if(c.owner == state.local_player_nation && !c.source_provinces.empty())
+				return c.source_state;
+		}
+		return dcon::state_definition_id{};
+	}
+public:
+	bool is_active(sys::state& state) noexcept override {
+		auto p = retrieve<dcon::province_id>(state, parent);
+		if(!p || !state.local_player_nation)
+			return false;
+		auto target_state = get_target_campaign_state(state);
+		if(target_state) {
+			auto campaign = deportation_find_campaign_for_state(state, target_state);
+			return campaign && std::find(campaign->destination_provinces.begin(), campaign->destination_provinces.end(), p) != campaign->destination_provinces.end();
+		}
+		return std::find(state.deportation_draft_destinations_ui.begin(), state.deportation_draft_destinations_ui.end(), p) != state.deportation_draft_destinations_ui.end();
+	}
+	void on_update(sys::state& state) noexcept override {
+		auto p = retrieve<dcon::province_id>(state, parent);
+		if(!p || !state.local_player_nation) {
+			disabled = true;
+			return;
+		}
+		auto owner = state.world.province_get_nation_from_province_ownership(p);
+		auto subject = owner ? state.world.nation_get_overlord_as_subject(owner) : dcon::overlord_id{};
+		disabled = owner != state.local_player_nation && (!subject || state.world.overlord_get_ruler(subject) != state.local_player_nation);
+	}
+	void button_action(sys::state& state) noexcept override {
+		auto p = retrieve<dcon::province_id>(state, parent);
+		if(!p || !state.local_player_nation || disabled)
+			return;
+		auto target_state = get_target_campaign_state(state);
+		if(target_state) {
+			if(command::can_configure_deportation_campaign(state, state.local_player_nation, target_state,
+					command::deportation_config_action::toggle_destination, p, {}, 0)) {
+				command::configure_deportation_campaign(state, state.local_player_nation, target_state,
+					command::deportation_config_action::toggle_destination, p, {}, 0);
+			}
+			return;
+		}
+		auto it = std::find(state.deportation_draft_destinations_ui.begin(), state.deportation_draft_destinations_ui.end(), p);
+		if(it != state.deportation_draft_destinations_ui.end())
+			state.deportation_draft_destinations_ui.erase(it);
+		else if(state.deportation_draft_destinations_ui.size() < 64)
+			state.deportation_draft_destinations_ui.push_back(p);
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t, int32_t, text::columnar_layout& contents) noexcept override {
+		text::add_line(state, contents, "deportation_destination_toggle_native_tooltip");
+		auto target_state = get_target_campaign_state(state);
+		if(target_state) {
+			auto box = text::open_layout_box(contents);
+			text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "DEPORTATION_EDITING_STATE") + ": "
+				+ text::produce_simple_string(state, state.world.state_definition_get_name(target_state)));
+			text::close_layout_box(contents, box);
+		} else {
+			text::add_line(state, contents, "DEPORTATION_DRAFT_DESTS_INFO");
+		}
+		text::add_line(state, contents, is_active(state) ? "DEPORTATION_DEST_SELECTED" : "DEPORTATION_DEST_NOT_SELECTED");
+	}
+};
+
+class deportation_campaign_open_button : public button_element_base {
+public:
+	void button_action(sys::state& state) noexcept override {
+		if(state.ui_state.province_window) {
+			Cyto::Any payload = deportation_campaign_toggle_signal{};
+			state.ui_state.province_window->impl_set(state, payload);
+		}
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t, int32_t, text::columnar_layout& contents) noexcept override {
+		text::add_line(state, contents, "DEPORTATION_WINDOW_OPEN");
+	}
+};
+
+class deportation_stop_button : public button_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		disabled = !state.local_player_nation;
+	}
+	void button_action(sys::state& state) noexcept override {
+		if(!state.local_player_nation)
+			return;
+		command::stop_deportation_campaigns(state, state.local_player_nation);
+		state.deportation_draft_destinations_ui.clear();
+		state.deportation_source_state_ui = {};
+		state.deportation_editor_state_ui = {};
+		state.deportation_editor_sources_ui.clear();
+		state.deportation_editor_culture_ui = {};
+		state.deportation_draft_culture_ui = {};
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t, int32_t, text::columnar_layout& contents) noexcept override {
+		text::add_line(state, contents, "DEPORTATION_STOP");
+	}
+};
+
 class province_window_header : public window_element_base {
 private:
 	fixed_pop_type_icon* slave_icon = nullptr;
@@ -540,6 +788,16 @@ public:
 			return make_element_by_type<state_aristocrat_presence_text>(state, id);
 		} else if(name == "liferating") {
 			return make_element_by_type<province_liferating>(state, id);
+		} else if(name == "deportation_campaign_open_native") {
+			return make_element_by_type<deportation_campaign_open_button>(state, id);
+		} else if(name == "deportation_source_icon_native" || name == "deportation_destination_icon_native") {
+			return make_element_by_type<deportation_static_tooltip_icon>(state, id);
+		} else if(name == "deportation_source_toggle_native") {
+			return make_element_by_type<deportation_source_checkbox>(state, id);
+		} else if(name == "deportation_destination_toggle_native") {
+			return make_element_by_type<deportation_destination_checkbox>(state, id);
+		} else if(name == "deportation_stop_native") {
+			return make_element_by_type<deportation_stop_button>(state, id);
 		} else {
 			return nullptr;
 		}
@@ -2615,6 +2873,146 @@ inline table::column<dcon::commodity_id> rgo_saturation = {
 
 struct province_economy_toggle_signal { };
 
+class deportation_campaign_selection_status : public simple_text_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		auto province = retrieve<dcon::province_id>(state, parent);
+		auto source_state = deportation_active_source_state(state, province);
+		auto campaign = deportation_find_campaign_for_state(state, source_state);
+		size_t source_count = campaign ? campaign->source_provinces.size() : 0;
+		size_t dest_count = campaign ? campaign->destination_provinces.size() : state.deportation_draft_destinations_ui.size();
+		bool running = campaign && campaign->active && campaign->owner && campaign->remaining_people > 0 && campaign->daily_rate > 0
+			&& campaign->culture && !campaign->source_provinces.empty() && !campaign->destination_provinces.empty();
+		auto text_line = text::produce_simple_string(state, "DEPORTATION_SOURCES_COUNT") + ": " + std::to_string(source_count)
+			+ " | " + text::produce_simple_string(state, "DEPORTATION_DESTS_COUNT") + ": " + std::to_string(dest_count)
+			+ " | " + text::produce_simple_string(state, running ? "DEPORTATION_STATUS_RUNNING" : "DEPORTATION_STATUS_WAITING");
+		set_text(state, text_line);
+	}
+};
+
+class deportation_slider_value_text : public simple_text_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		auto province = retrieve<dcon::province_id>(state, parent);
+		auto source_state = deportation_active_source_state(state, province);
+		auto campaign = deportation_find_campaign_for_state(state, source_state);
+		auto name = state.to_string_view(base_data.name);
+		if(name == "campaign_daily_value_native") {
+			set_text(state, std::to_string(campaign ? campaign->daily_rate : 0));
+		} else if(name == "campaign_remaining_value_native") {
+			set_text(state, std::to_string(campaign ? campaign->remaining_people : 0));
+		} else {
+			if(campaign && campaign->culture)
+				set_text(state, text::produce_simple_string(state, state.world.culture_get_name(campaign->culture)));
+			else
+				set_text(state, "-");
+		}
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t, int32_t, text::columnar_layout& contents) noexcept override {
+		auto name = state.to_string_view(base_data.name);
+		if(name == "campaign_daily_value_native")
+			text::add_line(state, contents, "DEPORTATION_DAILY_TOOLTIP");
+		else if(name == "campaign_remaining_value_native")
+			text::add_line(state, contents, "DEPORTATION_REMAINING_TOOLTIP");
+		else
+			text::add_line(state, contents, "DEPORTATION_CULTURE_TOOLTIP");
+		auto box = text::open_layout_box(contents);
+		text::add_to_layout_box(state, contents, box, get_text(state));
+		text::close_layout_box(contents, box);
+	}
+};
+
+class deportation_category_button : public button_element_base {
+private:
+	uint8_t get_category(sys::state& state) const noexcept {
+		auto name = state.to_string_view(base_data.name);
+		if(name == "deportation_category_accepted_native")
+			return 1;
+		if(name == "deportation_category_nonaccepted_native")
+			return 2;
+		return 0;
+	}
+public:
+	void on_update(sys::state& state) noexcept override {
+		auto province = retrieve<dcon::province_id>(state, parent);
+		auto source_state = deportation_active_source_state(state, province);
+		auto category = get_category(state);
+		disabled = deportation_cultures_for_state(state, source_state, category).empty();
+	}
+	void button_action(sys::state& state) noexcept override {
+		auto province = retrieve<dcon::province_id>(state, parent);
+		auto source_state = deportation_active_source_state(state, province);
+		auto category = get_category(state);
+		state.deportation_culture_category = category;
+		auto cultures = deportation_cultures_for_state(state, source_state, category);
+		if(!cultures.empty() && state.local_player_nation && source_state
+				&& command::can_configure_deportation_campaign(state, state.local_player_nation, source_state,
+					command::deportation_config_action::set_culture, {}, cultures.front(), 0)) {
+			command::configure_deportation_campaign(state, state.local_player_nation, source_state,
+				command::deportation_config_action::set_culture, {}, cultures.front(), 0);
+		}
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t, int32_t, text::columnar_layout& contents) noexcept override {
+		auto category = get_category(state);
+		if(category == 0)
+			text::add_line(state, contents, "deportation_category_primary_native_tooltip");
+		else if(category == 1)
+			text::add_line(state, contents, "deportation_category_accepted_native_tooltip");
+		else
+			text::add_line(state, contents, "deportation_category_nonaccepted_native_tooltip");
+	}
+};
+
+class deportation_campaign_state_context : public simple_text_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		auto province = retrieve<dcon::province_id>(state, parent);
+		auto source_state = deportation_active_source_state(state, province);
+		if(source_state)
+			set_text(state, text::produce_simple_string(state, "DEPORTATION_EDITING_STATE") + ": "
+				+ text::produce_simple_string(state, state.world.state_definition_get_name(source_state)));
+		else
+			set_text(state, text::produce_simple_string(state, "DEPORTATION_EDITING_STATE") + ": -");
+	}
+};
+
+class deportation_campaign_close_button : public button_element_base {
+public:
+	void button_action(sys::state& state) noexcept override {
+		if(parent)
+			parent->set_visible(state, false);
+	}
+};
+
+class deportation_campaign_window : public window_element_base {
+public:
+	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
+		if(name == "close_button")
+			return make_element_by_type<deportation_campaign_close_button>(state, id);
+		if(name == "campaign_selection_status_native")
+			return make_element_by_type<deportation_campaign_selection_status>(state, id);
+		if(name == "campaign_state_context_native")
+			return make_element_by_type<deportation_campaign_state_context>(state, id);
+		if(name == "campaign_culture_value_native" || name == "campaign_daily_value_native" || name == "campaign_remaining_value_native")
+			return make_element_by_type<deportation_slider_value_text>(state, id);
+		if(name == "deportation_category_primary_native" || name == "deportation_category_accepted_native" || name == "deportation_category_nonaccepted_native")
+			return make_element_by_type<deportation_category_button>(state, id);
+		return nullptr;
+	}
+	message_result get(sys::state& state, Cyto::Any& payload) noexcept override {
+		if(payload.holds_type<dcon::province_id>() && parent) {
+			return parent->impl_get(state, payload);
+		}
+		return message_result::unseen;
+	}
+};
+
 class economy_data_toggle : public button_element_base {
 public:
 	void button_action(sys::state& state) noexcept override {
@@ -2779,6 +3177,7 @@ private:
 	province_window_colony* colony_window = nullptr;
 	province_economy_window* economy_window = nullptr;
 	element_base* nf_win = nullptr;
+	deportation_campaign_window* deportation_window = nullptr;
 
 public:
 	void on_create(sys::state& state) noexcept override {
@@ -2829,6 +3228,11 @@ public:
 			auto ptr = make_element_by_type<province_economy_window>(state, id);
 			economy_window = ptr.get();
 			return ptr;
+		} else if(name == "deportation_campaign_window_native") {
+			auto ptr = make_element_by_type<deportation_campaign_window>(state, id);
+			deportation_window = ptr.get();
+			ptr->set_visible(state, false);
+			return ptr;
 		} else {
 			return nullptr;
 		}
@@ -2857,9 +3261,35 @@ public:
 		return message_result::unseen;
 	}
 
+	message_result set(sys::state& state, Cyto::Any& payload) noexcept override {
+		if(payload.holds_type<deportation_campaign_toggle_signal>() && deportation_window) {
+			bool show = !deportation_window->is_visible();
+			if(show && active_province && !state.deportation_source_state_ui)
+				state.deportation_source_state_ui = state.world.province_get_state_from_abstract_state_membership(active_province);
+			deportation_window->set_visible(state, show);
+			deportation_window->impl_on_update(state);
+			return message_result::consumed;
+		}
+		if(payload.holds_type<deportation_campaign_open_signal>() && deportation_window) {
+			deportation_window->set_visible(state, true);
+			deportation_window->impl_on_update(state);
+			return message_result::consumed;
+		}
+		return message_result::unseen;
+	}
+
 	void set_active_province(sys::state& state, dcon::province_id map_province) {
 		if(bool(map_province)) {
 			active_province = map_province;
+			bool has_pinned_campaign = false;
+			if(state.deportation_source_state_ui) {
+				auto it = std::find_if(state.deportation_campaigns.begin(), state.deportation_campaigns.end(), [&](auto const& c) {
+					return c.owner == state.local_player_nation && c.source_state == state.deportation_source_state_ui && !c.source_provinces.empty();
+				});
+				has_pinned_campaign = it != state.deportation_campaigns.end();
+			}
+			if(!has_pinned_campaign && (!deportation_window || !deportation_window->is_visible()))
+				state.deportation_source_state_ui = state.world.province_get_state_from_abstract_state_membership(map_province);
 			if(!is_visible())
 				set_visible(state, true);
 			else
@@ -2876,8 +3306,19 @@ public:
 		local_buildings_window->impl_on_update(state);
 		colony_window->impl_on_update(state);
 		economy_window->impl_on_update(state);
+		if(deportation_window)
+			deportation_window->impl_on_update(state);
 
 		active_province = state.map_state.get_selected_province();
+		bool has_pinned_campaign = false;
+		if(state.deportation_source_state_ui) {
+			auto it = std::find_if(state.deportation_campaigns.begin(), state.deportation_campaigns.end(), [&](auto const& c) {
+				return c.owner == state.local_player_nation && c.source_state == state.deportation_source_state_ui && !c.source_provinces.empty();
+			});
+			has_pinned_campaign = it != state.deportation_campaigns.end();
+		}
+		if(active_province && !has_pinned_campaign && (!deportation_window || !deportation_window->is_visible()))
+			state.deportation_source_state_ui = state.world.province_get_state_from_abstract_state_membership(active_province);
 
 		//Hide unit builder if not our province
 		auto n = state.world.province_get_nation_from_province_ownership(active_province);

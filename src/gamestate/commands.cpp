@@ -4008,6 +4008,387 @@ void execute_toggle_immigrator_province(sys::state& state, dcon::nation_id sourc
 	sys::toggle_modifier_from_province(state, prov, state.economy_definitions.immigrator_modifier, sys::date{});
 }
 
+void set_direct_migration_in(sys::state& state, dcon::nation_id source, dcon::province_id prov) {
+	payload p;
+	memset(&p, 0, sizeof(payload));
+	p.type = command_type::set_direct_migration_in;
+	p.source = source;
+	p.data.generic_location.prov = prov;
+	add_to_command_queue(state, p);
+}
+bool can_set_direct_migration_in(sys::state& state, dcon::nation_id source, dcon::province_id prov) {
+	return dcon::is_valid_index(source) && dcon::is_valid_index(prov)
+		&& uint32_t(source.index()) < state.world.nation_size() && uint32_t(prov.index()) < state.world.province_size()
+		&& state.world.nation_get_is_player_controlled(source)
+		&& state.world.province_get_nation_from_province_ownership(prov) == source
+		&& state.world.province_get_nation_from_province_control(prov) == source;
+}
+void execute_set_direct_migration_in(sys::state& state, dcon::nation_id source, dcon::province_id prov) {
+	if(!can_set_direct_migration_in(state, source, prov))
+		return;
+	auto index = size_t(source.index());
+	if(state.direct_migration_in_province.size() <= index)
+		state.direct_migration_in_province.resize(index + 1);
+	auto& current = state.direct_migration_in_province[index];
+	current = current == prov ? dcon::province_id{} : prov;
+}
+
+namespace {
+bool is_direct_player_domain(sys::state& state, dcon::nation_id player, dcon::nation_id owner) {
+	if(!player || !owner || !state.world.nation_get_is_player_controlled(player))
+		return false;
+	if(owner == player)
+		return true;
+	auto relationship = state.world.nation_get_overlord_as_subject(owner);
+	return relationship && state.world.overlord_get_ruler(relationship) == player;
+}
+}
+
+void transfer_pop(sys::state& state, dcon::nation_id source, dcon::pop_id pop, dcon::province_id destination, int32_t amount) {
+	payload p;
+	memset(&p, 0, sizeof(payload));
+	p.type = command_type::transfer_pop_people;
+	p.source = source;
+	p.data.pop_transfer.source_pop = pop;
+	p.data.pop_transfer.destination = destination;
+	p.data.pop_transfer.amount = amount;
+	add_to_command_queue(state, p);
+}
+bool can_transfer_pop(sys::state& state, dcon::nation_id source, dcon::pop_id pop, dcon::province_id destination, int32_t amount) {
+	if(!dcon::is_valid_index(source) || !dcon::is_valid_index(pop) || !dcon::is_valid_index(destination) || amount <= 0)
+		return false;
+	if(uint32_t(source.index()) >= state.world.nation_size() || uint32_t(pop.index()) >= state.world.pop_size()
+			|| uint32_t(destination.index()) >= state.world.province_size())
+		return false;
+	auto origin = state.world.pop_get_province_from_pop_location(pop);
+	if(!origin || origin == destination || state.world.pop_get_size(pop) < float(amount))
+		return false;
+	return is_direct_player_domain(state, source, state.world.province_get_nation_from_province_ownership(origin))
+		&& is_direct_player_domain(state, source, state.world.province_get_nation_from_province_ownership(destination));
+}
+void execute_transfer_pop(sys::state& state, dcon::nation_id source, dcon::pop_id pop, dcon::province_id destination, int32_t amount) {
+	if(can_transfer_pop(state, source, pop, destination, amount))
+		demographics::transfer_pop_people(state, pop, destination, amount);
+}
+
+namespace {
+sys::deportation_campaign* find_deportation_campaign(sys::state& state, dcon::nation_id owner, dcon::state_definition_id source_state) {
+	auto it = std::find_if(state.deportation_campaigns.begin(), state.deportation_campaigns.end(), [&](auto const& campaign) {
+		return campaign.owner == owner && campaign.source_state == source_state;
+	});
+	return it == state.deportation_campaigns.end() ? nullptr : &*it;
+}
+}
+
+void configure_deportation_campaign(sys::state& state, dcon::nation_id source, dcon::state_definition_id source_state,
+		deportation_config_action action, dcon::province_id province, dcon::culture_id culture, int32_t value) {
+	payload p;
+	memset(&p, 0, sizeof(payload));
+	p.type = command_type::configure_deportation_campaign;
+	p.source = source;
+	p.data.deportation_config.source_state = source_state;
+	p.data.deportation_config.action = action;
+	p.data.deportation_config.province = province;
+	p.data.deportation_config.culture = culture;
+	p.data.deportation_config.value = value;
+	add_to_command_queue(state, p);
+}
+void stop_deportation_campaigns(sys::state& state, dcon::nation_id source) {
+	payload p;
+	memset(&p, 0, sizeof(payload));
+	p.type = command_type::configure_deportation_campaign;
+	p.source = source;
+	p.data.deportation_config.action = deportation_config_action::stop_all;
+	add_to_command_queue(state, p);
+}
+void start_deportation_campaign(sys::state& state, dcon::nation_id source, dcon::state_definition_id source_state, dcon::province_id source_province,
+		std::vector<dcon::province_id> destinations, dcon::culture_id culture, int32_t daily_rate, int32_t total_people) {
+	if(destinations.empty() || destinations.size() > 64) return;
+	payload p;
+	memset(&p, 0, sizeof(payload));
+	p.type = command_type::start_deportation_campaign;
+	p.source = source;
+	auto& d = p.data.deportation_start;
+	d.source_state = source_state; d.source_province = source_province; d.destination_count = uint8_t(destinations.size());
+	std::copy(destinations.begin(), destinations.end(), d.destinations.begin());
+	d.culture = culture; d.daily_rate = daily_rate; d.total_people = total_people;
+	add_to_command_queue(state, p);
+}
+bool can_configure_deportation_campaign(sys::state& state, dcon::nation_id source, dcon::state_definition_id source_state,
+		deportation_config_action action, dcon::province_id province, dcon::culture_id culture, int32_t value) {
+	if(!dcon::is_valid_index(source) || uint32_t(source.index()) >= state.world.nation_size()
+			|| !state.world.nation_get_is_player_controlled(source))
+		return false;
+	if(action == deportation_config_action::stop_all)
+		return true;
+	if(!dcon::is_valid_index(source_state) || uint32_t(source_state.index()) >= state.world.state_definition_size())
+		return false;
+	auto campaign = find_deportation_campaign(state, source, source_state);
+	if(action == deportation_config_action::toggle_source || action == deportation_config_action::toggle_destination) {
+		if(!dcon::is_valid_index(province) || uint32_t(province.index()) >= state.world.province_size())
+			return false;
+		auto owner = state.world.province_get_nation_from_province_ownership(province);
+		if(!is_direct_player_domain(state, source, owner))
+			return false;
+		if(action == deportation_config_action::toggle_source
+				&& state.world.province_get_state_from_abstract_state_membership(province) != source_state)
+			return false;
+		return true;
+	}
+	if(!campaign && (action == deportation_config_action::set_daily_rate || action == deportation_config_action::set_total || action == deportation_config_action::set_culture))
+		return false;
+	if(action == deportation_config_action::set_daily_rate || action == deportation_config_action::set_total)
+		return value >= 0;
+	if(action == deportation_config_action::set_culture) {
+		if(!dcon::is_valid_index(culture) || uint32_t(culture.index()) >= state.world.culture_size())
+			return false;
+		for(auto source_province : campaign->source_provinces) {
+			if(!dcon::is_valid_index(source_province) || uint32_t(source_province.index()) >= state.world.province_size()
+					|| state.world.province_get_state_from_abstract_state_membership(source_province) != source_state
+					|| !is_direct_player_domain(state, source, state.world.province_get_nation_from_province_ownership(source_province)))
+				continue;
+			for(auto pop : state.world.province_get_pop_location(source_province)) {
+				if(pop.get_pop().get_culture() == culture)
+					return true;
+			}
+		}
+	}
+	return false;
+}
+void execute_configure_deportation_campaign(sys::state& state, dcon::nation_id source, dcon::state_definition_id source_state,
+		deportation_config_action action, dcon::province_id province, dcon::culture_id culture, int32_t value) {
+	if(!can_configure_deportation_campaign(state, source, source_state, action, province, culture, value))
+		return;
+	if(action == deportation_config_action::stop_all) {
+		state.deportation_campaigns.erase(std::remove_if(state.deportation_campaigns.begin(), state.deportation_campaigns.end(), [&](auto const& c) { return c.owner == source; }), state.deportation_campaigns.end());
+		return;
+	}
+	auto campaign = find_deportation_campaign(state, source, source_state);
+	if(!campaign) {
+		state.deportation_campaigns.push_back(sys::deportation_campaign{});
+		campaign = &state.deportation_campaigns.back();
+		campaign->owner = source;
+		campaign->source_state = source_state;
+		campaign->daily_rate = 100;
+		campaign->total_people = 1000;
+		campaign->remaining_people = 1000;
+	}
+	if(action == deportation_config_action::toggle_source || action == deportation_config_action::toggle_destination) {
+		auto& list = action == deportation_config_action::toggle_source ? campaign->source_provinces : campaign->destination_provinces;
+		auto it = std::find(list.begin(), list.end(), province);
+		if(it == list.end())
+			list.push_back(province);
+		else
+			list.erase(it);
+		if(action == deportation_config_action::toggle_source && !campaign->culture && !campaign->source_provinces.empty()) {
+			auto primary = state.world.nation_get_primary_culture(source);
+			dcon::culture_id preferred{};
+			dcon::culture_id fallback{};
+			for(auto source_province : campaign->source_provinces) {
+				if(!dcon::is_valid_index(source_province) || uint32_t(source_province.index()) >= state.world.province_size())
+					continue;
+				for(auto pop : state.world.province_get_pop_location(source_province)) {
+					auto c = pop.get_pop().get_culture().id;
+					if(!c)
+						continue;
+					if(!fallback || c.index() < fallback.index())
+						fallback = c;
+					bool is_primary = c == primary;
+					bool is_accepted = state.world.nation_get_accepted_cultures(source, c);
+					bool matches_cat = (value == 0 && is_primary)
+						|| (value == 1 && is_accepted && !is_primary)
+						|| (value == 2 && !is_primary && !is_accepted);
+					if(matches_cat && (!preferred || c.index() < preferred.index()))
+						preferred = c;
+				}
+			}
+			campaign->culture = preferred ? preferred : fallback;
+		}
+	} else if(action == deportation_config_action::set_culture) {
+		campaign->culture = culture;
+	} else if(action == deportation_config_action::set_daily_rate) {
+		campaign->daily_rate = value;
+	} else if(action == deportation_config_action::set_total) {
+		campaign->total_people = value;
+		campaign->remaining_people = value;
+	}
+	campaign->active = !campaign->source_provinces.empty() && campaign->remaining_people > 0 && campaign->daily_rate > 0;
+}
+
+bool can_start_deportation_campaign(sys::state& state, dcon::nation_id source, deportation_start_data const& d) {
+	if(!source || uint32_t(source.index()) >= state.world.nation_size() || !state.world.nation_get_is_player_controlled(source)
+			|| !d.source_state || uint32_t(d.source_state.index()) >= state.world.state_definition_size()
+			|| !d.source_province || uint32_t(d.source_province.index()) >= state.world.province_size()
+			|| state.world.province_get_state_from_abstract_state_membership(d.source_province) != d.source_state
+			|| d.destination_count == 0 || !d.culture || d.daily_rate <= 0 || d.total_people <= 0
+			|| !is_direct_player_domain(state, source, state.world.province_get_nation_from_province_ownership(d.source_province))) return false;
+	bool found_culture = false;
+	for(auto pop : state.world.province_get_pop_location(d.source_province)) if(pop.get_pop().get_culture() == d.culture) found_culture = true;
+	if(!found_culture) return false;
+	for(uint8_t i = 0; i < d.destination_count; ++i) {
+		auto p = d.destinations[i];
+		if(!p || uint32_t(p.index()) >= state.world.province_size() || !is_direct_player_domain(state, source, state.world.province_get_nation_from_province_ownership(p))) return false;
+	}
+	return true;
+}
+void execute_start_deportation_campaign(sys::state& state, dcon::nation_id source, deportation_start_data const& d) {
+	if(!can_start_deportation_campaign(state, source, d)) return;
+	auto campaign = find_deportation_campaign(state, source, d.source_state);
+	if(!campaign) { state.deportation_campaigns.emplace_back(); campaign = &state.deportation_campaigns.back(); campaign->owner = source; campaign->source_state = d.source_state; }
+	campaign->source_provinces = { d.source_province };
+	campaign->destination_provinces.assign(d.destinations.begin(), d.destinations.begin() + d.destination_count);
+	campaign->culture = d.culture; campaign->daily_rate = d.daily_rate;
+	campaign->total_people = d.total_people; campaign->remaining_people = d.total_people; campaign->active = true;
+}
+
+namespace {
+sys::province_transfer_selection* find_transfer_selection(sys::state& state, dcon::nation_id source) {
+	auto it = std::find_if(state.province_transfer_selections.begin(), state.province_transfer_selections.end(),
+		[&](auto const& selection) { return selection.source == source; });
+	return it == state.province_transfer_selections.end() ? nullptr : &*it;
+}
+}
+
+void select_transfer_province(sys::state& state, dcon::nation_id source, dcon::province_id province, bool select_state, bool clear_selection) {
+	payload p;
+	memset(&p, 0, sizeof(payload));
+	p.type = command_type::select_transfer_province;
+	p.source = source;
+	p.data.province_transfer.province = province;
+	p.data.province_transfer.select_state = select_state;
+	p.data.province_transfer.clear_selection = clear_selection;
+	add_to_command_queue(state, p);
+}
+bool can_select_transfer_province(sys::state& state, dcon::nation_id source, dcon::province_id province, bool select_state, bool clear_selection) {
+	if(!dcon::is_valid_index(source) || uint32_t(source.index()) >= state.world.nation_size() || !state.world.nation_get_is_player_controlled(source))
+		return false;
+	if(clear_selection)
+		return true;
+	if(!dcon::is_valid_index(province) || uint32_t(province.index()) >= state.world.province_size())
+		return false;
+	if(select_state) {
+		auto state_def = state.world.province_get_state_from_abstract_state_membership(province);
+		if(!state_def)
+			return false;
+		for(auto member : state.world.state_definition_get_abstract_state_membership(state_def)) {
+			auto p = member.get_province();
+			auto owner = p.get_province_ownership().get_nation();
+			if(is_direct_player_domain(state, source, owner) && p.get_province_control().get_nation() != owner)
+				return false;
+		}
+		return true;
+	}
+	auto owner = state.world.province_get_nation_from_province_ownership(province);
+	return is_direct_player_domain(state, source, owner)
+		&& state.world.province_get_nation_from_province_control(province) == owner;
+}
+void execute_select_transfer_province(sys::state& state, dcon::nation_id source, dcon::province_id province, bool select_state, bool clear_selection) {
+	if(!can_select_transfer_province(state, source, province, select_state, clear_selection))
+		return;
+	auto selection = find_transfer_selection(state, source);
+	if(!selection) {
+		state.province_transfer_selections.push_back(sys::province_transfer_selection{});
+		selection = &state.province_transfer_selections.back();
+		selection->source = source;
+	}
+	if(clear_selection) {
+		selection->provinces.clear();
+		return;
+	}
+	std::vector<dcon::province_id> provinces;
+	if(select_state) {
+		auto state_def = state.world.province_get_state_from_abstract_state_membership(province);
+		for(auto member : state.world.state_definition_get_abstract_state_membership(state_def)) {
+			auto p = member.get_province().id;
+			auto owner = state.world.province_get_nation_from_province_ownership(p);
+			if(is_direct_player_domain(state, source, owner))
+				provinces.push_back(p);
+		}
+	} else {
+		provinces.push_back(province);
+	}
+	if(select_state) {
+		bool all_selected = std::all_of(provinces.begin(), provinces.end(), [&](auto p) {
+			return std::find(selection->provinces.begin(), selection->provinces.end(), p) != selection->provinces.end();
+		});
+		if(all_selected) {
+			for(auto p : provinces)
+				std::erase(selection->provinces, p);
+		} else {
+			for(auto p : provinces)
+				if(std::find(selection->provinces.begin(), selection->provinces.end(), p) == selection->provinces.end())
+					selection->provinces.push_back(p);
+		}
+	} else {
+		auto it = std::find(selection->provinces.begin(), selection->provinces.end(), province);
+		if(it == selection->provinces.end())
+			selection->provinces.push_back(province);
+		else
+			selection->provinces.erase(it);
+	}
+}
+void transfer_selected_provinces(sys::state& state, dcon::nation_id source, dcon::nation_id target) {
+	payload p;
+	memset(&p, 0, sizeof(payload));
+	p.type = command_type::transfer_selected_provinces;
+	p.source = source;
+	p.data.province_transfer.target = target;
+	add_to_command_queue(state, p);
+}
+void set_transfer_recipient(sys::state& state, dcon::nation_id source, dcon::province_id province) {
+	payload p;
+	memset(&p, 0, sizeof(payload));
+	p.type = command_type::set_transfer_recipient;
+	p.source = source;
+	p.data.province_transfer.province = province;
+	add_to_command_queue(state, p);
+}
+bool can_set_transfer_recipient(sys::state& state, dcon::nation_id source, dcon::province_id province) {
+	return dcon::is_valid_index(source) && uint32_t(source.index()) < state.world.nation_size()
+		&& state.world.nation_get_is_player_controlled(source) && dcon::is_valid_index(province)
+		&& uint32_t(province.index()) < state.world.province_size()
+		&& dcon::is_valid_index(state.world.province_get_nation_from_province_ownership(province));
+}
+void execute_set_transfer_recipient(sys::state& state, dcon::nation_id source, dcon::province_id province) {
+	if(!can_set_transfer_recipient(state, source, province))
+		return;
+	auto selection = find_transfer_selection(state, source);
+	if(!selection) {
+		state.province_transfer_selections.push_back(sys::province_transfer_selection{});
+		selection = &state.province_transfer_selections.back();
+		selection->source = source;
+	}
+	selection->recipient = state.world.province_get_nation_from_province_ownership(province);
+}
+bool can_transfer_selected_provinces(sys::state& state, dcon::nation_id source, dcon::nation_id target) {
+	if(!dcon::is_valid_index(source) || uint32_t(source.index()) >= state.world.nation_size() || !state.world.nation_get_is_player_controlled(source))
+		return false;
+	auto selection = find_transfer_selection(state, source);
+	auto recipient = target ? target : (selection ? selection->recipient : dcon::nation_id{});
+	if(!selection || selection->provinces.empty() || !recipient || !dcon::is_valid_index(recipient)
+			|| uint32_t(recipient.index()) >= state.world.nation_size())
+		return false;
+	for(auto p : selection->provinces) {
+		if(!dcon::is_valid_index(p) || uint32_t(p.index()) >= state.world.province_size())
+			return false;
+		auto owner = state.world.province_get_nation_from_province_ownership(p);
+		if(!is_direct_player_domain(state, source, owner) || state.world.province_get_nation_from_province_control(p) != owner)
+			return false;
+	}
+	return true;
+}
+void execute_transfer_selected_provinces(sys::state& state, dcon::nation_id source, dcon::nation_id target) {
+	if(!can_transfer_selected_provinces(state, source, target))
+		return;
+	auto selection = find_transfer_selection(state, source);
+	if(!target)
+		target = selection->recipient;
+	auto provinces = selection->provinces;
+	for(auto p : provinces)
+		province::change_province_owner(state, p, target);
+	selection->provinces.clear();
+}
+
 void release_subject(sys::state& state, dcon::nation_id source, dcon::nation_id target) {
 	payload p;
 	memset(&p, 0, sizeof(payload));
@@ -5382,6 +5763,22 @@ bool can_perform_command(sys::state& state, payload& c) {
 
 	case command_type::toggle_immigrator_province:
 		return can_toggle_immigrator_province(state, c.source, c.data.generic_location.prov);
+	case command_type::set_direct_migration_in:
+		return can_set_direct_migration_in(state, c.source, c.data.generic_location.prov);
+	case command_type::transfer_pop_people:
+		return can_transfer_pop(state, c.source, c.data.pop_transfer.source_pop, c.data.pop_transfer.destination, c.data.pop_transfer.amount);
+	case command_type::configure_deportation_campaign:
+		return can_configure_deportation_campaign(state, c.source, c.data.deportation_config.source_state, c.data.deportation_config.action,
+			c.data.deportation_config.province, c.data.deportation_config.culture, c.data.deportation_config.value);
+	case command_type::start_deportation_campaign:
+		return can_start_deportation_campaign(state, c.source, c.data.deportation_start);
+	case command_type::select_transfer_province:
+		return can_select_transfer_province(state, c.source, c.data.province_transfer.province,
+			c.data.province_transfer.select_state, c.data.province_transfer.clear_selection);
+	case command_type::transfer_selected_provinces:
+		return can_transfer_selected_provinces(state, c.source, c.data.province_transfer.target);
+	case command_type::set_transfer_recipient:
+		return can_set_transfer_recipient(state, c.source, c.data.province_transfer.province);
 
 	case command_type::state_transfer:
 		return can_state_transfer(state, c.source, c.data.state_transfer.target, c.data.state_transfer.state);
@@ -5739,6 +6136,29 @@ void execute_command(sys::state& state, payload& c) {
 		break;
 	case command_type::toggle_immigrator_province:
 		execute_toggle_immigrator_province(state, c.source, c.data.generic_location.prov);
+		break;
+	case command_type::set_direct_migration_in:
+		execute_set_direct_migration_in(state, c.source, c.data.generic_location.prov);
+		break;
+	case command_type::transfer_pop_people:
+		execute_transfer_pop(state, c.source, c.data.pop_transfer.source_pop, c.data.pop_transfer.destination, c.data.pop_transfer.amount);
+		break;
+	case command_type::configure_deportation_campaign:
+		execute_configure_deportation_campaign(state, c.source, c.data.deportation_config.source_state, c.data.deportation_config.action,
+			c.data.deportation_config.province, c.data.deportation_config.culture, c.data.deportation_config.value);
+		break;
+	case command_type::start_deportation_campaign:
+		execute_start_deportation_campaign(state, c.source, c.data.deportation_start);
+		break;
+	case command_type::select_transfer_province:
+		execute_select_transfer_province(state, c.source, c.data.province_transfer.province,
+			c.data.province_transfer.select_state, c.data.province_transfer.clear_selection);
+		break;
+	case command_type::transfer_selected_provinces:
+		execute_transfer_selected_provinces(state, c.source, c.data.province_transfer.target);
+		break;
+	case command_type::set_transfer_recipient:
+		execute_set_transfer_recipient(state, c.source, c.data.province_transfer.province);
 		break;
 	case command_type::state_transfer:
 		execute_state_transfer(state, c.source, c.data.state_transfer.target, c.data.state_transfer.state);

@@ -2136,11 +2136,53 @@ class show_pop_detail_button : public button_element_base {
 	}
 };
 
+class manual_pop_transfer_select_button : public button_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		auto pop = retrieve<dcon::pop_id>(state, parent);
+		disabled = !pop || !state.local_player_nation;
+		if(!disabled) {
+			auto province = state.world.pop_get_province_from_pop_location(pop);
+			auto owner = state.world.province_get_nation_from_province_ownership(province);
+			auto subject = owner ? state.world.nation_get_overlord_as_subject(owner) : dcon::overlord_id{};
+			disabled = owner != state.local_player_nation && (!subject || state.world.overlord_get_ruler(subject) != state.local_player_nation);
+		}
+	}
+	void button_action(sys::state& state) noexcept override {
+		auto pop = retrieve<dcon::pop_id>(state, parent);
+		if(!pop) return;
+		state.manual_transfer_pop_ui = pop;
+		state.manual_transfer_amount_ui = std::max(1, int32_t(state.world.pop_get_size(pop)));
+	}
+};
+
+class manual_pop_transfer_execute_button : public button_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		disabled = !state.local_player_nation || !command::can_transfer_pop(state, state.local_player_nation,
+			state.manual_transfer_pop_ui, state.manual_transfer_destination_ui, state.manual_transfer_amount_ui);
+	}
+	void button_action(sys::state& state) noexcept override {
+		if(!disabled && state.local_player_nation)
+			command::transfer_pop(state, state.local_player_nation, state.manual_transfer_pop_ui,
+				state.manual_transfer_destination_ui, state.manual_transfer_amount_ui);
+	}
+};
+
+class manual_pop_transfer_amount_text : public simple_text_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		set_text(state, std::to_string(std::max(0, state.manual_transfer_amount_ui)));
+	}
+};
+
 class pop_item : public listbox_row_element_base<dcon::pop_id> {
 public:
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override {
 		if(name == "pops_pop_entry_bg") {
 			return make_element_by_type<show_pop_detail_button>(state, id);
+		} else if(name == "manual_pop_transfer_select_native") {
+			return make_element_by_type<manual_pop_transfer_select_button>(state, id);
 		} else if(name == "pop_size") {
 			return make_element_by_type<pop_size_text>(state, id);
 		} else if(name == "pop_nation") {
@@ -2367,6 +2409,20 @@ private:
 	void update_pop_list(sys::state& state) {
 		country_pop_listbox->row_contents.clear();
 
+		if(std::holds_alternative<dcon::province_id>(filter)) {
+			auto province_id = std::get<dcon::province_id>(filter);
+			if(province_id && uint32_t(province_id.index()) < state.world.province_size()) {
+				auto fat_id = dcon::fatten(state.world, province_id);
+				fat_id.for_each_pop_location_as_province([&](dcon::pop_location_id id) {
+					auto pop_id = state.world.pop_location_get_pop(id);
+					auto type_id = state.world.pop_get_poptype(pop_id);
+					if(pop_filters[dcon::pop_type_id::value_base_t(type_id.id.index())])
+						country_pop_listbox->row_contents.push_back(pop_id);
+				});
+			}
+			return;
+		}
+
 		auto nation_id = std::holds_alternative<dcon::nation_id>(filter) ? std::get<dcon::nation_id>(filter) : state.local_player_nation;
 		std::vector<dcon::state_instance_id> state_list{};
 		for(auto si : state.world.nation_get_state_ownership(nation_id))
@@ -2525,6 +2581,10 @@ private:
 	}
 
 	void populate_left_side_list(sys::state& state) {
+		if(std::holds_alternative<dcon::province_id>(filter)) {
+			left_side_listbox->row_contents.push_back(pop_left_side_data(std::get<dcon::province_id>(filter)));
+			return;
+		}
 		auto nation_id =
 				std::holds_alternative<dcon::nation_id>(filter) ? std::get<dcon::nation_id>(filter) : state.local_player_nation;
 
@@ -2738,6 +2798,10 @@ public:
 			return make_element_by_type<pop_filter_select_button<true>>(state, id);
 		} else if(name == "popfilter_deselect_all") {
 			return make_element_by_type<pop_filter_select_button<false>>(state, id);
+		} else if(name == "manual_pop_transfer_execute_native") {
+			return make_element_by_type<manual_pop_transfer_execute_button>(state, id);
+		} else if(name == "manual_pop_transfer_amount_text_native") {
+			return make_element_by_type<manual_pop_transfer_amount_text>(state, id);
 		} else {
 			return nullptr;
 		}

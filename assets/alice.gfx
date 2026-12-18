@@ -561,4 +561,31 @@ spriteTypes = {
         name = "6-width-header-line"
         texturefile = "assets\\6-width-header-line.png"
     }
+	spriteType = {
+		name = "GFX_direct_migration_in_native"
+		texturefile = "assets\\direct_migration_in.png"
+	}
+	spriteType = {
+		name = "GFX_deportation_source_select"
+		texturefile = "assets\\deportation_source_select.png"
+	}
+	spriteType = {
+		name = "GFX_deportation_target_select"
+		texturefile = "assets\\deportation_target_select.png"
+	}
+	spriteType = { name = "GFX_deportation_panel" texturefile = "assets\\deporation_large_550x260px_panel_for_buttons.tga" }
+	spriteType = { name = "GFX_deportation_culture_primary" texturefile = "assets\\deportation_culture_primary.png" }
+	spriteType = { name = "GFX_deportation_culture_accepted" texturefile = "assets\\deportation_culture_accepted.png" }
+	spriteType = { name = "GFX_deportation_culture_nonaccepted" texturefile = "assets\\deportation_culture_nonaccepted.png" }
+	spriteType = { name = "GFX_deportation_start" texturefile = "assets\\button_standard_200.dds" }
+	spriteType = { name = "GFX_deportation_stop" texturefile = "assets\\slider_stop.tga" }
+	spriteType = { name = "GFX_deportation_slider" texturefile = "assets\\scrollbar_slider.dds" }
+	spriteType = { name = "GFX_deportation_track" texturefile = "assets\\bg_horizontal_slider_280.dds" }
+	spriteType = { name = "GFX_deportation_arrow_left" texturefile = "assets\\slider_left.dds" }
+	spriteType = { name = "GFX_deportation_arrow_right" texturefile = "assets\\slider_right.dds" }
+	spriteType = { name = "GFX_province_transfer_select" texturefile = "assets\\province_transfer_select.png" }
+	spriteType = { name = "GFX_province_transfer_state_select" texturefile = "assets\\province_transfer_state_select.png" }
+	spriteType = { name = "GFX_province_transfer_recipient" texturefile = "assets\\province_transfer_recipient.png" }
+	spriteType = { name = "GFX_province_transfer_clear" texturefile = "assets\\province_transfer_clear.png" }
+	spriteType = { name = "GFX_state_transfer_do_transfer_native" texturefile = "assets\\state_transfer_do_transfer.png" }
 }

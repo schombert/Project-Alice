@@ -4030,6 +4030,7 @@ void state::single_game_tick() {
 			o -= days_in_month;
 		demographics::apply_immigration(*this, o, days_in_month, imbuf);
 	}
+	demographics::run_deportation_campaigns(*this);
 
 	demographics::remove_size_zero_pops(*this);
 

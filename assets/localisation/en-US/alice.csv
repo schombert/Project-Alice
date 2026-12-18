@@ -1,4 +1,15 @@
 support_for_blank;support for $text$
+direct_migration_in_native_tooltip;Set this province as the direct destination for migration into this country. Click again to turn it off.
+deportation_source_toggle_native_tooltip;Add or remove this province from the source list for its state deportation campaign.
+deportation_destination_toggle_native_tooltip;Add or remove this province as a destination for its state deportation campaign.
+deportation_category_primary_native_tooltip;Choose the primary culture for the selected source state's campaign.
+deportation_category_accepted_native_tooltip;Choose an accepted culture for the selected source state's campaign.
+deportation_category_nonaccepted_native_tooltip;Choose another culture found among the selected source provinces.
+province_transfer_toggle_native_tooltip;Select or deselect this province for transfer.
+province_transfer_state_toggle_native_tooltip;Select or deselect all provinces in this state that you or a direct subject owns.
+province_transfer_recipient_native_tooltip;Set the owner of this province as the recipient for the current transfer selection.
+province_transfer_clear_native_tooltip;Clear the current province transfer selection.
+province_transfer_execute_native_tooltip;Transfer all selected provinces to the chosen recipient.
 uh_support_for_blank;upper house support for $text$
 up_to;up to 
 scaled_support; proportional to support of $text$
@@ -1288,3 +1299,30 @@ max_throughput;Max volume
 trade_margin;Profit%
 DIPLO_RUN_CONFERENCE;Run a conference
 crisis_add_wargoal;Add this goal to the conference
+MANUAL_POP_TRANSFER_SELECT;Select this pop group for manual transfer
+MANUAL_POP_TRANSFER_EXECUTE;Transfer the selected amount to the chosen province
+DEPORTATION_WINDOW_OPEN;Open resettlement campaign controls
+DEPORTATION_WINDOW_TITLE;Resettlement campaign
+DEPORTATION_WINDOW_INSTRUCTIONS;Select source or destination provinces on the map, then configure the campaign here.
+DEPORTATION_WINDOW_STATUS;This province selection:
+DEPORTATION_EDITING_STATE;Editing campaign for state
+DEPORTATION_SOURCE_SELECTED;Source selected
+DEPORTATION_SOURCE_NOT_SELECTED;Source not selected
+DEPORTATION_DEST_SELECTED;Destination selected
+DEPORTATION_DEST_NOT_SELECTED;Destination not selected
+DEPORTATION_CULTURE_LABEL;Culture
+DEPORTATION_DAILY_LABEL;People per day
+DEPORTATION_TOTAL_LABEL;Total people
+DEPORTATION_START;START
+DEPORTATION_STOP;Stop all deportation campaigns
+DEPORTATION_SELECT_GOAL;Select destination provinces on the map first
+DEPORTATION_SELECT_SOURCE;Select a source province to configure its campaign
+DEPORTATION_REMAINING_LABEL;Remaining
+DEPORTATION_CULTURE_TOOLTIP;Culture selected for deportation from this state.
+DEPORTATION_DAILY_TOOLTIP;Maximum number of people moved per day.
+DEPORTATION_REMAINING_TOOLTIP;Remaining people to move. Decreases automatically each day as populations relocate.
+DEPORTATION_STATUS_RUNNING;Active
+DEPORTATION_STATUS_WAITING;Waiting
+DEPORTATION_SOURCES_COUNT;Sources
+DEPORTATION_DESTS_COUNT;Destinations
+DEPORTATION_DRAFT_DESTS_INFO;Pending destinations (will apply when you check a source province)

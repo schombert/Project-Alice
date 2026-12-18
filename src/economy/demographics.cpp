@@ -8,6 +8,7 @@
 #include "triggers.hpp"
 #include "ve_scalar_extensions.hpp"
 #include "container_types.hpp"
+#include <limits>
 
 // #define CHECK_LLVM_RESULTS
 
@@ -3252,6 +3253,15 @@ float get_estimated_assimilation(sys::state& state, dcon::pop_id ids) {
 }
 
 namespace impl {
+dcon::province_id get_direct_migration_destination(sys::state& state, dcon::nation_id nation) {
+	if(!nation || size_t(nation.index()) >= state.direct_migration_in_province.size())
+		return dcon::province_id{};
+	auto destination = state.direct_migration_in_province[size_t(nation.index())];
+	if(!destination || state.world.province_get_nation_from_province_ownership(destination) != nation)
+		return dcon::province_id{};
+	return destination;
+}
+
 dcon::province_id get_province_target_in_nation(sys::state& state, dcon::nation_id n, dcon::pop_id p) {
 	/*
 	Destination for internal migration: colonial provinces are not valid targets, nor are non state capital provinces for pop
@@ -3261,6 +3271,8 @@ dcon::province_id get_province_target_in_nation(sys::state& state, dcon::nation_
 	less evenly over those provinces with positive attractiveness in proportion to their attractiveness, or dumped somewhere at
 	random if no provinces are attractive.
 	*/
+	if(auto directed = get_direct_migration_destination(state, n))
+		return directed;
 	auto weights_buffer = state.world.province_make_vectorizable_float_buffer();
 	float total_weight = 0.0f;
 
@@ -3316,6 +3328,8 @@ dcon::province_id get_colonial_province_target_in_nation(sys::state& state, dcon
 	 *migrate outside the same continent. The same trigger seems to be used as internal migration for weighting the colonial
 	 *provinces.
 	 */
+	if(auto directed = get_direct_migration_destination(state, n))
+		return directed;
 	auto weights_buffer = state.world.province_make_vectorizable_float_buffer();
 	float total_weight = 0.0f;
 
@@ -3825,6 +3839,162 @@ dcon::pop_id find_or_make_pop(sys::state& state, dcon::province_id loc, dcon::cu
 	return np;
 }
 } // namespace impl
+
+bool transfer_pop_people(sys::state& state, dcon::pop_id source, dcon::province_id destination, int32_t amount) {
+	if(!dcon::is_valid_index(source) || !dcon::is_valid_index(destination) || amount <= 0)
+		return false;
+	if(uint32_t(source.index()) >= state.world.pop_size() || uint32_t(destination.index()) >= state.world.province_size())
+		return false;
+	auto source_location = state.world.pop_get_province_from_pop_location(source);
+	if(!source_location || source_location == destination || state.world.pop_get_size(source) < float(amount))
+		return false;
+
+	auto culture = state.world.pop_get_culture(source);
+	auto religion = state.world.pop_get_religion(source);
+	auto pop_type = state.world.pop_get_poptype(source);
+	auto source_literacy = pop_demographics::get_literacy(state, source);
+	dcon::pop_id target;
+	for(auto location : state.world.province_get_pop_location(destination)) {
+		auto candidate = location.get_pop();
+		if(candidate.get_culture() == culture && candidate.get_religion() == religion && candidate.get_poptype() == pop_type) {
+			target = candidate.id;
+			break;
+		}
+	}
+	if(!target) {
+		auto created = fatten(state.world, state.world.create_pop());
+		state.world.force_create_pop_location(created, destination);
+		created.set_culture(culture);
+		created.set_religion(religion);
+		created.set_poptype(pop_type);
+		created.set_size(0.0f);
+		auto owner = state.world.province_get_nation_from_province_ownership(destination);
+		created.set_is_primary_or_accepted_culture(owner && (state.world.nation_get_primary_culture(owner) == culture || state.world.nation_get_accepted_cultures(owner, culture)));
+		target = created.id;
+	}
+
+	auto old_target_size = state.world.pop_get_size(target);
+	auto moved = float(amount);
+	state.world.pop_set_size(source, state.world.pop_get_size(source) - moved);
+	state.world.pop_set_size(target, old_target_size + moved);
+	pop_demographics::set_literacy(state, target,
+		old_target_size > 0.0f ? (pop_demographics::get_literacy(state, target) * old_target_size + source_literacy * moved) / (old_target_size + moved) : source_literacy);
+	auto destination_owner = state.world.province_get_nation_from_province_ownership(destination);
+	state.world.pop_set_is_primary_or_accepted_culture(target, destination_owner &&
+		(state.world.nation_get_primary_culture(destination_owner) == culture || state.world.nation_get_accepted_cultures(destination_owner, culture)));
+	return true;
+}
+
+void run_deportation_campaigns(sys::state& state) {
+	struct source_group { dcon::pop_id pop; dcon::province_id province; int32_t available; int32_t quota; };
+	auto in_domain = [&](dcon::nation_id player, dcon::nation_id owner) {
+		if(!owner)
+			return false;
+		if(owner == player)
+			return true;
+		auto subject = state.world.nation_get_overlord_as_subject(owner);
+		return subject && state.world.overlord_get_ruler(subject) == player;
+	};
+
+	for(auto& campaign : state.deportation_campaigns) {
+		if(!campaign.active || !campaign.owner || campaign.remaining_people <= 0 || campaign.daily_rate <= 0 || !campaign.culture
+				|| campaign.source_provinces.empty() || campaign.destination_provinces.empty())
+			continue;
+
+		std::vector<source_group> sources;
+		int64_t available_total = 0;
+		for(auto province : campaign.source_provinces) {
+			if(!dcon::is_valid_index(province) || uint32_t(province.index()) >= state.world.province_size()
+					|| state.world.province_get_state_from_abstract_state_membership(province) != campaign.source_state
+					|| !in_domain(campaign.owner, state.world.province_get_nation_from_province_ownership(province)))
+				continue;
+			for(auto pop_location : state.world.province_get_pop_location(province)) {
+				auto pop = pop_location.get_pop();
+				if(pop.get_culture() != campaign.culture)
+					continue;
+				auto available = int32_t(std::max(0.0f, std::floor(pop.get_size())));
+				if(available <= 0)
+					continue;
+				sources.push_back({ pop.id, province, available, 0 });
+				available_total += available;
+			}
+		}
+		if(available_total <= 0)
+			continue;
+		std::sort(sources.begin(), sources.end(), [](auto const& a, auto const& b) { return a.pop.index() < b.pop.index(); });
+
+		std::vector<dcon::province_id> destinations;
+		for(auto province : campaign.destination_provinces) {
+			if(!dcon::is_valid_index(province) || uint32_t(province.index()) >= state.world.province_size())
+				continue;
+			auto owner = state.world.province_get_nation_from_province_ownership(province);
+			if(!in_domain(campaign.owner, owner))
+				continue;
+			if(auto directed = impl::get_direct_migration_destination(state, owner))
+				province = directed;
+			if(std::find(destinations.begin(), destinations.end(), province) == destinations.end())
+				destinations.push_back(province);
+		}
+		if(destinations.empty())
+			continue;
+
+		auto daily_total = int32_t(std::min<int64_t>({ campaign.daily_rate, campaign.remaining_people, available_total }));
+		if(daily_total <= 0)
+			continue;
+		int32_t allocated = 0;
+		for(auto& source : sources) {
+			source.quota = int32_t((int64_t(daily_total) * source.available) / available_total);
+			allocated += source.quota;
+		}
+		for(auto& source : sources) {
+			if(allocated >= daily_total)
+				break;
+			if(source.quota < source.available) {
+				++source.quota;
+				++allocated;
+			}
+		}
+		int32_t moved_total = 0;
+		std::vector<int32_t> destination_totals(destinations.size(), 0);
+		for(auto const& source : sources) {
+			int32_t left = source.quota;
+			std::vector<size_t> eligible;
+			for(size_t i = 0; i < destinations.size(); ++i)
+				if(destinations[i] != source.province)
+					eligible.push_back(i);
+			while(left > 0 && !eligible.empty()) {
+				auto remaining_before = left;
+				std::stable_sort(eligible.begin(), eligible.end(), [&](size_t a, size_t b) {
+					return destination_totals[a] < destination_totals[b];
+				});
+				auto lowest = destination_totals[eligible.front()];
+				size_t lowest_count = 1;
+				while(lowest_count < eligible.size() && destination_totals[eligible[lowest_count]] == lowest)
+					++lowest_count;
+				auto next = lowest_count < eligible.size() ? destination_totals[eligible[lowest_count]] : std::numeric_limits<int32_t>::max();
+				auto level_capacity = next == std::numeric_limits<int32_t>::max()
+					? int64_t(left)
+					: std::max<int64_t>(1, (int64_t(next) - lowest) * int64_t(lowest_count));
+				auto batch = int32_t(std::min<int64_t>(left, level_capacity));
+				auto each = batch / int32_t(lowest_count);
+				auto remainder = batch % int32_t(lowest_count);
+				for(size_t i = 0; i < lowest_count; ++i) {
+					auto amount = each + (int32_t(i) < remainder ? 1 : 0);
+					if(amount > 0 && transfer_pop_people(state, source.pop, destinations[eligible[i]], amount)) {
+						destination_totals[eligible[i]] += amount;
+						left -= amount;
+						moved_total += amount;
+					}
+				}
+				if(left == remaining_before)
+					break;
+			}
+		}
+		campaign.remaining_people -= moved_total;
+		campaign.total_people = campaign.remaining_people;
+		if(campaign.remaining_people <= 0) campaign.active = false;
+	}
+}
 
 void apply_type_changes(sys::state& state, uint32_t offset, uint32_t divisions, promotion_buffer& pbuf) {
 	execute_staggered_blocks(offset, divisions, std::min(state.world.pop_size(), pbuf.size), [&](auto ids) {

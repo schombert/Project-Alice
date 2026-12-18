@@ -460,6 +460,24 @@ struct player_data { // currently this data is serialized via memcpy, to make su
 	std::array<float, 32> population_record = { 0.0f }; // current day's value = date.value & 31
 };
 
+struct deportation_campaign {
+	dcon::nation_id owner;
+	dcon::state_definition_id source_state;
+	std::vector<dcon::province_id> source_provinces;
+	std::vector<dcon::province_id> destination_provinces;
+	dcon::culture_id culture;
+	int32_t total_people = 0;
+	int32_t daily_rate = 0;
+	int32_t remaining_people = 0;
+	bool active = false;
+};
+
+struct province_transfer_selection {
+	dcon::nation_id source;
+	dcon::nation_id recipient;
+	std::vector<dcon::province_id> provinces;
+};
+
 // the state struct will eventually include (at least pointers to)
 // the state of the sound system, the state of the windowing system,
 // and the game data / state itself
@@ -580,6 +598,25 @@ struct alignas(64) state {
 	network_mode_type network_mode = network_mode_type::single_player;
 	dcon::nation_id local_player_nation;
 	sys::date current_date = sys::date{0};
+	// Per nation direct destination for incoming migration; empty means use normal weighting.
+	std::vector<dcon::province_id> direct_migration_in_province;
+	std::vector<deportation_campaign> deportation_campaigns;
+	std::vector<province_transfer_selection> province_transfer_selections; // transient selection, synchronized by commands
+	uint8_t deportation_culture_category = 0; // client-local GUI choice: primary, accepted, non-accepted
+	dcon::state_definition_id deportation_source_state_ui; // active source state for campaign controls
+	std::vector<dcon::province_id> deportation_draft_destinations_ui; // client-local destination selection before START
+	dcon::culture_id deportation_draft_culture_ui;
+	int32_t deportation_draft_daily_ui = 100;
+	int32_t deportation_draft_total_ui = 1000;
+	dcon::state_definition_id deportation_editor_state_ui;
+	dcon::province_id deportation_editor_source_ui;
+	std::vector<dcon::province_id> deportation_editor_sources_ui;
+	dcon::culture_id deportation_editor_culture_ui;
+	int32_t deportation_editor_daily_ui = 100;
+	int32_t deportation_editor_remaining_ui = 1000;
+	dcon::pop_id manual_transfer_pop_ui; // client-local source pop selected in the population window
+	dcon::province_id manual_transfer_destination_ui; // client-local destination selected on the map
+	int32_t manual_transfer_amount_ui = 0;
 	sys::date ui_date = sys::date{0};
 	uint32_t game_seed = 0; // do *not* alter this value, ever
 	float inflation = 1.0f;

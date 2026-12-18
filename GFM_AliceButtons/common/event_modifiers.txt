@@ -1,0 +1,5324 @@
+##################################################################################################
+# DIRECT MIGRATION
+##################################################################################################
+
+
+direct_migration_out = {
+    icon = 20
+    pop_militancy_modifier = 0.01
+    immigrant_push = 10.0
+}
+
+direct_migration_in = {
+    icon = 19
+    immigrant_attract = 4.0
+    pop_militancy_modifier = 0.01
+	
+}
+
+state_transfer_marked = {
+    icon = 1
+}
+
+##################################################################################################
+
+
+capital_mobilisation = {
+	supply_limit = 1000
+	icon = 17
+}
+
+buffer_state_cooldown = {
+    icon = 5
+}
+
+thosearentyourcores = {
+    icon = 8
+}
+
+strait_control_tile = {
+    icon = 21
+}
+
+recently_lost_war = {
+    icon = 8
+}
+
+grant_cooldown = {
+    icon = 12
+}
+
+gov_legit_in_question = {
+    icon = 4
+}
+
+removed_pm_cd = {
+	icon = 12
+}
+
+half_research_startup = { #DON'T TOUCH THIS WITHOUT TALKING TO ABE AND GETTING APPROVAL, ABE WILL WORK ON THIS SOON
+	research_points_modifier = -0.5
+	icon = 4
+}
+
+lacks_writing_system = {
+    education_efficiency_modifier = -1.0
+	research_points_modifier = -0.25
+    icon = 6
+}
+
+##################################################################################################
+# scriptable and usable for event-system below.
+##################################################################################################
+
+core_when_done = {
+    icon = 17
+}
+
+####
+
+war_propaganda = {
+    war_exhaustion = -0.02
+    badboy = 0.01
+    icon = 15
+}
+
+resistance_to_new_regime = {
+	global_pop_militancy_modifier = 0.01
+	global_pop_consciousness_modifier = 0.01
+	rgo_output = -0.2
+	cb_generation_speed_modifier = -0.3
+	icon = 4
+}
+
+hebrew_revival = {
+	research_points_modifier = 0.1
+	icon = 7
+}
+
+bushiguntai_enacted = {
+	org_regain = -0.1
+    land_organisation = 0.2
+    land_unit_start_experience = 5
+    supply_consumption = -0.05
+    mobilisation_size = -0.01
+    icon = 15
+}
+
+japonisme = {
+	prestige = 0.1
+	icon = 13
+}
+
+japanese_dual_monarchy = {
+	core_pop_consciousness_modifier = -0.03
+	core_pop_militancy_modifier = -0.03
+	icon = 8
+}
+
+seifukuron = {
+	cb_generation_speed_modifier = 0.2
+	icon = 15
+}
+
+ceremonial_emperor = {
+	core_pop_consciousness_modifier = 0.03
+	core_pop_militancy_modifier = 0.05
+	icon = 8
+}
+
+zaibatsu_dominance = {
+	max_tariff = -0.2
+	max_tax = -0.2
+	factory_output = 0.2
+	icon = 17
+}
+
+transisthmian_trade = {
+    local_RGO_output = 0.8
+    local_RGO_throughput = 0.8
+    immigrant_attract = 0.1
+    population_growth = 0.0025
+    farm_rgo_eff = 0.5
+}
+
+sending_embassy = {
+    icon = 19
+}
+
+extra_infamy = {
+    badboy = -0.3
+	cb_generation_speed_modifier = 0.5
+}
+
+lower_infamy_a = {
+    badboy = -0.05
+}
+
+lower_infamy_b = {
+    badboy = -0.1
+}
+
+lower_infamy_c = {
+    badboy = -0.15
+}
+
+lower_infamy_d = {
+    badboy = -0.2
+}
+
+government_propaganda = {
+    literacy_con_impact = -0.20
+    issue_change_speed = -0.20
+    ruling_party_support = 0.2
+    icon = 5
+}
+
+loyal_vassal = {
+    diplomatic_points_modifier = 0.1
+    icon = 5
+}
+
+nationalization_in_progress = {
+    prestige = 0.01
+    icon = 11
+}
+
+santa_ana_rule = {
+    ruling_party_support = 0.1
+    political_reform_desire = -0.05
+    org_regain = -0.05
+    icon = 5
+}
+
+bustamante_rule = {
+    ruling_party_support = -0.1
+    political_reform_desire = 0.05
+    global_pop_consciousness_modifier = 0.1
+    suppression_points_modifier = 2
+    icon = 5
+}
+
+polders = {
+    farm_rgo_size = 0.1
+    farm_rgo_eff = 0.05
+    icon = 13
+}
+
+being_dismantled = {
+    prestige = -0.01
+    badboy = -0.05
+    icon = 6
+}
+
+dismantling_country = {
+    prestige = 0.01
+    diplomatic_points_modifier = -0.01
+    icon = 5
+}
+
+considering_colonial_offer = {
+    diplomatic_points_modifier = -0.01
+    icon = 5
+}
+
+disable_conquest_cb = {
+    icon = 16
+}
+
+colony_to_be_annexed = {
+    prestige = -0.01
+    icon = 5
+}
+
+liman_sanders_mission = {
+    land_organisation = 0.1
+    naval_organisation = 0.05
+    org_regain = 0.05
+}
+
+regency_government = {
+    global_pop_consciousness_modifier = 0.1
+    global_pop_militancy_modifier = 0.05
+    political_reform_desire = 0.25
+    cb_generation_speed_modifier = -0.25
+    influence_modifier = -0.25
+    org_regain = -0.25
+    icon = 8
+}
+
+claimed_africa = {
+    prestige = 0.01
+    icon = 7
+}
+
+whdestroyed = {
+    prestige = -0.1
+    immigrant_attract = -0.5
+    life_rating = -0.1
+    local_RGO_output = -0.5
+    local_artisan_output = -0.5
+    local_factory_output = -0.5
+    local_ruling_party_support = -0.5
+    population_growth = -0.1
+    immigrant_push = 0.5
+}
+
+greytown_shelled = {
+    prestige = -0.1
+    immigrant_attract = -0.5
+    life_rating = -0.1
+    local_RGO_output = -0.5
+    local_artisan_output = -0.5
+    local_factory_output = -0.5
+    local_ruling_party_support = -0.5
+    immigrant_push = 0.5
+}
+
+french_liberal_school = {
+    max_tariff = -0.2
+    administrative_efficiency_modifier = 0.2
+    tax_efficiency = 0.2
+    industry_tech_research_bonus = 0.05
+    commerce_tech_research_bonus = 0.05
+    culture_tech_research_bonus = 0.05
+    #influence_modifier = 0.1
+    icon = 9
+}
+
+smithian_school = {
+    max_tariff = -0.1
+    tax_efficiency = 0.2
+    tariff_efficiency_modifier = 0.1
+    administrative_efficiency_modifier = 0.05
+    icon = 9
+}
+
+no_trade_policy_set = {
+    icon = 9
+}
+
+raging_russia = {
+	global_pop_militancy_modifier = 0.2
+	icon = 2
+}
+
+paralyzed_tsardom = {
+	icon = 6
+}
+
+mercantilism = {
+    min_tariff = 0.2
+    tariff_efficiency_modifier = 0.05
+    icon = 9
+}
+
+economic_nationalism = {
+    min_tariff = 0.2
+    tariff_efficiency_modifier = 0.1
+    industry_tech_research_bonus = 0.05
+    #influence_modifier = -0.1
+    icon = 9
+}
+
+polish_uprising_mobilization = {
+    pop_militancy_modifier = -0.05
+    mobilisation_size = 0.5
+    prestige = -0.02
+    war_exhaustion = -0.1
+    tax_efficiency = 0.25
+    tariff_efficiency_modifier = 0.1
+    icon = 18
+}
+
+credit_risk = {
+    max_loan_modifier = -1
+    icon = 10
+}
+
+unrecognized_country = {
+    max_loan_modifier = -1
+    icon = 10
+}
+
+monthly_payment_made = {
+    tax_efficiency = 0.1
+    icon = 9
+}
+
+total_reform = {
+    education_efficiency_modifier = 0.25
+    administrative_efficiency_modifier = 0.3
+    land_organisation = 0.05
+    land_unit_start_experience = 1
+    mobilisation_size = 0.01
+    icon = 3
+}
+
+relutanct_figher = {
+    mobilisation_size = -2.0
+    icon = 16
+}
+
+native_assimilation_act_policy = {
+    badboy = 0.01
+    icon = 18
+}
+
+native_removal_act_policy = {
+    badboy = 0.02
+    icon = 18
+}
+
+##Disasters
+earthquake_devastation = {
+    local_artisan_output = -0.5
+    local_factory_output = -1
+    local_factory_input = -1
+    local_RGO_output = -0.5
+    life_rating = -0.25
+    immigrant_attract = -0.25
+    immigrant_push = 0.25
+    pop_militancy_modifier = 0.03
+    icon = 18
+}
+
+#SAF modifiers
+open_homesteading = {
+    life_rating = 0.5
+    assimilation_rate = 0.4
+    immigrant_attract = 0.5
+    icon = 11
+}
+
+boer_commandos_modifier = {
+    org_regain = 0.1
+    land_organisation = 0.1
+    mobilization_economy_impact = -0.25
+    land_unit_start_experience = 5
+    supply_consumption = -0.05
+    mobilisation_size = 0.05
+    icon = 15
+}
+
+transvaal_civil_war = {
+    core_pop_militancy_modifier = 0.15
+    global_pop_consciousness_modifier = 0.2
+    rgo_output = -0.1
+    suppression_points_modifier = -0.2
+    icon = 4
+}
+
+opened_frontiers = {
+    global_immigrant_attract = 0.4
+    global_assimilation_rate = 0.1
+    icon = 17
+}
+
+african_exodus = {
+    icon = 20
+}
+
+african_extermination = {
+    icon = 20
+}
+
+native_slaughter = {
+    badboy = 0.01
+    icon = 16
+    non_accepted_pop_consciousness_modifier = 0.2
+    non_accepted_pop_militancy_modifier = 0.2
+}
+
+native_displacement = {
+    badboy = 0.01
+    icon = 16
+    non_accepted_pop_consciousness_modifier = 0.1
+    non_accepted_pop_militancy_modifier = 0.05
+}
+
+native_reintegration = { #From event 6004
+    icon = 15
+    non_accepted_pop_consciousness_modifier = 0.1
+    non_accepted_pop_militancy_modifier = -0.05
+}
+
+mineral_revolution = {
+    icon = 19
+    global_immigrant_attract = 2
+    global_assimilation_rate = 0.1
+}
+
+kruger_reserve = { #For the Kruger Wildlife Preserve Decision
+    icon = 19
+    immigrant_attract = 0.5
+}
+
+access_to_the_sea = { #If Portugal allows port access via event 6033
+    global_immigrant_attract = 0.5
+    import_cost = -0.1
+    icon = 7
+}
+
+diamonds_are_boer = {
+    immigrant_attract = 0.5
+    pop_consciousness_modifier = 0.1
+    icon = 11
+}
+
+#MM Modifiers
+amir_kabir = {
+    research_points_modifier = 0.2
+    global_pop_militancy_modifier = 0.01
+    suppression_points_modifier = -0.5
+    icon = 17
+}
+
+racial_tensions = {
+    life_rating = -0.10
+    immigrant_attract = -0.05
+    pop_militancy_modifier = 0.01
+    pop_consciousness_modifier = 0.01
+}
+
+
+###HPM Modifiers
+armenian_diaspora = {
+    icon = 20
+}
+
+tanzimat_land_reform = {
+    farm_rgo_eff = 0.05
+    icon = 1
+}
+
+mckinley_tariffs = {
+    tariff_efficiency_modifier = 0.15
+    min_tariff = 0.5
+    icon = 15
+}
+
+state_of_emergency_modifier = {
+    war_exhaustion = -0.1
+    global_pop_militancy_modifier = -0.3
+    min_military_spending = 0.25
+    max_social_spending = -0.3
+    min_tariff = 0.2
+    ruling_party_support = -0.25
+    icon = 5
+}
+
+plantation = {
+    farm_rgo_size = 4
+    mine_rgo_size = 4
+    icon = 11
+}
+
+low_density_mine = {
+    mine_rgo_eff = -0.6
+    icon = 11
+}
+
+haussmanns_renovations = {
+    farm_rgo_size = 1
+    immigrant_attract = 0.25
+    icon = 19
+}
+
+warship_commissioned = {
+    icon = 9
+}
+
+international_zone_modifier = {
+    administrative_efficiency_modifier = 0.5
+    tax_efficiency = 0.5
+    research_points_modifier = -1.0
+    education_efficiency_modifier = -0.5
+    mobilisation_size = -4
+    cb_generation_speed_modifier = 2
+    diplomatic_points_modifier = -0.5
+
+    icon = 7
+}
+
+isolationist_foreign_naval_officers = {
+    research_points_on_conquer = -0.25
+    icon = 16
+}
+
+isolationist_foreign_officers = {
+    research_points_on_conquer = -0.25
+    icon = 16
+}
+
+isolationist_foreign_naval_schools = {
+    research_points_on_conquer = -0.25
+    icon = 16
+}
+
+isolationist_foreign_training = {
+    research_points_on_conquer = -0.25
+    icon = 16
+}
+
+preparations_for_war = {
+    badboy = 0.01
+    icon = 16
+}
+
+cultural_resurgence = {
+    assimilation_rate = 1.5
+    immigrant_attract = 0.5
+    pop_militancy_modifier = 0.01
+    icon = 7
+}
+
+chinese_treaty_port = {
+    icon = 5
+}
+
+port_opening_delayed = {
+	pop_militancy_modifier = -0.05
+	icon = 5
+}
+
+negotiating_unequal_treaty = {
+    core_pop_militancy_modifier = 0.01
+    icon = 6
+}
+
+negotiating_treaty = {
+    icon = 5
+}
+
+negotiating_treaty_two = {
+    icon = 5
+}
+
+penal_colony = {
+    local_RGO_throughput = 0.1
+    immigrant_attract = 0.05
+    assimilation_rate = -0.1
+    icon = 20
+}
+
+indian_territory = {
+    immigrant_attract = -0.8
+    local_RGO_output = -0.5
+    pop_consciousness_modifier = 0.1
+    pop_militancy_modifier = -0.20
+    icon = 1
+}
+
+indian_lands = {
+    immigrant_attract = -0.8
+    local_RGO_output = -0.5
+    pop_consciousness_modifier = -0.5
+    pop_militancy_modifier = 0.10
+    assimilation_rate = -1.00
+    local_ruling_party_support = -0.80
+    #goods_demand = -0.50
+    icon = 1
+}
+
+you_are_going_to_the_usa = {
+    global_immigrant_attract = 1
+    icon = 1
+}
+
+you_arent_going_to_the_uk = {
+    global_immigrant_attract = -10
+    icon = 1
+}
+
+reconstruction = {
+    assimilation_rate = 0.20
+    life_rating = -0.1
+    immigrant_attract = 0.05
+    pop_consciousness_modifier = 0.05
+    pop_militancy_modifier = 0.02
+    icon = 17
+}
+
+reconstruction_FSA = {
+    assimilation_rate = 0.20
+    life_rating = -0.1
+    immigrant_attract = 0.05
+    pop_consciousness_modifier = 0.05
+    pop_militancy_modifier = 0.02
+    icon = 17
+}
+
+divided_society = {
+    global_assimilation_rate = -1.0
+    icon = 18
+}
+
+corrupt_army = {
+    land_organisation = -0.05
+    goods_demand = -0.6
+    naval_organisation = -0.05
+    org_regain = -0.05
+    supply_consumption = 0.1
+    icon = 18
+}
+
+fanatic_army = {
+    land_organisation = 0.05
+    war_exhaustion = -1
+    org_regain = 0.10
+    mobilisation_size = 0.15
+    supply_consumption = -0.1
+    prestige = -0.02
+    icon = 15
+}
+
+the_hedeselskab = {
+    farm_rgo_size = 2
+    mine_rgo_size = 2
+    icon = 13
+}
+
+emigration_boom = {
+    immigrant_push = 0.75
+    icon = 18
+}
+
+totalitarian_system = {
+    suppression_points_modifier = 3
+    ruling_party_support = 3
+    literacy_con_impact = -0.5
+    education_efficiency_modifier = 0.05
+    global_pop_consciousness_modifier = -0.15
+    global_pop_militancy_modifier = -0.15
+    issue_change_speed = -3
+    research_points_modifier = -0.1
+    badboy = 0.01
+    icon = 7
+}
+
+political_education = {
+    research_points_modifier = -0.05
+    literacy_con_impact = -0.3
+    education_efficiency_modifier = 0.02
+    icon = 5
+}
+
+cult_of_personality = {
+    ruling_party_support = 2
+    global_pop_consciousness_modifier = -0.05
+    icon = 13
+}
+
+the_terror = {
+    suppression_points_modifier = 2
+    issue_change_speed = -2
+    rgo_output = -0.1
+    factory_output = -0.1
+    badboy = 0.01
+    icon = 18
+}
+
+population_resettlement = {
+    immigrant_attract = 5
+    icon = 19
+}
+
+pearl_season = {
+    local_RGO_output = -0.1
+    icon = 11
+}
+
+sound_dues_toll = {
+    tariff_efficiency_modifier = 0.1
+    min_tariff = 0.05
+    mine_rgo_eff = 0.5
+    supply_consumption = -0.1
+    icon = 11
+}
+
+horse_railway = {
+	mine_rgo_eff = 0.5
+	icon = 11
+}
+
+silver_mine = {
+    local_RGO_output = -0.25
+    icon = 11
+}
+
+peacetime_mobilization = {
+    ruling_party_support = -0.40
+    loan_interest = 1
+    cb_generation_speed_modifier = -0.2
+    war_exhaustion = 0.05
+    prestige = -0.05
+    icon = 6
+}
+
+treaty_port = {
+	immigrant_attract = -1
+    mine_rgo_size = 8
+    farm_rgo_size = 8
+    icon = 11
+}
+
+drained_marsh = {
+    farm_rgo_size = 0.25
+    farm_rgo_eff = 0.2
+    mine_rgo_size = 0.25
+    mine_rgo_eff = 0.2
+    movement_cost = -0.2
+    icon = 19
+}
+
+backed_down_on_promise = {
+    ruling_party_support = -1
+    political_reform_desire = 0.25
+    global_pop_consciousness_modifier = 0.2
+    icon = 6
+}
+
+highlander_raids = {
+    population_growth = -0.003
+    local_RGO_output = -0.5
+    pop_consciousness_modifier = 0.2
+    pop_militancy_modifier = 0.25
+    icon = 18
+}
+
+jewish_farms = {
+    farm_rgo_size = 2
+    icon = 13
+}
+
+monument_under_construction = {
+    icon = 13
+}
+
+recently_built_city = {
+    immigrant_attract = 0.5
+    population_growth = 0.001
+    icon = 11
+}
+
+law_changed_by_force = {
+    diplomatic_points_modifier = -0.01
+    icon = 6
+}
+
+wahhabism_in_nejd = {
+    mobilisation_size = 0.1
+    mobilization_economy_impact = -0.1
+    icon = 5
+}
+
+fundamentalist_sympathies = {
+    pop_militancy_modifier = 0.3
+    local_RGO_throughput = -0.50
+    icon = 20
+}
+
+new_constitution = {
+    literacy_con_impact = -0.5
+    social_reform_desire = -0.1
+    issue_change_speed = -0.5
+    icon = 5
+}
+
+###########
+
+withdrew_from_geneva_convention = {
+    diplomatic_points_modifier = -0.25
+    icon = 6
+}
+
+genocide = {
+    immigrant_attract = -2
+    immigrant_push = 0.25
+    #life_rating = -0.25
+    icon = 20
+}
+
+slave_growth = {
+    icon = 17
+}
+
+catholic_growth = {
+    icon = 17
+}
+
+assegai = {
+    land_defense_modifier = 0.3
+    land_attack_modifier = 0.3
+    land_organisation = 0.3
+    mobilisation_size = 0.15
+    mobilization_economy_impact = -0.7
+    war_exhaustion = -0.05
+    supply_consumption = -0.1
+    icon = 15
+
+}
+
+polish_spirit = {
+    local_ruling_party_support = -0.5
+    local_RGO_output = -0.5
+    local_factory_output = -0.5
+    assimilation_rate = -0.25
+    pop_consciousness_modifier = 0.05
+    pop_militancy_modifier = 0.03
+    icon = 20
+}
+
+francia_utopia = {
+    max_loan_modifier = -1
+    research_points_modifier = -0.6
+    supply_consumption = -0.2
+    land_organisation = -0.2
+    diplomatic_points_modifier = -2.0
+    political_reform_desire = -1.0
+    global_immigrant_attract = -4.0
+    global_pop_militancy_modifier = -0.5
+    global_pop_consciousness_modifier = -0.5
+    min_military_spending = 0.25
+    mobilisation_size = 0.1
+    mobilization_economy_impact = -0.4
+    tax_efficiency = 0.25
+    min_tariff = 0.1
+    icon = 7
+}
+
+solano_lopez_industrialization = {
+    mobilization_economy_impact = -0.4
+    mobilisation_size = 0.1
+    min_military_spending = 0.25
+    factory_owner_cost = -0.25
+    political_reform_desire = -0.4
+    icon = 7
+}
+
+rivera_reforms = {
+    local_ruling_party_support = 1.0
+    pop_militancy_modifier = -0.1
+    pop_consciousness_modifier = -0.2
+    icon = 19
+}
+
+colorado_sympathies = {
+    pop_militancy_modifier = 0.3
+    pop_consciousness_modifier = 0.3
+    local_ruling_party_support = -0.7
+    icon = 18
+}
+
+blanco_sympathies = {
+    pop_militancy_modifier = 0.2
+    pop_consciousness_modifier = 0.1
+    local_ruling_party_support = -0.7
+    icon = 18
+}
+
+north_coalition = {
+    prestige = -0.01
+    mobilisation_size = -0.03
+    org_regain = -0.1
+    icon = 16
+}
+
+the_big_army = {
+    prestige = -0.1
+    mobilisation_size = 0.2
+    land_organisation = 0.2
+    supply_consumption = -0.2
+    org_regain = 0.2
+    icon = 1
+}
+
+caudillo_leaders = {
+    prestige = -0.5
+    tax_efficiency = 0.3
+    mobilisation_size = 0.02
+    supply_consumption = -0.1
+    ruling_party_support = 0.3
+    min_military_spending = 0.25
+    icon = 1
+}
+
+the_big_ben = {
+    local_factory_output = 0.01
+    immigrant_attract = 0.25
+    icon = 5
+}
+
+kra_canal_construction = {
+    icon = 11
+}
+
+suez_canal_construction = {
+    icon = 11
+}
+
+kiel_canal_construction = {
+    icon = 11
+}
+
+panama_canal_construction = {
+    icon = 11
+}
+
+eiffel_tower_construction = {
+    icon = 11
+}
+
+eiffel_torre_construction = {
+    icon = 11
+}
+
+bigben_construction = {
+    icon = 11
+}
+
+urgell_channels_construction = {
+    icon = 11
+}
+
+small_immigration_boom = {
+    global_immigrant_attract = 1
+    icon = 17
+}
+
+land_of_opportunity = {
+    global_immigrant_attract = 4.5
+    icon = 13
+}
+
+swiss_banking = {
+    tax_efficiency = 0.1
+    tariff_efficiency_modifier = 0.15
+    icon = 9
+}
+
+freedom_of_religion = {
+    core_pop_militancy_modifier = -0.01
+    global_pop_consciousness_modifier = 0.01
+    global_immigrant_attract = 0.1
+    icon = 5
+}
+
+foreign_claims = {
+    diplomatic_points_modifier = -0.05
+    icon = 7
+}
+
+##### POLITICAL EVENTS ######
+government_sanitarium = {
+    population_growth = 0.001
+    icon = 19
+}
+
+##### HP's Hand #####
+silver_age = {
+    tax_efficiency = 0.01
+    diplomatic_points_modifier = 0.1
+    research_points_modifier = 0.05
+    icon = 17
+}
+
+pancasila = {
+    assimilation_rate = 0.1
+    core_pop_militancy_modifier = -0.1
+    ruling_party_support = 0.1
+    icon = 5
+}
+
+munich_coin_treaty_enacted = {
+    tax_efficiency = 0.01
+    icon = 5
+}
+
+bazaari_strike = {
+    factory_throughput = -0.25
+    rgo_output = -0.25
+    tax_efficiency = -0.35
+    loan_interest = 0.5
+    pop_militancy_modifier = 0.05
+    pop_consciousness_modifier = 0.05
+    icon = 12
+}
+
+submarine_warfare = {
+    leadership_modifier = 0.1
+    naval_organisation = 0.15
+    navy_tech_research_bonus = 0.1
+    icon = 17
+}
+
+exemplary_troops = {
+    org_regain = 0.05
+    leadership_modifier = 0.05
+    land_organisation = 0.05
+    icon = 15
+}
+
+rancho = {
+    life_rating = 0.25
+    immigrant_attract = 0.75
+    assimilation_rate = -0.5
+    farm_RGO_eff = 0.5
+    icon = 9
+}
+
+reading = {
+    education_efficiency_modifier = 0.05
+    literacy_con_impact = 0.1
+    icon = 5
+}
+
+camillo_cavour = {
+    prestige = 0.01
+    diplomatic_points_modifier = 0.25
+    influence_modifier = 0.15
+    ruling_party_support = 0.25
+    industry_tech_research_bonus = 0.05
+    core_pop_militancy_modifier = -0.01
+    icon = 17
+}
+
+serial_killer = {
+    immigrant_push = 0.05
+    immigrant_attract = -0.05
+    local_ruling_party_support = -0.1
+    pop_militancy_modifier = 0.05
+    icon = 18
+}
+
+##### TECH SCHOOLS ######
+academic_confusion = {
+    research_points_modifier = -0.01
+    prestige = -0.01
+    icon = 6
+}
+
+##### LIBERAL REVOLUTIONS #####
+anti_bourbon_sentiment = {
+    global_pop_militancy_modifier = 0.8
+	global_pop_consciousness_modifier = 0.8
+	ruling_party_support = -0.7
+	political_reform_desire = 1
+    icon = 18
+}
+
+liberal_agitation = {
+    pop_consciousness_modifier = 0.2
+    pop_militancy_modifier = 0.05
+	immigrant_push = 0.5
+    icon = 4
+}
+
+springtime_of_nations = {
+    core_pop_militancy_modifier = 0.25
+    core_pop_consciousness_modifier = 0.1
+    icon = 8
+}
+
+global_liberal_agitation = {
+    global_pop_consciousness_modifier = 0.2
+    global_pop_militancy_modifier = 0.01
+    prestige = -0.03
+    icon = 4
+}
+
+potato_blight = {
+    farm_RGO_eff = -0.5
+    pop_militancy_modifier = 0.05
+    pop_consciousness_modifier = 0.1
+    immigrant_push = 0.25
+    population_growth = -0.001
+    icon = 20
+}
+
+potatoes_introduced = {
+    farm_RGO_eff = 0.15
+	farm_RGO_size = 0.2
+    pop_militancy_modifier = 0.05
+    pop_consciousness_modifier = 0.05
+    icon = 20
+}
+
+anti_jacobin_tract = {
+    core_pop_consciousness_modifier = -0.25
+    core_pop_militancy_modifier = 0.02
+    icon = 3
+}
+
+cholera_epidemic_small = {
+    population_growth = -0.001
+    icon = 20
+}
+
+cholera_epidemic_big = {
+    population_growth = -0.002
+    icon = 20
+}
+
+rinderpest_epizootic_small = {
+    population_growth = -0.003
+    icon = 20
+}
+
+rinderpest_epizootic_big = {
+    population_growth = -0.006
+    icon = 20
+}
+
+conservative_reaction = {
+    pop_consciousness_modifier = 0.01
+    icon = 4
+}
+
+liberal_reaction = {
+    pop_consciousness_modifier = 0.01
+    icon = 4
+}
+
+national_tragedy = {
+    pop_consciousness_modifier = 0.01
+    icon = 15
+}
+
+##### CIVILIZATION AND GUNBOATS #####
+missionary_activity = {
+    research_points_modifier = 0.05
+    education_efficiency_modifier = 0.025
+    global_pop_militancy_modifier = 0.02
+    icon = 13
+}
+
+western_influences = {
+    global_pop_militancy_modifier = 0.1
+    global_pop_consciousness_modifier = 0.1
+    research_points_modifier = 0.2
+    icon = 10
+}
+
+uncivilized_isolationism = {
+    #goods_demand = -0.1
+    research_points_on_conquer = -1
+    core_pop_consciousness_modifier = -0.1
+    core_pop_militancy_modifier = -0.1
+    research_points_modifier = -0.3
+    cb_generation_speed_modifier = -0.25
+    min_tariff = 0.2
+    prestige = -0.01
+    icon = 10
+}
+
+japanese_government_advisors = {
+	research_points_modifier = 0.05
+	land_attack_modifier = 0.5
+    land_defense_modifier = 0.5
+	icon = 17
+}
+
+western_presence = {
+    pop_consciousness_modifier = 0.1
+    pop_militancy_modifier = 0.05
+    research_points_modifier = 0.02
+    icon = 9
+}
+
+foreign_smugglers = {
+    #poor_life_needs = -0.05
+    #middle_life_needs = -0.05
+    #rich_life_needs = -0.05
+    pop_militancy_modifier = 0.05
+    icon = 12
+}
+
+foreign_trading_post = {
+    pop_militancy_modifier = 0.05
+	local_RGO_output = 0.1
+	local_ship_build = 0.1
+	local_repair = 0.1
+    icon = 11
+}
+
+silk_famine = {
+    farm_rgo_eff = -0.5
+    pop_militancy_modifier = 0.05
+    icon = 14
+}
+
+naval_school = {
+    navy_tech_research_bonus = 0.05
+    leadership_modifier = 0.01
+    icon = 17
+}
+
+aviation_school = {
+    army_tech_research_bonus = 0.1
+    leadership_modifier = 0.03
+    icon = 17
+}
+
+murwik_school = {
+    navy_tech_research_bonus = 0.1
+    leadership_modifier = 0.03
+    icon = 17
+}
+
+trade_restrictions = {
+    poor_life_needs = 0.05
+    middle_life_needs = 0.05
+    rich_life_needs = 0.05
+    pop_consciousness_modifier = -0.1
+    icon = 10
+}
+
+colonial_dry_spell = {
+    pop_militancy_modifier = 0.05
+    farm_RGO_eff = -0.20
+    icon = 14
+}
+
+colonial_exploitation = {
+    farm_rgo_eff = 0.1
+    mine_rgo_eff = 0.1
+    icon = 18
+}
+
+colonial_museum_of_natural_history = {
+    research_points_modifier = 0.02
+    prestige = 0.01
+    icon = 3
+}
+
+colonial_mismanagement = {
+    pop_militancy_modifier = -0.02
+    farm_rgo_eff = -0.5
+    mine_rgo_eff = -0.5
+    icon = 2
+}
+
+colonial_recruitment = {
+    immigrant_attract = 1        #100%
+    life_rating = 0.1
+    population_growth = 0.01
+    assimilation_rate = 0.25
+    icon = 9
+}
+
+small_baby_boom = {
+    population_growth = 0.001
+    icon = 19
+}
+
+baby_boom = {
+    population_growth = 0.005
+    icon = 19
+}
+
+global_baby_boom = {
+    global_population_growth = 0.006
+    icon = 17
+}
+
+global_baby_boom_small = {
+    global_population_growth = 0.002
+    icon = 17
+}
+
+loyal_askaris = {
+    pop_militancy_modifier = -0.05
+    pop_consciousness_modifier = -0.05
+    prestige = 0.01
+    icon = 17
+}
+
+muhammad_alis_reforms = {
+    land_organisation = 0.25
+	org_regain = 0.2
+    mobilisation_size = 0.05
+    war_exhaustion = -0.2
+    tax_efficiency = 0.05
+    mobilization_economy_impact = -0.25
+    max_loan_modifier = 0.2
+	land_unit_start_experience = 5
+	leadership_modifier = 1
+    icon = 5
+}
+
+mamluks_purged = {
+	tax_efficiency = -0.15
+	administrative_efficiency_modifier = -0.15
+	global_pop_consciousness_modifier = 0.1
+    global_pop_militancy_modifier = 0.05
+}
+
+ismail_pasha_reforms = {
+    loan_interest = 0.25
+    max_loan_modifier = 0.25
+    education_efficiency_modifier = 0.05
+    global_pop_consciousness_modifier = 0.02
+    supply_consumption = 0.15
+    min_military_spending = 0.25
+    icon = 5
+}
+
+##### SUFFRAGETTE MOVEMENTS #####
+#number_of_voters = 1.0
+female_suffrage = {
+    poor_vote = 0.05
+    middle_vote = 0.02
+    rich_vote = -0.01
+    core_pop_militancy_modifier = -0.02
+    global_immigrant_attract = 0.05
+    icon = 7
+}
+
+##### SOCIALISM AND FACISM #####
+
+labor_union = {
+    pop_consciousness_modifier = 0.05
+    local_RGO_throughput = 0.05
+    icon = 4
+}
+
+militant_trade_union = {
+    pop_militancy_modifier = 0.03
+    pop_consciousness_modifier = 0.1
+    local_factory_throughput = -0.25
+    local_RGO_throughput = -0.05
+    icon = 4
+}
+
+worker_union = {
+    pop_consciousness_modifier = 0.1
+    farm_rgo_eff = -0.05
+    mine_rgo_eff = -0.05
+    icon = 4
+}
+
+strike_solution = {
+    local_RGO_throughput = 0.25
+    icon = 3
+}
+
+province_strike = {
+    pop_militancy_modifier = 0.1
+    local_RGO_throughput = -0.25
+    local_factory_throughput = -0.25
+    icon = 4
+}
+
+may_day = {
+    local_RGO_throughput = -0.1
+    pop_militancy_modifier = -0.2
+    icon = 4
+}
+
+black_shirts = {
+    pop_militancy_modifier = 0.2
+    icon = 18
+}
+
+free_corps = {
+    pop_militancy_modifier = 0.2
+    icon = 18
+}
+
+the_massacre = {
+    pop_militancy_modifier = 0.4
+    population_growth = -0.01
+    icon = 18
+}
+
+fascist_welfare = {
+    population_growth = 0.001
+    pop_militancy_modifier = -0.05
+    icon = 12
+}
+
+beer_hall_putsch = {
+    population_growth = -0.001
+    pop_militancy_modifier = 0.2
+    icon = 18
+}
+
+##### Civilization & Gunboats #####
+local_opium_habit = {
+    local_RGO_throughput = -0.2
+    pop_consciousness_modifier = -0.05
+    icon = 20
+}
+
+sayings_of_the_dutch = {
+    research_points_modifier = 0.05
+    icon = 5
+}
+
+european_military_mission = {
+    research_points_modifier = 0.02
+    global_pop_militancy_modifier = 0.02 #0.05
+    icon = 15
+}
+
+extraterritoriality_granted = {
+    pop_militancy_modifier = 0.05
+    icon = 10
+}
+
+military_reform = {
+    leadership_modifier = 0.2
+    global_pop_militancy_modifier = 0.02
+    icon = 18
+}
+
+educational_reform = {
+    research_points_modifier = 0.10
+    global_pop_consciousness_modifier = 0.01
+    icon = 5
+}
+
+legation_quarter = {
+    global_pop_militancy_modifier = 0.01
+    research_points_modifier = 0.05
+    icon = 8
+}
+
+kettler_denkmal = {
+    prestige = -0.07
+    pop_militancy_modifier = 0.03
+    icon = 8
+}
+
+local_economic_downturn = {
+    local_RGO_output = -0.2
+    pop_consciousness_modifier = 0.15
+    icon = 12
+}
+
+##### AMERICAN CIVIL WAR #####
+emigrant_aid_company = {
+    pop_consciousness_modifier = 0.05
+    immigrant_attract = 0.5
+    icon = 19
+}
+
+bleeding_state = {
+    pop_consciousness_modifier = 0.01
+    local_RGO_throughput = -0.25
+    icon = 20
+}
+
+free_staters_national = {
+    pop_consciousness_modifier = 0.001
+    icon = 13
+}
+
+copperhead_democrats_national = {
+    pop_consciousness_modifier = 0.001
+    icon = 13
+}
+
+underground_railroad_shutdown = {
+    pop_consciousness_modifier = 0.001
+    icon = 13
+}
+
+fugitive_slave = {
+    pop_consciousness_modifier = 0.001
+    icon = 15
+}
+
+abolitionist_pamphlets = {
+    pop_consciousness_modifier = 0.01
+    icon = 15
+}
+
+slave_market = {
+    pop_consciousness_modifier = 0.01
+    icon = 15
+}
+
+drinking_gourd = {
+    pop_consciousness_modifier = 0.01
+    icon = 15
+}
+
+fire_eaters = {
+    pop_consciousness_modifier = 0.01
+    icon = 15
+}
+
+yankee_doodle = {
+    pop_consciousness_modifier = 0.01
+    icon = 15
+}
+
+wish_I_was_dixie = {
+    pop_consciousness_modifier = 0.01
+    icon = 15
+}
+
+southern_manorialism = {
+    pop_consciousness_modifier = -0.01
+    icon = 15
+}
+
+southern_pride = {
+    pop_consciousness_modifier = -0.01
+    icon = 15
+}
+
+free_staters = {
+    life_rating = -0.02
+    pop_militancy_modifier = 0.05
+    icon = 1
+}
+
+border_ruffians = {
+    life_rating = -0.02
+    pop_militancy_modifier = 0.05
+    icon = 18
+}
+
+underground_railroad = {
+    pop_militancy_modifier = 0.05
+    pop_consciousness_modifier = 0.025
+    icon = 4
+}
+
+#abolitionist_society = {
+#    pop_militancy_modifier = 0.01
+#    pop_consciousness_modifier = 0.025
+#    icon = 8
+#}
+
+knights_of_the_golden_circle = {
+    pop_consciousness_modifier = 0.1
+    pop_militancy_modifier = 0.1
+    icon = 18
+}
+
+american_anti_slavery_society = {
+    pop_consciousness_modifier = 0.1
+    icon = 8
+}
+
+copperhead_democrats = {
+    pop_consciousness_modifier = 0.1
+    icon = 20
+}
+
+anaconda_plan = {
+    war_exhaustion = 0.05
+    icon = 18
+}
+
+the_homestead_act = {
+    global_immigrant_attract = 0.5    #50%
+    core_pop_militancy_modifier = -0.05
+    icon = 9
+}
+
+the_slavery_debate = {
+    global_pop_consciousness_modifier = 0.06
+    global_pop_militancy_modifier = 0.03
+    influence_modifier = -0.15
+    icon = 4
+}
+
+the_bonnie_blue_flag = {
+    org_regain = 0.05
+    leadership = 1
+    land_organisation = 0.05
+    mobilisation_size = 0.05
+    mobilization_impact = 1.25
+    icon = 15
+}
+
+##### WORKPLACE EVENTS #####
+
+blood_and_iron_mine = {
+    mine_rgo_eff = 0.5
+    mine_rgo_size = 0.25
+    pop_consciousness_modifier = 0.01
+    icon = 14
+}
+
+##### TEMPERANCE LEAGUE #####
+libertine_culture = {
+    prestige = -0.01
+    farm_rgo_eff = -0.05
+    mine_rgo_eff = -0.05
+    icon = 18
+}
+
+temperance_league = {
+    poor_everyday_needs = -0.05
+    prestige = 0.01
+    global_pop_militancy_modifier = 0.01
+    farm_rgo_eff = 0.05
+    mine_rgo_eff = 0.05
+    icon = 2
+}
+
+beer_halls = {
+    farm_rgo_eff = -0.05
+    mine_rgo_eff = -0.05
+    pop_militancy_modifier = -0.02
+    icon = 15
+}
+
+destitution_and_poverty = {
+    farm_rgo_eff = -0.05
+    mine_rgo_eff = -0.05
+    pop_militancy_modifier = 0.02
+    icon = 19
+}
+
+liquor_prohibition = {
+    pop_militancy_modifier = 0.05
+    tax_efficiency = -0.05
+    icon = 2
+}
+
+
+##### NATIONALIST UPRISINGS #####
+minority_building_restrictions = {
+    non_accepted_pop_militancy_modifier = 0.05
+    assimilation_rate = 0.05
+    icon = 16
+}
+
+dryzymalas_wagon = {
+    pop_militancy_modifier = 0.05
+    pop_consciousness_modifier = 0.02
+    icon = 8
+}
+
+discriminatory_school_system = {
+    research_points_modifier = -0.02
+    assimilation_rate = 0.05
+    icon = 8
+}
+
+flying_university = {
+    #research_points_modifier = 0.02
+    pop_consciousness_modifier = 0.2
+    pop_militancy_modifier = 0.2
+    icon = 5
+}
+
+organic_work = {
+    farm_rgo_eff = 0.04
+    mine_rgo_eff = 0.04
+    icon = 13
+}
+
+##### GREAT POWERS #####
+protector_of_eastern_christendom = {
+    prestige = 0.1
+    icon = 17
+}
+
+egyptian_excavations = {
+    prestige = 0.01
+    icon = 5
+}
+
+international_negotiations = {
+    badboy = 0.01
+    icon = 17
+}
+
+the_statue_of_liberty = {
+    prestige = 0.01
+    global_immigrant_attract = 0.5    #100%
+    global_assimilation_rate = 0.5
+    icon = 15
+}
+
+### Congo ###
+
+congo_company = {
+    farm_rgo_size = 1
+    mine_rgo_size = 1
+    icon = 11
+}
+
+congo_exploitation = {
+    immigrant_push = -1
+    population_growth = -0.001
+    farm_rgo_eff = 0.2
+    farm_rgo_size = 1
+    mine_rgo_eff = 0.2
+    mine_rgo_size = 1
+    pop_consciousness_modifier = 0.1
+    pop_militancy_modifier = 0.05
+    icon = 18
+}
+
+the_congo_reform_association = {
+    badboy = 0.15
+    icon = 18
+}
+
+philantropic_work = {
+    global_pop_consciousness_modifier = 0.05
+    education_efficiency_modifier = 0.1
+    icon = 17
+}
+
+### GER - GERMANY, PRU - PRUSSIA ###
+germania_werft = {
+    local_repair = 0.5
+    local_ship_build = -0.05
+    icon = 15
+}
+
+ruhr_boom = {
+    factory_owner_cost = -0.5
+    #global_population_growth = 0.001
+    factory_throughput = 0.05
+    icon = 11
+}
+
+ruhr_boom_city = {
+    population_growth = 0.01
+    immigrant_attract = 1.5
+    icon = 13
+}
+
+little_manchester = {
+    immigrant_attract = 0.3
+	local_factory_throughput = 0.3
+	local_factory_output = 0.5
+	local_ruling_party_support = 0.2
+    icon = 13
+}
+
+recent_army_reform = {
+    land_organisation = 0.05
+    land_unit_start_experience = 5
+    mobilisation_size = 0.01
+    icon = 15
+}
+
+prussian_general_staff = {
+    org_regain = 0.1
+    land_organisation = 0.05
+    mobilization_economy_impact = -0.25
+    land_unit_start_experience = 5
+    supply_consumption = -0.05
+    mobilisation_size = 0.01
+    icon = 15
+}
+
+##### Boer War #####
+trek_boers = {
+    global_assimilation_rate = 0.01
+    mobilisation_size = 2
+    cb_generation_speed_modifier = -1.5
+    icon = 17
+}
+
+boer_republic = {
+    core_pop_militancy_modifier = -0.1
+    supply_consumption = -0.2
+    goods_demand = -0.1
+    icon = 17
+}
+
+boer_exodus = {
+    icon = 20
+}
+
+gold_rush_country = {
+    global_immigrant_attract = 0.5
+    icon = 9
+}
+
+gold_rush = {
+    immigrant_attract = 5        #500%
+    life_rating = 0.5
+    population_growth = 0.01
+    icon = 11
+}
+
+silver_rush = {
+    immigrant_attract = 3        #300%
+    life_rating = 0.5
+    population_growth = 0.01
+    icon = 11
+}
+
+witwatersrand_gold_rush = {
+    global_immigrant_attract = 3
+    prestige = 0.01
+    icon = 11
+}
+##### RGO Spread Events #####
+local_tractors = {
+    farm_RGO_eff = 0.5
+    icon = 13
+}
+
+local_nitroglycerin_and_machine_tools = {
+    mine_RGO_eff = 0.5
+    mine_RGO_size = 0.5
+    icon = 13
+}
+
+local_distribution_channels_und_electricity = {
+    farm_RGO_eff = 0.5 #0.5
+    mine_RGO_eff = 0.5 #0.5
+    local_factory_throughput = 0.1 #0.05
+    icon = 11
+}
+
+#local_electricity = {
+#    mine_RGO_eff = 0.5
+#    local_factory_throughput = 0.05
+#    icon = 13
+#}
+
+switched_production = {
+    local_RGO_throughput = -0.05
+    icon = 14
+}
+
+##### Diseases & Famines #####
+pandemic_influenza = {
+    global_population_growth = -0.01
+    global_pop_consciousness_modifier = 0.1
+    icon = 18
+}
+
+
+pandemic_influenza_immunity = {
+    population_growth = 0.01
+    pop_consciousness_modifier = -0.1
+    icon = 19
+}
+
+##### Crime & Punishment #####
+trustee_system = {
+    pop_militancy_modifier = 0.01
+    pop_consciousness_modifier = 0.02
+    farm_RGO_eff = 0.1
+    mine_RGO_eff = 0.1
+    icon = 20
+}
+
+penal_colonies = {
+    core_pop_militancy_modifier = -0.01
+    prestige = 0.01
+    icon = 9
+}
+
+##### Economic Events #####
+stock_market_crash = {
+    factory_throughput = -0.2
+    rgo_output = -0.2
+    loan_interest = 0.05
+    icon = 12
+}
+
+great_depression = {
+    factory_throughput = -0.3
+    rgo_output = -0.3
+    tax_efficiency = -0.05
+    loan_interest = 0.02
+    pop_militancy_modifier = 0.2
+    pop_consciousness_modifier = 0.2
+    icon = 12
+}
+
+central_bank_established = {
+    loan_interest = -0.02
+    poor_savings_modifier = 0.2
+    tax_efficiency = 0.05
+    tariff_efficiency_modifier = 0.1
+    icon = 11
+}
+
+caja_conversion = {
+    poor_savings_modifier = 0.1
+    tax_efficiency = 0.05
+    tariff_efficiency_modifier = 0.05
+    icon = 11
+}
+
+local_stock_exchange = {
+    local_rgo_output = 0.05
+    pop_militancy_modifier = -0.02
+    icon = 11
+}
+
+economic_boom = {
+    factory_throughput = 0.05
+    rgo_output = 0.05
+    icon = 11
+}
+
+economic_boom_province = {
+    local_factory_output = 0.05
+    local_RGO_output = 0.05
+    icon = 11
+}
+
+#### ENG - ENGLAND #####
+corn_laws_repealed = {
+    max_tariff = -0.05
+    global_pop_militancy_modifier = -0.02
+    global_pop_consciousness_modifier = 0.01
+    icon = 1
+}
+
+the_yard = {
+    core_pop_militancy_modifier = -0.02
+    administrative_efficiency_modifier = 0.05
+    icon = 1
+}
+
+cobden_chevalier_modifier = {
+	import_cost = -0.2
+	factory_cost = -0.1
+	icon = 1
+}
+
+#### SPA - Spain ####
+la_guardia_civil = {
+    core_pop_militancy_modifier = -0.02
+    administrative_efficiency_modifier = 0.02
+    icon = 1
+}
+
+national_instability = {
+    core_pop_militancy_modifier = 0.1
+    global_pop_consciousness_modifier = 0.2
+    icon = 4
+}
+
+carlist_sympathies = {
+    #prestige = -0.01
+    pop_militancy_modifier = 0.15
+    core_pop_militancy_modifier = 0.01
+    local_RGO_throughput = -0.3
+    immigrant_push = -0.5
+    icon = 4
+}
+
+christino_sympathies = {
+    #prestige = -0.01
+    pop_militancy_modifier = 0.15
+    core_pop_militancy_modifier = 0.01
+    local_RGO_throughput = -0.3
+    immigrant_push = -0.5
+    icon = 4
+}
+
+spanish_restoration = {
+    rgo_output = 0.02
+    research_points_modifier = 0.01
+    core_pop_militancy_modifier = -0.1
+    icon = 5
+}
+
+rebel_cell_discovered = {
+    prestige = 0.01
+    icon = 15
+}
+
+urgell_channels_built = {
+	local_RGO_throughput = 0.20
+	immigrant_attract = 0.2
+	local_RGO_output = 0.30
+	icon = 11
+}
+
+#### FRA - France ####
+the_french_foreign_legion = {
+    prestige = 0.01
+    mobilisation_size = 0.005
+    land_unit_start_experience = 5
+    global_immigrant_attract = 0.05
+    icon = 15
+}
+
+the_eiffel_tower = {
+    prestige = 0.05
+    icon = 15
+}
+
+rhine_crisis = {
+    badboy = 0.01
+    icon = 6
+}
+
+rheinbegradigt = {
+	local_factory_throughput = 0.5
+	local_RGO_throughput = 0.5
+	local_ruling_party_support = 0.2
+    icon = 15
+}
+
+#### SWI - Switzerland ####
+signed_the_geneva_convention = {
+    war_exhaustion = -0.02
+    org_regain = 0.05
+    badboy = 0.01
+    land_attrition = -0.02
+    icon = 7
+}
+
+#### SWE - Sweden ####
+folkis_educates = {
+    research_points_modifier = 0.01
+    icon = 5
+}
+
+motala_verkstad = {
+    local_factory_throughput = 0.05
+    icon = 13
+}
+
+### NEN - New England ###
+miskatonic_campus = {
+    research_points_modifier = 0.1
+    pop_consciousness_modifier = 0.01
+    icon = 5
+}
+
+### BAV - Bavaria ###
+the_walhalla = {
+    prestige = 0.01
+    icon = 15
+}
+
+######CB generation######
+CB_gen_plus = {
+    cb_generation_speed_modifier = 0.25
+}
+
+CB_gen_minus = {
+    cb_generation_speed_modifier = -0.25
+}
+
+recent_safari = {
+    prestige = 0.001
+}
+
+recent_safari2 = {
+    prestige = 0.001
+}
+
+free_press_promised = {
+    prestige = 0.001
+    icon = 17
+}
+
+yes_meeting_promised = {
+    prestige = 0.001
+    icon = 17
+}
+
+trade_unions_promised = {
+    prestige = 0.001
+    icon = 17
+}
+
+
+#meiji_restoration_boost = {
+#    research_points_modifier = 0.3
+#    icon = 5
+#}
+
+dar_al_funun = {
+    research_points_modifier = 0.2
+    icon = 5
+}
+
+#french_growth_nerf = {
+#    global_population_growth = -0.01
+#    icon = 20
+#}
+
+########### New Nations Mod
+
+### Uprisings ### PDM Modifier for refute manifest destiny
+fight_the_power = {
+    global_pop_militancy_modifier = 0.01
+    global_pop_consciousness_modifier = 0.03
+    land_organisation = -0.2
+    mobilisation_size = -0.02
+    prestige = -0.01
+    icon = 16
+}
+
+begin_revolution = {
+    global_pop_militancy_modifier = 0.05
+    global_pop_consciousness_modifier = 0.05
+    mobilisation_size = 0.02
+    supply_consumption = -0.2
+    war_exhaustion = -0.25
+    icon = 5
+}
+
+small_country_draft = {
+    pop_militancy_modifier = 0.01
+    mobilisation_size = 0.25
+    prestige = -0.02
+    war_exhaustion = -0.03
+    icon = 18
+}
+
+nationalist_agitation = {
+    pop_consciousness_modifier = 0.2
+    pop_militancy_modifier = 0.25
+    immigrant_push = -0.25
+    icon = 4
+}
+
+patriot_uprising = {
+    pop_consciousness_modifier = 0.2
+    pop_militancy_modifier = 0.25
+    icon = 4
+}
+
+peasant_revolt = {
+    pop_consciousness_modifier = 0.2
+    pop_militancy_modifier = 0.25
+    icon = 4
+}
+
+war_torn = {
+    local_ruling_party_support = -0.5
+    #pop_militancy_modifier = -0.1
+    local_factory_output = -0.25
+    local_rgo_output = -0.25
+    immigrant_attract = -0.25
+    immigrant_push = 0.25
+    population_growth = -0.001
+    icon = 4
+}
+
+no_freedom = {
+    icon = 11
+}
+
+colonial_chaos = {
+    prestige = -0.01
+    local_RGO_throughput = -0.5
+    pop_militancy_modifier = 0.1
+    icon = 2
+}
+
+loss_of_control = {
+    icon = 2
+}
+
+power_vacuum = {
+    global_pop_consciousness_modifier = 0.05
+    global_pop_militancy_modifier = 0.05
+    factory_throughput = -0.1
+    RGO_throughput = -0.1
+    icon = 6
+}
+
+### Ireland ###
+
+enclosures = {
+    farm_rgo_size = -0.5
+    mine_rgo_size = -0.5
+    icon = 4
+}
+
+irish_oppression = {
+    immigrant_attract = -1
+    local_factory_throughput = -0.75
+    local_factory_output = -0.5
+    local_artisan_output = -0.75
+    icon = 8
+}
+
+irish_potato_blight = {
+    immigrant_attract = -2
+    pop_militancy_modifier = 0.4
+    pop_consciousness_modifier = 0.3
+    immigrant_push = 0.50
+    local_factory_throughput = -0.25
+    local_factory_output = -0.5
+    local_artisan_output = -0.5
+    population_growth = -0.001
+    farm_rgo_size = -0.1
+    mine_rgo_size = -0.1
+    icon = 4
+}
+
+irish_republicans = {
+    pop_militancy_modifier = 0.1
+    pop_consciousness_modifier = 0.1
+    icon = 18
+}
+
+irish_unionists = {
+    pop_militancy_modifier = 0.1
+    pop_consciousness_modifier = 0.1
+    icon = 18
+}
+
+### Arabia ###
+
+rally_tribesmen = {
+    mobilisation_size = 0.56
+    mobilization_economy_impact = -0.7
+    core_pop_militancy_modifier = -0.1
+    war_exhaustion = -0.03
+    icon = 17
+}
+
+the_ikhwan = {
+    mobilisation_size = 0.15
+    mobilization_economy_impact = -0.25
+    core_pop_militancy_modifier = -0.1
+    war_exhaustion = -0.03
+    icon = 17
+}
+
+holy_city = {
+    immigrant_attract = 0.5
+    pop_militancy_modifier = -0.02
+    prestige = 0.05
+    farm_rgo_size = 1
+    icon = 19
+}
+
+### China ###
+
+boxer_presence = {
+    pop_militancy_modifier = -0.2
+    local_RGO_throughput = -0.25
+    immigrant_attract = -0.25
+    immigrant_push = 0.25
+    icon = 4
+}
+
+boxer_agitation = {
+    pop_militancy_modifier = 0.2
+    local_RGO_throughput = -0.25
+    immigrant_attract = -0.25
+    immigrant_push = 0.25
+    population_growth = -0.002
+    icon = 4
+}
+
+self_strengthening_movement = {
+    prestige = 0.05
+    research_points = 2.0
+    org_regain = 0.1
+    global_pop_consciousness_modifier = 0.1
+    global_pop_militancy_modifier = 0.1
+    icon = 17
+}
+
+the_new_policies = {
+    research_points_modifier = 2.0
+    education_efficiency_modifier = 0.1
+    global_assimilation_rate = 0.001
+    icon = 17
+}
+
+drive_to_reunify = {
+    prestige = -0.02
+    mobilisation_size = 0.02
+    war_exhaustion = -0.03
+    global_pop_militancy_modifier = -0.2
+    icon = 18
+}
+
+the_female_shortage = {
+    global_pop_consciousness_modifier = 0.25
+    global_pop_militancy_modifier = 0.1
+    global_population_growth = -0.001
+    icon = 4
+}
+
+christian_pamphlets = {
+    pop_consciousness_modifier = 0.3
+    pop_militancy_modifier = 0.2
+    icon = 20
+}
+
+christian_repression = {
+    pop_consciousness_modifier = -0.1
+    pop_militancy_modifier = 0.35
+    icon = 20
+}
+
+anti_manchu_sentiment = {
+    pop_consciousness_modifier = 0.15
+    pop_militancy_modifier = 0.35
+    icon = 18
+}
+
+taiping_draft = {
+    land_organisation = -0.1
+    org_regain = -0.1
+    mobilisation_size = 0.05
+    prestige = -0.02
+    icon = 18
+}
+
+### Japan ###
+sakoku = {
+    prestige = 0.01
+    research_points_modifier = -0.05
+    land_organisation = -0.05
+    naval_organisation = -0.1
+    global_pop_militancy_modifier = -0.05
+    war_exhaustion = -0.1
+    cb_generation_speed_modifier = -1.25
+    icon = 5
+}
+
+shinsengumi_revolt = {
+	icon = 16
+}
+tenpo_famine = {
+	farm_RGO_eff = -0.2
+	global_population_growth = -0.01
+	global_pop_militancy_modifier = 0.01
+	icon = 18
+}
+
+
+rangaku = {
+    prestige = 0.035
+    research_points_modifier = 0.5
+    global_pop_militancy_modifier = -0.05
+    icon = 5
+}
+
+shinsengumi_policing = {
+	pop_militancy_modifier = 0.05
+	pop_consciousness_modifier = 0.05
+	administrative_efficiency_modifier = 0.2
+	icon = 4
+}
+
+ansei_purge = {
+    prestige = 0.02
+    global_pop_consciousness_modifier = 0.1
+    global_pop_militancy_modifier = 0.05
+    icon = 4
+}
+
+opened_port = {
+	pop_consciousness_modifier = 0.02
+	local_rgo_output = 0.2
+	icon = 6
+}
+
+dentoudou = {
+	prestige = 0.03
+	global_pop_consciousness_modifier = -0.05
+	political_reform_desire = -0.2
+	social_reform_desire = -0.2
+	icon = 5
+}
+
+
+kobu_gattai = {
+    prestige = -0.01
+    global_pop_consciousness_modifier = -0.1
+    global_pop_militancy_modifier = -0.05
+    icon = 5
+}
+
+protest_dances = {
+	global_pop_consciousness_modifier = 0.05
+	global_pop_militancy_modifier = -0.05
+	administrative_efficiency_modifier = -0.2
+	icon = 19
+}
+
+fukoku_kyohei = {
+    prestige = 0.01
+    research_points = 1
+    core_pop_consciousness_modifier = 0.05
+    core_pop_militancy_modifier = -0.05
+    icon = 3
+}
+
+line_of_advantage = {
+    org_regain = 0.25
+    leadership_modifier = 0.2
+    land_organisation = 0.1
+    naval_organisation = 0.1
+    cb_generation_speed_modifier = 0.2
+    icon = 15
+}
+
+no_line_of_advantage = {
+    research_points_modifier = 0.1
+    political_reform_desire = 0.1
+    cb_generation_speed_modifier = -0.2
+    rgo_output = 0.05
+    icon = 15
+}
+
+aggression_against_russia = {
+	icon = 15
+}
+
+daimyo_draft = {
+    mobilisation_size = 0.05
+    war_exhaustion = -0.03
+    icon = 18
+}
+
+the_han_system = {
+    administrative_efficiency_modifier = -0.05
+    min_military_spending = 0.1
+    pension_level = 0.25
+    min_social_spending = 0.25
+    max_social_spending = 0.50
+    icon = 16
+}
+
+ikedaya_aftermath = {
+	pop_militancy_modifier = 0.02
+	pop_consciousness_modifier = 0.02
+	rgo_output = -0.1
+	factory_output = -0.1
+	icon = 15
+}
+
+exploiting_the_land = {
+    tax_efficiency = 0.25
+    supply_consumption = -0.1
+    prestige = -0.1
+    icon = 15
+}
+
+tewodros_reforms = {
+    mobilisation_size = 0.05
+    land_organisation = 0.15
+    supply_consumption = -0.25
+    land_unit_start_experience = 10
+    org_regain = 0.1
+    tax_efficiency = 0.3
+    war_exhaustion = -5
+    icon = 15
+}
+
+disunited_country = {
+    land_organisation = -0.2
+    naval_organisation = -0.2
+    supply_consumption = -0.3
+    global_pop_militancy_modifier = 0.01
+    research_points_modifier = -0.15
+    prestige = -0.7
+    icon = 8
+}
+
+austria_nerf = {
+    land_organisation = -0.5
+    icon = 8
+}
+
+austria_metternich = {
+    ruling_party_support = 0.5
+    diplomatic_points_modifier = 0.5
+    influence_modifier = 0.2
+    icon = 7
+}
+
+tewodros_ii = {
+    mobilisation_size = 0.05
+    land_unit_start_experience = 10
+    org_regain = 0.05
+    global_pop_militancy_modifier = 0.01
+    prestige = -0.5
+    research_points = 0.05
+    unciv_economic_modifier = -0.05
+    unciv_military_modifier = -0.15
+    icon = 15
+}
+
+yohannes_iv = {
+    land_unit_start_experience = 10
+    land_organisation = 0.05
+    org_regain = 0.1
+    research_points = 0.1
+    global_pop_militancy_modifier = -0.01
+    unciv_economic_modifier = -0.05
+    unciv_military_modifier = -0.15
+    icon = 15
+}
+
+### The Great Game ###
+border_incident = {
+    war_exhaustion = -0.01
+    prestige = -0.01
+    icon = 16
+}
+
+### Scandinavia ###
+
+leader_of_kalmar = {
+    prestige = 0.02
+    icon = 7
+}
+
+### American Events ###
+dust_bowl = {
+    local_RGO_output = -0.5
+    local_factory_throughput = -0.25
+    local_artisan_output = -0.25
+    immigrant_attract = -0.5
+    immigrant_push = 0.25
+    life_rating = -0.25
+    icon = 14
+}
+
+province_small_immigration_boom = {
+    immigrant_attract = 1.5
+    icon = 9
+}
+
+gateway_to_america = {
+    immigrant_attract = 1.5
+    population_growth = 0.01
+    assimilation_rate = 1.5
+    icon = 19
+}
+
+begin_disunited_states = {
+    core_pop_consciousness_modifier = 0.1
+    political_reform_desire = 0.1
+    icon = 20
+}
+
+### Ottomanism
+jizya = {
+    tax_efficiency = 0.1
+    global_assimilation_rate = -0.25
+    icon = 18
+}
+
+religious_minority_oppression = {
+    icon = 18
+}
+
+###HFM ANZAC & CAN Modifiers ###
+
+gateway_to_australia = {
+    assimilation_rate = 1
+    immigrant_attract = 3
+    population_growth = 0.01
+    icon = 9
+}
+
+australia_goldrush = {
+    assimilation_rate = 1
+    immigrant_attract = 5
+    population_growth = 0.02
+    icon = 9
+}
+
+australia_migrations = {
+    population_growth = 0.005
+    immigrant_attract = 3
+    assimilation_rate = 1
+    icon = 9
+}
+
+australia_migrations_vic = {
+    population_growth = 0.02
+    immigrant_attract = 3
+    assimilation_rate = 1
+    icon = 9
+}
+
+vancouver_boom = {
+    population_growth = 0.01
+    assimilation_rate = 1
+    icon = 17
+}
+
+america_new_world = {
+    global_immigrant_attract = 0.5
+    global_population_growth = 0.01
+    icon = 17
+}
+
+###HFM USA Modifiers###
+
+california_gold_rush = {
+    immigrant_attract = 5        #300%
+    population_growth = 0.01
+    assimilation_rate = 1
+    icon = 19
+}
+
+lone_star = {
+    immigrant_attract = 3
+    assimilation_rate = 0.5
+    icon = 19
+}
+
+manufacturing_belt_city = {
+    population_growth = 0.005
+    local_factory_output = 0.05
+    icon = 13
+}
+
+manufacturing_belt = {
+    factory_owner_cost = -0.05
+    icon = 11
+}
+
+pressuring_japan = {
+	icon = 6
+}
+
+coffee_cycle = {
+    local_RGO_output = 0.75
+    local_RGO_throughput = 0.75
+    icon = 15
+}
+
+king_cotton = {
+    local_RGO_output = 0.05
+    local_RGO_throughput = 0.05
+    icon = 15
+}
+
+queen_sugar = {
+    local_RGO_output = 0.5
+    local_RGO_throughput = 0.5
+    icon = 15
+}
+
+### Ottomanism
+ottoman_oppression = {
+    mobilisation_size = -0.02
+    land_organisation = -0.05
+    global_assimilation_rate = -0.25
+    tax_efficiency = 0.3
+    #non_accepted_pop_militancy_modifier = 0.05
+    #non_accepted_pop_consciousness_modifier = 0.1
+    icon = 5
+}
+
+ottomanism_reform = {
+    non_accepted_pop_militancy_modifier = -0.05
+    core_pop_consciousness_modifier = 0.05
+    research_points_modifier = 0.05
+    icon = 15
+}
+
+republican_reforms = {
+    research_points_modifier = 0.10
+    core_pop_militancy_modifier = -0.10
+    icon = 15
+}
+
+abdulmejid_i_reforms = {
+    diplomatic_points_modifier = 0.1
+    suppression_points_modifier = 0.25
+    leadership_modifier = 0.1
+    icon = 17
+}
+
+no_more_janissaries = {
+	core_pop_militancy_modifier = 0.01
+	land_organisation = -0.3
+	mobilization_impact = -0.5
+	org_regain = -0.3
+    icon = 18
+}
+
+### Total War System ###
+great_war = {
+    war_exhaustion = -3.0
+    mobilisation_size = 0.03
+    core_pop_militancy_modifier = -0.2
+    global_population_growth = -0.001
+    global_immigrant_attract = -0.5
+    icon = 17
+}
+
+great_war2 = {
+    war_exhaustion = -2.0
+    global_population_growth = -0.002
+    global_immigrant_attract = -0.75
+    icon = 17
+}
+
+great_war3 = {
+    war_exhaustion = -1.0
+    non_accepted_pop_militancy_modifier = 0.2
+    global_population_growth = -0.004
+    global_immigrant_attract = -1.0
+    icon = 17
+}
+
+punitive_effects = {
+    war_exhaustion = 2.0
+    core_pop_militancy_modifier = 0.1
+    diplomatic_points_modifier = -0.5
+    prestige = -0.1
+    icon = 4
+}
+
+no_more_war = {
+    war_exhaustion = 0.5
+    icon = 2
+}
+
+end_the_war = {
+    war_exhaustion = 2.0
+    icon = 2
+}
+
+international_pariah = {
+    import_cost = 0.5
+	loan_interest = 4
+    diplomatic_points_modifier = -0.6
+    factory_owner_cost = 1
+    global_immigrant_attract = -4.0
+    org_regain = -0.3
+    non_accepted_pop_militancy_modifier = 0.2
+	war_exhaustion = 0.5
+    mobilization_economy_impact = 2
+    prestige = -0.2
+    cb_generation_speed_modifier = -0.5
+    research_points_modifier = -0.1
+    land_organisation = -0.25
+    naval_organisation = -0.25
+    icon = 4
+}
+
+### Dynamic Cores ###
+integration_refusal = {
+    assimilation_rate = -0.1
+    immigrant_attract = -0.1
+    pop_militancy_modifier = -0.02
+    icon = 7
+}
+
+core_integration = {
+    assimilation_rate = 0.1
+    immigrant_push = -0.25
+    immigrant_attract = 1.0
+    pop_consciousness_modifier = 0.05
+    icon = 7
+}
+
+national_assimilation = {
+    assimilation_rate = 0.1
+    immigrant_attract = 0.75
+    icon = 7
+}
+
+national_assimilation_rejection = {
+    assimilation_rate = -0.2
+    immigrant_attract = -0.1
+    pop_militancy_modifier = 0.1
+    icon = 18
+}
+
+national_assimilation_acceptance = {
+    pop_consciousness_modifier = 0.05
+    icon = 17
+}
+
+national_assimilation_complete = {
+    icon = 7
+}
+### Political Leaders ###
+
+expert_diplomat = {
+    diplomatic_points_modifier = 0.5
+    badboy = -0.05
+    icon = 17
+}
+
+successful_industrialist = {
+    factory_owner_cost = -0.25
+    factory_throughput = 0.05
+    farm_RGO_size = -0.05
+    mine_RGO_size = -0.05
+    icon = 17
+}
+
+ivory_tower_intellectual = {
+    research_points = 1
+    global_pop_consciousness_modifier = 0.01
+    icon = 17
+}
+
+man_of_the_people = {
+    global_pop_militancy_modifier = -0.02
+    global_pop_consciousness_modifier = 0.02
+    ruling_party_support = 1
+    icon = 17
+}
+
+landed_gentleman = {
+    RGO_throughput = 0.05
+    farm_RGO_size = 0.05
+    mine_RGO_size = 0.05
+    factory_throughput = -0.05
+    icon = 17
+}
+
+military_man = {
+    org_regain = 0.1
+    land_organisation = 0.05
+    icon = 17
+}
+
+lord_admiral = {
+    org_regain = 0.1
+    naval_organisation = 0.05
+    icon = 17
+}
+
+raving_loon = {
+    global_pop_militancy_modifier = 0.05
+    research_points_modifier = -0.05
+    ruling_party_support = -0.5
+    icon = 18
+}
+
+luddite = {
+    research_points_modifier = -0.05
+    factory_owner_cost = 0.2
+    RGO_throughput = 0.05
+    icon = 17
+}
+
+great_statesman = {
+    prestige = 0.01
+    diplomatic_points_modifier = 0.25
+    ruling_party_support = 0.5
+    badboy = -0.03
+    icon = 17
+}
+
+backroom_boy = {
+    RGO_throughput = 0.02
+    research_points_modifier = 0.02
+    leadership = 0.02
+    icon = 17
+}
+
+great_reformer = {
+    global_pop_militancy_modifier = -0.02
+    global_pop_consciousness_modifier = 0.04
+    ruling_party_support = 0.2
+    issue_change_speed = 0.2
+    icon = 17
+}
+
+gauche_buffoon = {
+    prestige = -0.01
+    diplomatic_points_modifier = -0.5
+    issue_change_speed = 0.1
+    icon = 18
+}
+
+administrative_genius = {
+    mobilisation_size = 0.01
+    administrative_efficiency_modifier = 0.2
+    icon = 17
+}
+
+visionary_thinker = {
+    research_points_modifier = 0.2
+    icon = 17
+}
+
+competent_placeholder = {
+    icon = 17
+}
+
+imperious_autocrat = {
+    prestige = 0.02
+    icon = 17
+}
+
+prince_of_terror = {
+    global_pop_militancy_modifier = -0.1
+    badboy = 0.02
+    icon = 17
+}
+
+efficient_sociopath = {
+    factory_output = 0.05
+    leadership = -0.1
+    icon = 17
+}
+
+pig_headed_isolationist = {
+    global_pop_consciousness_modifier = -0.05
+    icon = 17
+}
+
+ambitious_union_boss = {
+    global_pop_consciousness_modifier = 0.03
+    icon = 17
+}
+
+dour_economist = {
+    factory_owner_cost = -0.1
+    ruling_party_support = -0.2
+    issue_change_speed = -0.1
+    icon = 17
+}
+otto_von_bismarck = {
+    prestige = 0.02
+    diplomatic_points_modifier = 0.25
+    influence_modifier = 0.2
+    ruling_party_support = 0.5
+    icon = 17
+}
+
+wilhelminism = {
+    prestige = 0.05
+	core_pop_militancy_modifier = -0.02
+	core_pop_consciousness_modifier = 0.03
+	ruling_party_support = 0.75
+    icon = 17
+}
+
+louis_napoleon_iii = {
+    prestige = 0.02
+    ruling_party_support = 1.0
+    core_pop_consciousness_modifier = -0.05
+    icon = 17
+}
+
+### Neutrality ###
+neutrality_modifier = {
+    max_military_spending = -0.10
+    leadership_modifier = -0.7
+    diplomatic_points_modifier = -0.3
+    core_pop_militancy_modifier = -0.01
+    prestige = -0.5
+    global_immigrant_attract = 0.25
+    icon = 7
+}
+
+### NV Changes ###
+national_confusion = {
+    research_points_modifier = -0.01
+    global_pop_consciousness_modifier = 0.01
+    global_pop_militancy_modifier = 0.01
+    prestige = -0.01
+    icon = 4
+}
+
+loss_of_support = {
+    pop_consciousness_modifier = 0.1
+    local_ruling_party_support = -0.5
+    icon = 20
+}
+
+ruling_party_scandal = {
+    ruling_party_support = -0.2
+    core_pop_consciousness_modifier = 0.05
+    icon = 14
+}
+
+party_scandal_evidence = {
+    ruling_party_support = -0.4
+    core_pop_consciousness_modifier = 0.1
+    icon = 14
+}
+
+### Military Coups ###
+coup_risk = {
+    core_pop_militancy_modifier = 0.05
+    leadership_modifier = -0.2
+    land_organisation = -0.1
+    naval_organisation = -0.1
+    icon = 16
+}
+
+military_strife = {
+    core_pop_militancy_modifier = 0.05
+    leadership_modifier = -0.5
+    land_organisation = -0.25
+    naval_organisation = -0.25
+    icon = 16
+}
+
+### Crisis Modifiers ###
+recent_crisis = {
+    icon = 8
+}
+
+### French Events ###
+french_cultural_unity = {
+    assimilation_rate = 3.5
+    icon = 19
+}
+
+### Tax Measures ###
+emergency_tax_measures1 = {
+    tax_efficiency = 0.05
+    ruling_party_support = -0.50
+    land_organisation = -0.1
+    naval_organisation = -0.1
+    global_pop_consciousness_modifier = 0.05
+    global_pop_militancy_modifier = 0.05
+    icon = 10
+}
+
+emergency_tax_measures2 = {
+    tax_efficiency = 0.10
+    ruling_party_support = -0.75
+    land_organisation = -0.2
+    naval_organisation = -0.2
+    global_pop_consciousness_modifier = 0.10
+    global_pop_militancy_modifier = 0.10
+    icon = 10
+}
+
+################
+# GOTT MIT UNS #
+################
+
+### Excavations ###
+
+inca_excavations = {
+    prestige = 0.02
+    icon = 5
+}
+
+inca_excavations_interrupted = {
+    prestige = -0.01
+    icon = 6
+}
+
+local_excavations = {
+    icon = 5
+}
+
+maya_excavations = {
+    prestige = 0.01
+    icon = 5
+}
+
+mesopotamian_excavations = {
+    prestige = 0.01
+    icon = 5
+}
+
+mycenaean_excavations = {
+    prestige = 0.01
+    icon = 3
+}
+
+minoan_excavations = {
+    prestige = 0.01
+    icon = 3
+}
+
+pompeji_excavations = {
+    prestige = 0.01
+    icon = 3
+}
+
+italico_valore = {
+    war_exhaustion = -0.03
+    supply_consumption = -0.3
+    icon = 15
+}
+
+red_shirts = {
+    prestige = -0.05
+    ruling_party_support = -0.05
+    mobilisation_size = -0.01
+    global_pop_militancy_modifier = 0.01
+    global_pop_consciousness_modifier = 0.01
+    icon = 18
+}
+
+###HFM Modifiers###
+
+###Dutch###
+kpm_shipping = {
+    farm_rgo_size = 0.5
+    icon = 1
+}
+
+thorbecke_reforms = {
+    ruling_party_support = 0.05
+    core_pop_militancy_modifier = -0.02
+    core_pop_consciousness_modifier = -0.01
+    icon = 7
+}
+
+bpm_oil = {
+    local_RGO_output = 0.05
+    farm_rgo_size = 0.5
+    icon = 1
+}
+
+###HFM Russia/Balkans Modifiers
+
+russian_army_education = {
+    education_efficiency_modifier = 0.05
+    war_exhaustion = -1.5
+    org_regain = 0.05
+    army_tech_research_bonus = 0.05
+    icon = 5
+}
+
+nationalist_balkans = {
+    icon = 17
+    core_pop_militancy_modifier = -0.05
+    core_pop_consciousness_modifier = -0.05
+}
+
+great_eastern_crisis = {
+    icon = 7
+}
+
+russoification = {
+    immigrant_attract = 0.75
+    farm_RGO_size = 0.1
+    mine_RGO_size = 0.1
+    pop_consciousness_modifier = -0.02
+    icon = 7
+}
+
+cuza_reforms = {
+    tax_efficiency = 0.05
+    administrative_efficiency_modifier = 0.05
+    education_efficiency_modifier = 0.05
+    icon = 1
+}
+
+###HFM - French Modifiers
+
+notre_dame_afrique = {
+    assimilation_rate = 0.05
+    immigrant_attract = 1
+    pop_consciousness_modifier = -0.01
+    icon = 7
+}
+
+war_minister_boulanger = {
+    mobilisation_size = 0.01
+    land_unit_start_experience = 5
+    ruling_party_support = 0.05
+    icon = 17
+}
+
+boulangisme = {
+    icon = 18
+}
+
+war_graves = {
+    core_pop_consciousness_modifier = -0.1
+    local_ruling_party_support = -0.15
+    icon = 20
+}
+
+french_colonial_integration = {
+    population_growth = 0.001
+    assimilation_rate = 0.1
+    immigrant_attract = 3
+    icon = 19
+}
+
+la_tache_noire = {
+    cb_generation_speed_modifier = 0.15
+    leadership_modifier = 0.05
+    min_military_spending = 0.25
+    mobilisation_size = 0.02
+    war_exhaustion = -0.25
+    icon = 11
+}
+
+troupes_de_marine = {
+    prestige = 0.01
+    mobilisation_size = 0.005
+    naval_unit_start_experience = 0.05
+    icon = 15
+}
+
+casino = {
+    local_RGO_output = 0.05
+    icon = 11
+}
+
+###HFM German Modifiers
+the_reichstag = {
+    prestige = 0.01
+    icon = 15
+}
+
+immigration_boom_baltic = {
+    immigrant_attract = 5
+    assimilation_rate = 0.5
+    farm_rgo_size = 0.5
+    mine_RGO_size = 0.5
+    pop_militancy_modifier = 0.05
+	pop_consciousness_modifier = 0.05
+    icon = 9
+}
+
+emergency_wartime_austria = {
+    tax_efficiency = 0.05
+    war_exhaustion = -1.5
+    global_pop_militancy_modifier = -0.03
+    global_pop_consciousness_modifier = -0.03
+    cb_generation_speed_modifier = -0.25
+    icon = 10
+}
+
+zollervein = {
+    tax_efficiency = 0.1
+    influence_modifier = 0.1
+    icon = 9
+}
+
+diplomatic_isolation = {
+    influence_modifier = -0.5
+    icon = 8
+}
+
+brothers_war_aggressor = {
+    icon = 7
+}
+
+drang_nach_osten = {
+    immigrant_attract = 2
+    farm_rgo_size = 0.5
+    mine_RGO_size = 0.5
+    icon = 19
+}
+
+drang_nach_osten_country = {
+    global_immigrant_attract = 0.5
+    icon = 17
+}
+
+free_city_krakow = {
+    max_tariff = -0.25
+    max_tax = 0.25
+    tariff_efficiency_modifier = 0.1
+    global_immigrant_attract = 0.1
+    administrative_efficiency_modifier = 0.05
+    import_cost = -0.05
+    icon = 5
+}
+
+puppet_italy = {
+    prestige = -1
+    icon = 6
+}
+
+###HFM China Modifiers
+
+unciv_balance_qng = {
+	land_organisation = -0.5
+    research_points_modifier = -0.4
+    icon = 10
+}
+
+tiandihui = {
+    pop_consciousness_modifier = 0.05
+    pop_militancy_modifier = 0.1
+    icon = 18
+}
+
+qing_ai_boost = {
+    war_exhaustion = -5
+    org_regain = 0.05
+    icon = 15
+}
+
+qing_substate_boost = {
+    org_regain = 0.1
+    land_organisation = 0.05
+    icon = 15
+}
+
+ever_victorious_army = {
+    org_regain = 0.05
+    land_organisation = 0.05
+    land_unit_start_experience = 5
+    supply_consumption = -0.05
+    icon = 15
+}
+
+the_xiang_army = {
+    war_exhaustion = -1
+    org_regain = 0.1
+    land_organisation = 0.05
+    supply_consumption = -0.1
+    icon = 15
+}
+
+the_eight_banners = {
+    naval_organisation = -0.25
+    administrative_efficiency_modifier = -0.05
+    min_military_spending = 0.25
+    pension_level = 0.25
+    min_social_spending = 0.25
+    max_social_spending = 0.50
+    research_points_modifier = -0.15
+    cb_generation_speed_modifier = -0.75
+    war_exhaustion = -1
+    research_points_on_conquer = -0.5
+    tax_efficiency = -0.05
+    global_pop_militancy_modifier = 0.05
+    global_pop_consciousness_modifier = 0.05
+    icon = 16
+}
+
+taiping_losing_boost = {
+    land_unit_start_experience = 15
+    war_exhaustion = -15
+    org_regain = 0.1
+    icon = 15
+}
+
+boxer_attacked = {
+    global_pop_consciousness_modifier = 0.35
+    global_pop_militancy_modifier = 0.35
+    war_exhaustion = 2.5
+    icon = 4
+}
+
+hundred_days_reforms = {
+    prestige = 0.05
+    research_points = 2.5
+    global_pop_consciousness_modifier = 0.2
+    global_pop_militancy_modifier = 0.02
+    icon = 3
+}
+
+maritime_customs_service = {
+    tariff_efficiency_modifier = 0.1
+    min_tariff = 0.1
+    icon = 9
+}
+
+canton_system = {
+    local_RGO_throughput = 0.05
+    icon = 11
+}
+
+canton_system_country = {
+    prestige = 0.05
+    import_cost = 0.05
+    min_tariff = 0.15
+    icon = 11
+}
+
+lin_zexu = {
+    prestige = 0.05
+    leadership_modifier = 0.2
+    global_pop_consciousness_modifier = -0.01
+    icon = 17
+}
+
+likin_tax = {
+    tax_efficiency = 0.075
+    administrative_efficiency_modifier = 0.05
+    global_pop_militancy_modifier = 0.01
+    min_tax = 0.1
+    war_exhaustion = -0.5
+    icon = 9
+}
+
+yuan_shikai = {
+    prestige = 0.01
+    ruling_party_support = 0.25
+    supply_consumption = -0.15
+    land_organisation = 0.05
+    naval_organisation = 0.05
+    org_regain = 0.05
+    administrative_efficiency_modifier = 0.05
+    icon = 17
+}
+
+willow_palisade = {
+    immigrant_attract = -0.25
+    immigrant_push = -0.25
+    icon = 3
+}
+
+###HFM Siam Modifiers###
+
+rama_v = {
+    global_pop_consciousness_modifier = -0.05
+    global_pop_militancy_modifier = -0.1
+    diplomatic_points_modifier = 0.1
+    land_organisation = 0.1
+    supply_consumption = -0.05
+    icon = 5
+}
+
+###HFM EIC Modifiers###
+
+eic_balance = {
+    max_tax = 0.75
+    administrative_efficiency_modifier = 0.25
+    research_points_modifier = -2.55
+    leadership_modifier = 4
+    supply_consumption = 0.25
+    min_military_spending = 0.5
+    tax_efficiency = -0.025
+    import_cost = -0.25
+    icon = 7
+}
+
+eic_balance2 = {
+    supply_consumption = -0.05
+    prestige = 0.03
+    icon = 7
+}
+
+eic_balance2_ai = {
+    supply_consumption = -0.05
+    tax_efficiency = 0.05
+    icon = 7
+}
+
+sepoy_mutiny = {
+    land_organisation = -0.75
+    org_regain = -0.15
+    non_accepted_pop_consciousness_modifier = 0.03
+    non_accepted_pop_militancy_modifier = 0.01
+    tax_efficiency = -0.1
+    administrative_efficiency_modifier = -0.25
+    icon = 16
+}
+
+###HFM UK Modifiers###
+royal_irish_constabulary = {
+    pop_militancy_modifier = -0.03
+    icon = 19
+}
+
+india_civil_service = {
+    non_accepted_pop_militancy_modifier = -0.02
+    non_accepted_pop_consciousness_modifier = -0.02
+    administrative_efficiency_modifier = 0.025
+    influence_modifier = 0.05
+    icon = 17
+}
+
+pax_britannica = {
+    prestige = 0.01
+    navy_tech_research_bonus = 0.05
+    naval_unit_start_experience = 5
+    naval_organisation = 0.05
+    diplomatic_points_modifier = 0.5
+    badboy = -0.05
+    influence_modifier = 0.05
+    min_military_spending = 0.25
+    icon = 7
+}
+
+singapore_port = {
+    mine_rgo_size = 1
+    farm_rgo_size = 1
+    mine_RGO_eff = 0.5
+    icon = 11
+}
+
+anglification = {
+    assimilation_rate = 1.5
+    icon = 17
+}
+
+white_rajah = {
+    global_pop_consciousness_modifier = -0.05
+    global_pop_militancy_modifier = -0.05
+    diplomatic_points_modifier = 0.05
+    cb_generation_speed_modifier = -0.5
+    supply_consumption = -0.05
+    icon = 5
+}
+
+###HFM Generic Modifiers###
+
+military_aid = {
+    org_regain = 0.05
+    land_organisation = 0.05
+    supply_consumption = -0.05
+    icon = 15
+}
+
+foreign_weapons_imported = {
+    icon = 9
+}
+
+provincial_drought = {
+    pop_militancy_modifier = 0.1
+    local_RGO_throughput = -0.50
+    immigrant_attract = -0.25
+    immigrant_push = 0.5
+    life_rating = -5
+    icon = 14
+}
+
+slaver_port = {
+    mine_rgo_eff = 0.1
+    immigrant_attract = 0.25
+    icon = 20
+}
+
+######################## DIM modifiers ####################################
+
+DIM_aprilbeweging = {
+    core_pop_militancy_modifier = 0.1
+    core_pop_consciousness_modifier = 0.1
+    ruling_party_support = -0.05
+    icon = 18
+}
+
+DIM_flooding = {
+    population_growth = -0.001
+    rgo_output = -0.05
+    icon = 14
+}
+
+### Cultuurstelsel and Agrarische Wet ###
+
+cultuurstelsel = {
+    local_RGO_output = 0.1
+    pop_militancy_modifier = 0.05
+    #poor_life_needs = 0.1
+    icon = 11
+}
+
+cultuurstelsel_reformed = {
+    local_RGO_output = -0.05
+    pop_militancy_modifier = -0.05
+    #poor_life_needs = -0.05
+    icon = 12
+}
+
+verplichte_levering = {
+    local_RGO_output = 0.10
+    pop_militancy_modifier = 0.01
+    icon = 11
+}
+
+landverhuurstelsel = {
+    farm_rgo_eff = 0.1
+    icon = 11
+}
+
+DIM_colonial_question = {
+    core_pop_consciousness_modifier = 0.01
+    ruling_party_support = -0.05
+    badboy = 0.02
+    cb_generation_speed_modifier = -0.2
+    icon = 6
+}
+
+fleeing_cultuurstelsel = {
+    immigrant_push = 0.5
+    pop_consciousness_modifier = 0.25
+    rgo_output = -0.1
+    icon = 20
+}
+
+deli_maatschappij = {
+    local_RGO_output = 0.1
+    immigrant_attract = 0.5
+    icon = 11
+}
+
+private_plantation = {
+    local_RGO_output = 0.1
+    icon = 11
+}
+
+koelie_contracten = {
+    immigrant_attract = 1
+    farm_rgo_eff = -0.1
+    icon = 19
+}
+
+poenale_sanctie = {
+    farm_rgo_eff = 0.05
+    icon = 19
+}
+
+famine = {
+    immigrant_attract = -2
+    pop_militancy_modifier = 0.4
+    pop_consciousness_modifier = 0.3
+    local_artisan_output = -0.5
+    population_growth = -0.001
+    farm_rgo_eff = -0.1
+    mine_rgo_eff = -0.1
+    icon = 4
+}
+###More Stuff HFM###
+
+monaco_sacked_modifer = {
+    local_artisan_output = -0.5
+    local_factory_output = -1
+    local_factory_input = -1
+    local_RGO_output = -0.5
+    immigrant_attract = -0.50
+    immigrant_push = 0.25
+    local_ruling_party_support = -0.1
+    population_growth = -0.2
+    icon = 18
+}
+
+underground_railroad_NAF = {
+    global_population_growth = 0.0007
+    icon = 17
+}
+
+NAF_ethnic_tensions = {
+    assimilation_rate = -0.1
+    local_RGO_output = -0.1
+    pop_militancy_modifier = 0.01
+    pop_consciousness_modifier = 0.01
+    icon = 20
+}
+
+NAF_Tuskegee_Uni = {
+    research_points_modifier = 0.01
+    education_efficiency_modifier = 0.03
+    icon = 3
+}
+
+NAF_revolt_flag = {
+    icon = 18
+}
+
+NAF_uprising = {
+    pop_militancy_modifier = -0.05
+    mobilisation_size = 0.75
+    prestige = -0.02
+    war_exhaustion = -0.2
+    tax_efficiency = 0.25
+    tariff_efficiency_modifier = 0.1
+    icon = 18
+}
+
+### Haiti Flavor Mod ###
+
+equal_rule = {
+    education_efficiency_modifier = 0.05
+    research_points_modifier = 0.01
+    assimilation_rate = 0.05
+    global_population_growth = 0.005
+    land_attack_modifier = 0.05
+    land_defense_modifier = 0.05
+}
+liberte_or_mort = {
+    mobilization_economy_impact = -0.5
+    core_pop_militancy_modifier = -0.05
+	unit_start_experience = 30
+	org_regain = 0.1
+	land_organisation = 0.1
+	mobilization_impact = 0.05
+	leadership_modifier = 0.05
+}
+### Neutrality ###
+neutrality = {
+    max_military_spending = -0.10
+    leadership_modifier = -0.7
+    diplomatic_points_modifier = -0.3
+    prestige = -1.5
+    global_immigrant_attract = 0.2
+    icon = 7
+}
+### Collectivisation ###
+
+collectivisation = {
+	local_RGO_output = 0.15
+	local_RGO_throughput = 0.15
+	icon = 13
+}
+
+five_year_plan = {
+    suppression_points_modifier = 0.25
+    factory_throughput = 0.1
+    education_efficiency_modifier = 0.1
+    rgo_output = 0.05
+    global_pop_militancy_modifier = 0.01
+    icon = 11
+}
+rights_suspended = {
+    global_pop_consciousness_modifier = -0.05
+    global_pop_militancy_modifier = -0.05
+    icon = 3
+}
+
+merchant_marine = {
+    import_cost = 0.50
+    icon = 15
+}
+craftsmen_fix_cooldown = {
+    icon = 12
+}
+recruitment_cooldown = {
+    icon = 12
+}
+###Latin Monetary Union###
+latin_monetary_union = {
+    tax_efficiency = 0.05
+    icon = 9
+}
+
+isolationist_jihadism = {
+    import_cost = 0.50
+    research_points_modifier = -0.10
+    badboy = -0.10
+    cb_generation_speed_modifier = 0.50
+    factory_throughput = -0.20
+    global_immigrant_attract = -1.00
+    land_organisation = 0.4
+    loan_interest = 1.00
+    max_loan_modifier = -0.80
+    min_tariff = 1.00
+    min_military_spending = 0.50
+    mobilization_economy_impact = -0.9
+    mobilisation_size = 0.10
+    naval_organisation = -0.50
+    non_accepted_pop_militancy_modifier = 0.10
+    non_accepted_pop_consciousness_modifier = 0.10
+    org_regain = 0.20
+    rgo_output = 0.05
+    RGO_throughput = 0.05
+    suppression_points_modifier = 1.00
+    tax_efficiency = 0.10
+    icon = 8
+}
+
+the_great_stink = {
+    immigrant_push = 0.1
+    immigrant_attract = -1
+    pop_consciousness_modifier = 0.02
+    local_RGO_output = -0.1
+    population_growth = -0.001
+    icon = 20
+}
+
+### China ###
+
+flooding_modifier = {
+    pop_militancy_modifier = 0.1
+    local_RGO_throughput = -0.50
+    immigrant_attract = -0.25
+    immigrant_push = 0.75
+    life_rating = -5
+    icon = 14
+}
+
+### Panjab ###
+shastar_vidya = {
+    org_regain = 0.5
+    land_organisation = 0.5
+    land_unit_start_experience = 5
+    supply_consumption = -0.1
+    mobilisation_size = 0.05
+    icon = 11
+}
+
+### Belgium ###
+force_publique = {
+    local_RGO_output = 0.15
+    icon = 1
+}
+
+### Canada ###
+rcmp = {
+    core_pop_militancy_modifier = -0.02
+    icon = 1
+}
+
+new_country = {
+    rgo_output = 0.1
+    supply_consumption = -0.2
+    poor_everyday_needs = -0.2
+    middle_everyday_needs = -0.2
+    rich_everyday_needs = -0.2
+    icon = 19
+}
+
+jewish_diaspora = {
+    icon = 20
+}
+
+### Ethiopia ###
+zemene_mesafint = {
+    mobilisation_size = 0.05
+    mobilization_economy_impact = -0.3
+    supply_consumption = -0.3
+    war_exhaustion = -0.5
+    icon = 5
+}
+
+### Scandinavia ###
+kalmar_union = {
+    prestige = 0.01
+    icon = 7
+}
+
+customs_union = {
+    RGO_throughput = 0.05
+    icon = 7
+}
+
+### American Events ###
+home_of_the_mormons = {
+    population_growth = 0.0005
+    icon = 19
+}
+
+gateway_to_harbor = {
+    immigrant_attract = 1
+    population_growth = 0.0002
+    icon = 9
+}
+
+sons_of_liberty = {
+    pop_consciousness_modifier = 0.1
+    pop_militancy_modifier = 0.1
+    icon = 18
+}
+
+apache_raiders = {
+    population_growth = -0.002
+    pop_militancy_modifier = 0.2
+    icon = 18
+}
+
+treaties_of_velasco = {
+    icon = 5
+}
+
+### Election Events ###
+
+election_cooldown = {
+    global_pop_consciousness_modifier = 0.01
+    icon = 13
+}
+
+violent_elections = {
+    global_pop_militancy_modifier = 0.03
+    issue_change_speed = -0.05
+    icon = 18
+}
+
+wartime_elections = {
+    war_exhaustion = 0.1
+    global_pop_militancy_modifier = -0.01
+    global_pop_consciousness_modifier = 0.02
+    issue_change_speed = 0.1
+    icon = 17
+}
+
+support_the_government = {
+    pop_militancy_modifier = -0.01
+    local_ruling_party_support = 0.5
+    icon = 19
+}
+
+### GSG Minimod
+
+mass_labour = {
+    rgo_throughput = 0.3
+    factory_throughput = -0.15
+    factory_owner_cost = 0.15
+    war_exhaustion = -1
+    global_pop_militancy_modifier = 0.05
+    icon = 13
+}
+
+onward_to_progress = {
+    factory_throughput = 0.15
+    factory_owner_cost = -0.15
+    global_pop_militancy_modifier = -0.1
+    icon = 13
+}
+
+#### Suez Canal ####
+
+suez_canal = {
+    icon = 11
+}
+
+suez_canal_dividend = {
+    icon = 9
+}
+
+#### Panama Canal ####
+
+panama_canal = {
+    icon = 11
+}
+
+panama_canal_dividend = {
+    icon = 11
+}
+
+#### Kiel Canal ####
+
+kiel_canal = {
+    icon = 11
+}
+
+kiel_canal_dividend = {
+    icon = 9
+}
+
+##### CSA/SLAVERY EVENTS #####
+atlantic_slave_trade = {
+    rgo_throughput = 0.1
+    global_pop_consciousness_modifier = 0.05
+    badboy = 0.03
+    mobilization_economy_impact = -0.05
+    icon = 6
+}
+
+slavery_propaganda = {
+    cb_generation_speed_modifier = 0.1
+    prestige = -0.05
+    global_pop_militancy_modifier = -0.02
+    global_pop_consciousness_modifier = -0.02
+    icon = 1
+}
+
+enslaved_freedom = {
+    prestige = -0.08
+    global_pop_militancy_modifier = 0.04
+    global_pop_consciousness_modifier = 0.04
+    rgo_output = 0.05
+    icon = 18
+}
+
+orleans_growth = {
+    immigrant_attract = 0.25
+    pop_militancy_modifier = -0.02
+    population_growth = 0.002
+    icon = 19
+}
+
+southern_hospitality = {
+    global_assimilation_rate = 0.15
+    global_pop_militancy_modifier = -0.02
+    global_pop_consciousness_modifier = -0.02
+    global_immigrant_attract = -0.15
+    prestige = -0.02
+    icon = 13
+}
+
+southern_neighbours = {
+    global_immigrant_attract = 0.15
+    global_assimilation_rate = -0.15
+    global_pop_consciousness_modifier = 0.02
+    badboy = -0.02
+    prestige = 0.02
+    icon = 7
+}
+
+national_rifles = {
+    global_pop_militancy_modifier = 0.01
+    war_exhaustion = -0.05
+    mobilisation_size = 0.01
+    icon = 16
+}
+
+boll_weevils_switched = {
+    farm_rgo_eff = -0.2
+    farm_rgo_size = -0.2
+    local_RGO_output = -0.4
+    pop_consciousness_modifier = 0.1
+    immigrant_push = 0.2
+    icon = 14
+}
+
+boll_weevils = {
+    farm_rgo_eff = -0.4
+    farm_rgo_size = 0.2
+    local_RGO_output = -0.1
+    pop_militancy_modifier = 0.02
+    immigrant_push = 0.3
+    icon = 14
+}
+
+hurricane_damage = {
+    pop_consciousness_modifier = 0.1
+    immigrant_push = 0.2
+	local_artisan_output = -0.5
+	local_factory_output = -0.5
+	local_RGO_output = -0.5
+	local_ship_build = 1.5
+    icon = 20
+}
+
+mississippi_flooding = {
+    pop_militancy_modifier = 0.05
+    immigrant_push = 0.2
+    life_rating = -0.25
+    farm_rgo_eff = -0.3
+    assimilation_rate = 0.25
+    icon = 20
+}
+
+orleans_growth_csa = {
+    immigrant_attract = 0.25
+    pop_militancy_modifier = -0.02
+    population_growth = 0.001
+    icon = 19
+}
+
+new_capital_modifier = {
+    immigrant_attract = 1
+    population_growth = 0.002
+    icon = 19
+}
+
+freemason_expulsion_modifier = {
+    education_efficiency_modifier = -0.15
+    global_pop_consciousness_modifier = 0.04
+    icon = 18
+}
+
+mulatto_modifier = {
+    non_accepted_pop_militancy_modifier = -0.02
+    non_accepted_pop_consciousness_modifier = -0.02
+    badboy = 0.01
+    icon = 16
+}
+
+quilombo_presence = {
+    local_RGO_throughput = -0.05
+    pop_militancy_modifier = 0.03
+    pop_consciousness_modifier = 0.03
+    assimilation_rate = -0.1
+    icon = 20
+}
+
+regency_modifier = {
+    prestige = -0.01
+    core_pop_consciousness_modifier = 0.02
+    core_pop_militancy_modifier = 0.02
+    diplomatic_points_modifier = -0.25
+    icon = 6
+}
+
+dom_pedro_ii = {
+    core_pop_militancy_modifier = -0.02
+    diplomatic_points_modifier = 0.2
+    research_points_modifier = 0.1
+    education_efficiency_modifier = 0.05
+    icon = 5
+}
+
+progressive_society_csa = {
+    pop_consciousness_modifier = 0.05
+    pop_militancy_modifier = 0.05
+    icon = 4
+}
+
+marxist_slaves = {
+    pop_consciousness_modifier = 0.025
+    local_ruling_party_support = -0.03
+    icon = 20
+}
+
+immigrant_workers_csa = {
+    local_RGO_output = -0.25
+    local_RGO_throughput = -0.25
+    local_factory_throughput = 0.1
+    local_factory_output = 0.1
+    pop_consciousness_modifier = 0.02
+    icon = 14
+}
+
+california_boom_modifier = {
+    immigrant_attract = 0.5
+    population_growth = 0.002
+    icon = 11
+}
+
+california_slow_boom_modifier = {
+    immigrant_attract = 0.25
+    population_growth = 0.001
+    icon = 11
+}
+
+##### HGC Mod Events ######
+
+withdrew_from_geneva_convention = {
+    diplomatic_points_modifier = -0.25
+    badboy = 0.01
+    icon = 6
+}
+
+small_immigration_boom = {
+    global_immigrant_attract = 1
+    icon = 17
+}
+
+slow_immigration_boom = {
+    global_immigrant_attract = 0.25
+    icon = 17
+}
+
+peacetime_mobilization = {
+    ruling_party_support = -0.4
+    loan_interest = 1
+    cb_generation_speed_modifier = -0.2
+    war_exhaustion = 0.05
+    prestige = -0.02
+    icon = 6
+}
+
+rebuilding_city = {
+	local_ruling_party_support = 0.5
+	pop_consciousness_modifier = -0.1
+	pop_militancy_modifier = -0.1
+    icon = 11
+}
+
+### Excavations ###
+
+inca_excavations = {
+    prestige = 0.01
+    icon = 5
+}
+
+inca_excavations_interrupted = {
+    prestige = -0.01
+    icon = 6
+}
+
+local_excavations = {
+    icon = 5
+}
+
+maya_excavations = {
+    prestige = 0.01
+    icon = 5
+}
+
+mesopotamian_excavations = {
+    prestige = 0.01
+    icon = 5
+}
+
+mycenaean_excavations = {
+    prestige = 0.01
+    icon = 3
+}
+
+minoan_excavations = {
+    prestige = 0.01
+    icon = 3
+}
+
+the_hedeselskab = {
+    farm_rgo_size = 2
+    mine_rgo_size = 2
+    icon = 13
+}
+
+blacks_to_liberia = {
+    icon = 20
+}
+
+slave_trade = {
+    icon = 20
+}
+
+rhine_crisis = {
+    icon = 16
+}
+
+fornorskningspolitikk = {
+    assimilation_rate = 0.2
+    icon = 18
+}
+
+finnish_assimilation = {
+    global_assimilation_rate = 0.15
+    icon = 18
+}
+
+finnish_more_assimilation = {
+    global_assimilation_rate = 0.425
+    icon = 18
+}
+
+newly_standardized_language = {
+    global_assimilation_rate = 0.1
+    education_efficiency_modifier = 0.1
+    icon = 18
+}
+
+turkish_oppression = {
+    non_accepted_pop_consciousness_modifier = 0.05
+    non_accepted_pop_militancy_modifier = 0.05
+    immigrant_push = 0.5
+    badboy = 0.02
+    icon = 18
+}
+
+fort_constructions = {
+    tax_efficiency = -0.10
+    icon = 10
+}
+
+norwegian_whaling = {
+    local_RGO_output = 10
+	local_RGO_throughput = 10
+	farm_rgo_eff = 10
+	farm_rgo_size = 10
+	immigrant_attract = 1
+	icon = 11
+}
+
+bomuldsfabrique_modifier = {
+    local_factory_throughput = 2
+	local_factory_output = 2
+	local_factory_input = 2
+	icon = 13
+}
+
+fire_damage = {
+	life_rating = -0.25
+	immigrant_push = 0.5
+	local_artisan_output = -0.5
+	local_factory_output = -0.5
+	local_RGO_output = -0.5
+	local_ship_build = 1.5
+	icon = 14
+}
+
+thrane_angry = {
+    core_pop_militancy_modifier = 0.01
+	icon = 20
+}
+
+thrane_glad = {
+    social_reform_desire = 0.5
+	min_social_spending = 1
+	max_social_spending = 1
+	max_tariff = -0.3
+	icon = 7
+}
+
+irish_scottish_suzerainty = {
+    local_factory_throughput = -0.5
+	local_rgo_throughput = -0.25
+	immigrant_attract = 0.3
+	local_ruling_party_support = 0.3
+	icon = 9
+}
+
+capital_gaelic_suzerainty = {
+    local_factory_throughput = -0.5
+	local_rgo_throughput = -0.25
+	immigrant_attract = 0.6
+	local_ruling_party_support = 0.6
+	icon = 9
+}
+
+irish_scottish_assimilation = {
+    local_factory_throughput = -0.1
+	local_rgo_output = -0.1
+	farm_rgo_size = -0.1
+    mine_rgo_size = -0.1
+	immigrant_attract = 0.3
+	assimilation_rate = 0.2
+	local_ruling_party_support = -0.3
+	icon = 9
+}
+
+nor_more_military = {
+	mobilisation_size = 0.10
+	naval_organisation = 0.1
+	land_organisation = 0.1
+	tax_efficiency = -0.1
+	icon = 15
+}
+
+baltic_trade = {
+	local_rgo_output = 1
+	local_factory_output = 1
+	local_artisan_output = 1
+	immigrant_attract = 0.1
+	local_repair = 1
+	local_ship_build = 0.5
+    icon = 11
+}
+
+william_walkers_fillibusters = {
+	icon = 4
+	pop_militancy_modifier = 0.1
+	pop_consciousness_modifier = 0.1
+}
+
+rise_of_stavanger = {
+    RGO_size = 1
+	population_growth = 0.001
+	immigrant_attract = 0.2
+    icon = 11
+}
+
+swedish_assimilation = {
+    local_factory_output = -0.05
+    local_factory_throughput = -0.05
+    assimilation_rate = 0.2
+    icon = 20
+}
+
+ottoman_autonomy = {
+	immigrant_attract = -0.5
+	local_RGO_throughput = -0.5
+	pop_militancy_modifier = -0.05
+	pop_consciousness_modifier = 0.02
+	icon = 15
+}
+
+querimonia = {
+	immigrant_attract = -0.5
+	local_RGO_throughput = -0.5
+	pop_militancy_modifier = -0.05
+	pop_consciousness_modifier = 0.02
+	tax_efficiency = -0.05
+	icon = 15
+}
+
+Emus = {
+    immigrant_attract = -0.2
+	local_RGO_throughput = -0.25
+	pop_militancy_modifier = 0.02
+	pop_consciousness_modifier = 0.01
+	icon = 15
+}
+
+Jizya_Egypt = {
+    tax_efficiency = 0.05
+    icon = 5
+}
+
+panic_of_eighteenthirtyseven = {
+    RGO_output = -0.02
+	factory_output = -0.03
+	ruling_party_support = -0.05
+	influence_modifier = -0.05
+    icon = 18
+}
+
+autonomy_conceded = {
+	assimilation_rate = -1
+	local_artisan_output = -0.2
+	local_repair = -2
+	local_RGO_throughput = -0.4
+	local_ship_build = 1.5
+	pop_consciousness_modifier = -0.1
+    icon = 18
+}
+
+cotton_boom = {
+    local_RGO_output = 0.05
+	immigrant_attract = 0.02
+	population_growth = 0.001
+    icon = 11
+}
+
+colonization_law_mex = {
+	global_immigrant_attract = 0.1
+	assimilation_rate = 0.05
+	icon = 17
+}
+
+colonization_law_mex_prov_small = {
+	immigrant_attract = 0.1
+	assimilation_rate = 0.1
+	icon = 19
+}
+
+colonization_law_mex_prov_big = {
+	immigrant_attract = 0.3
+	assimilation_rate = 0.3
+	icon = 19
+}
+
+texan_retribution = {
+	local_RGO_output = -0.2
+	local_RGO_throughput = -0.2
+	assimilation_rate = 3
+	pop_militancy_modifier = -0.03
+	pop_consciousness_modifier = 0.05
+	icon = 11
+}
+
+juarez_education_modifier = {
+	education_efficiency_modifier = 0.15
+	icon = 3
+}
+
+Caliphate = {
+	core_pop_militancy_modifier = -0.005
+	prestige = 0.01
+    icon = 5
+}
+
+social_spen_cleanup = {
+	max_social_spending = 1
+	icon = 10
+}
+
+francisco_morazan = {
+    prestige = 0.010
+    org_regain = 0.05
+    icon = 3
+}
+
+all_or_nothing = {
+    mobilisation_size = 0.76
+    mobilization_economy_impact = -0.7
+    core_pop_militancy_modifier = -0.1
+    war_exhaustion = -0.03
+    icon = 17
+}
+
+imperial_college_modifier = {
+	research_points_modifier = 0.05
+	icon = 9
+}
+
+indigo_dye = {
+    local_RGO_throughput = 0.10
+    icon = 11
+}
+
+indigo_dye_imp = {
+    local_RGO_throughput = 0.15
+    icon = 11
+}
+
+whaling_centre = {
+    local_RGO_throughput = 0.25
+	icon = 9
+}
+
+gauchos_and_sheep = {
+    farm_rgo_eff = 0.25
+	farm_rgo_size = 0.10
+	icon = 15
+}
+
+patagonia_wool_boom = {
+    immigrant_attract = 0.1
+    population_growth = 0.001
+    local_RGO_output = 4
+	farm_rgo_size = 0.5
+    icon = 11
+}
+
+french_blockade = {
+    import_cost = 5
+    war_exhaustion = 0.5
+    global_immigrant_attract = -1
+    icon = 8
+}
+british_blockade = {
+	immigrant_attract = -5
+	local_artisan_output = -2
+	local_factory_output = -2
+	local_repair = -2
+	local_RGO_output = -5
+	local_ship_build = 2
+	population_growth = -0.001
+    icon = 8
+}
+
+embalse = {
+    prestige = 0.01
+    immigrant_attract = 0.05
+    farm_rgo_eff = 0.25
+    farm_rgo_size = -0.05
+    icon = 13
+}
+
+yellowstone = {
+    immigrant_attract = 0.5
+    farm_rgo_eff = 0.10
+    icon = 11
+}
+
+hotsprings_modifier = {
+    immigrant_attract = 0.5
+    farm_rgo_eff = 0.10
+    icon = 11
+}
+
+radio_argentina = {
+    global_assimilation_rate = 0.025
+    education_efficiency_modifier = 0.005
+    core_pop_consciousness_modifier = 0.01
+}
+
+opera_house = {
+    education_efficiency_modifier = 0.05
+	immigrant_attract = 0.05
+    icon = 5
+}
+
+magellan_strait_owner = {
+    tariff_efficiency_modifier = 0.15
+    import_cost = -0.20
+    prestige = 0.01
+    icon = 7
+}
+
+magellan_strait = {
+    immigrant_attract = 0.05
+    local_repair = -0.10
+    local_ship_build = -0.10
+    icon = 11
+}
+
+rhode_island_voting = {
+	local_ruling_party_support = -2
+	pop_consciousness_modifier = 0.05
+	pop_militancy_modifier = 0.05
+    icon = 18
+}
+
+godeken_colonies = {
+    farm_rgo_eff = 0.5
+    population_growth = 0.0025
+    icon = 19
+}
+
+agricultural_colonies = {
+    farm_rgo_size = 0.20
+    population_growth = 0.001
+    assimilation_rate = -0.05
+    icon = 19
+}
+
+mazorca = {
+    leadership_modifier = 0.2
+	land_unit_start_experience = 10
+	land_organisation = 0.05
+    suppression_points_modifier = 0.5
+    icon = 16
+}
+
+kisilevs_reforms = {
+    tax_efficiency = 0.05
+    administrative_efficiency_modifier = 0.2
+    global_pop_consciousness_modifier = 0.05
+    icon = 5
+}
+
+the_peseta = {
+    tax_efficiency = 0.05
+    icon = 5
+}
+
+argie_college = {
+    education_efficiency_modifier = 0.1
+    global_pop_consciousness_modifier = -0.05
+    icon = 5
+}
+
+#STARTUP BUFFS
+
+startup_pop_growth_small = {
+	global_population_growth = 0.05
+	icon = 17
+}
+
+startup_pop_growth_big = {
+	global_population_growth = 0.1
+	icon = 17
+}
+
+startup_edf_small = {
+	education_efficiency_modifier = 0.05
+	icon = 3
+}
+
+startup_edf_big = {
+	education_efficiency_modifier = 0.1
+	icon = 3
+}
+
+startup_aor_small = {
+	land_organisation = 0.05
+	icon = 15
+}
+
+startup_aor_big = {
+	land_organisation = 0.1
+	icon = 15
+}
+
+parana_development = {
+    local_ship_build = -0.25
+	local_repair = 0.25
+    immigrant_attract = 0.2
+    population_growth = 0.001
+    farm_rgo_eff = 0.5
+	icon = 19
+}
+
+parana_development_forever = {
+    local_ship_build = -0.25
+	local_repair = 0.25
+    immigrant_attract = 0.3
+    farm_rgo_eff = 0.5
+	icon = 19
+}
+
+benito_juarez = {
+	education_efficiency_modifier = 0.1
+	global_pop_consciousness_modifier = 0.01
+	icon = 17
+}
+
+city_boom = {
+	immigrant_attract = 0.1
+	population_growth = 0.01
+	life_rating = 0.05
+	icon = 19
+}
+
+new_university_mex = {
+	education_efficiency_modifier = 0.05
+	icon = 5
+}
+
+london_mex_bank = {
+	tax_efficiency = 0.01
+	poor_savings_modifier = 0.01
+	loan_interest = -0.1
+	icon = 9
+}
+
+mex_hospital_prov = {
+	population_growth = 0.001
+	icon = 19
+}
+
+small_research_bonus = {
+	research_points = 2.5
+	icon = 3
+}
+
+big_research_bonus = {
+	research_points = 5
+	icon = 3
+}
+
+los_rurales = {
+	local_RGO_throughput = 0.05
+	icon = 19
+}
+
+special_administrative_zone = {
+	assimilation_rate = -0.2
+	pop_militancy_modifier = -0.1
+    local_RGO_output = -0.15
+    pop_consciousness_modifier = -0.1
+	icon = 2
+}
+
+prov_american_integration = {
+	immigrant_attract = 0.15
+	icon = 19
+}
+
+fundidora = {
+	local_RGO_output = 0.05
+	local_RGO_throughput = 0.05
+	pop_militancy_modifier = -0.01
+	pop_consciousness_modifier = -0.01
+	icon = 13
+}
+
+contestado_war = {
+    pop_militancy_modifier = 0.05
+    pop_consciousness_modifier = 0.05
+    local_RGO_output = -0.1
+    local_RGO_throughput = -0.1
+    icon = 18
+}
+
+foreign_imperial_examination = {
+    administrative_efficiency_modifier = 0.05
+    icon = 7
+}
+
+reforming_to_dnb = {
+    administrative_efficiency_modifier = 0.05
+    icon = 7
+}
+
+pedro_i = {
+    prestige = -0.01
+    core_pop_militancy_modifier = 0.2
+    core_pop_consciousness_modifier = 0.2
+    icon = 14
+}
+
+ayan_system = {
+    core_pop_consciousness_modifier = -0.02 #someone messed up the modifiers lol
+    core_pop_militancy_modifier = -0.02
+    prestige = -0.01
+    tax_efficiency = -0.2
+    administrative_efficiency_modifier = -0.2
+    land_organisation = -0.1
+    icon = 14
+}
+
+iturbide_house = {
+	immigrant_attract = -0.15
+	core_pop_consciousness_modifier = 0.01
+	ruling_party_support = 0.05
+	icon = 17
+}
+
+malones = {
+	global_pop_consciousness_modifier = 0.01
+	administrative_efficiency_modifier = -0.05
+    icon = 2
+}
+
+measles_epidemic_a = {
+    population_growth = -0.00025
+    icon = 20
+}
+measles_epidemic_b = {
+    population_growth = -0.00037
+    icon = 20
+}
+measles_epidemic_c = {
+    population_growth = -0.0018
+    icon = 20
+}
+measles_epidemic_d = {
+    population_growth = -0.0015
+    icon = 20
+}
+edict_of_toleration = {
+    global_assimilation_rate = -0.1
+	global_immigrant_attract = 0.05
+	non_accepted_pop_consciousness_modifier = -0.01
+	ruling_party_support = 0.05
+    icon = 18
+}
+the_merry_monarch = {
+    prestige = 0.1
+	research_points_modifier = 0.1
+    icon = 20
+}
+first_red_scare = {
+    suppression_points_modifier = 1
+	core_pop_militancy_modifier = -0.02
+	core_pop_consciousness_modifier = 0.05
+	icon = 16
+}
+PO_Expedition_m = {
+    navy_tech_research_bonus = 0.05
+    tariff_efficiency_modifier = 0.05
+    import_cost = -0.05
+    icon = 9
+}
+
+porfiriato = {
+	industry_tech_research_bonus = 0.1
+	education_efficiency_modifier = 0.05
+	core_pop_militancy_modifier = -0.01
+	core_pop_consciousness_modifier = 0.01
+	icon = 6
+}
+
+indigo_prov = {
+	local_RGO_output = -1
+	icon = 16
+}
+
+religioneros_modifier = {
+	pop_consciousness_modifier = 0.01
+	pop_militancy_modifier = 0.01
+	icon = 18
+}
+
+california_missions_mex = {
+	assimilation_rate = 0.05
+	pop_consciousness_modifier = -0.01
+	immigrant_attract = -0.2
+	local_RGO_output = -0.2
+	icon = 2
+}
+
+caste_war_modifier = {
+	assimilation_rate = -0.9
+	pop_militancy_modifier = 0.5
+	immigrant_attract = -1
+	local_RGO_output = -0.9
+	local_RGO_throughput = -0.9
+	icon = 18
+}
+
+asakir_i_zaptiye_nizamnamesi_m = {
+    non_accepted_pop_militancy_modifier = -0.01
+	icon = 17
+}
+no_spain_revolt = {
+	icon = 17
+}
+
+texas_boom_small = {
+	population_growth = 0.01
+	assimilation_rate = 0.1
+	immigrant_attract = 0.05
+	icon = 19
+}
+
+latin_american_integration = {
+	assimilation_rate = -1
+	pop_consciousness_modifier = 0.5
+	pop_militancy_modifier = 0.5
+}
+
+national_workshopsmod = {
+    min_social_spending = 1
+    icon = 3
+}
+
+bardo_tunis_modifier = {
+    war_exhaustion = -0.1
+    global_pop_militancy_modifier = 0.01
+    min_military_spending = 0.45
+    ruling_party_support = -0.25
+    land_organisation = 0.05
+    org_regain = 0.05
+    mobilisation_size = 0.05
+	mobilization_economy_impact = 0.15
+	land_unit_start_experience = 0.20
+	suppression_points_modifier = 0.2
+	tax_efficiency = -0.05
+    icon = 5
+}
+
+##### BRAZIL #####
+
+green_hell_start = {
+    assimilation_rate = -0.3
+    immigrant_attract = -5
+    local_RGO_output = 0.3
+    local_RGO_throughput = 0.3
+    farm_rgo_size = 0.3
+    farm_rgo_eff = -0.2
+    icon = 10
+}
+
+green_hell_mid = {
+    assimilation_rate = -0.1
+    immigrant_attract = -1.5
+    local_RGO_output = 0.3
+    local_RGO_throughput = 0.3
+    farm_rgo_size = 0.3
+    farm_rgo_eff = -0.1
+    icon = 10
+}
+
+green_hell_late = {
+    assimilation_rate = 0.3
+    immigrant_attract = 0.2
+    local_RGO_output = 0.5
+    local_RGO_throughput = 0.5
+    farm_rgo_size = 0.5
+    farm_rgo_eff = 0.3
+    icon = 9
+}
+
+sao_francisco_transposition = {
+    farm_rgo_eff = 0.5
+    mine_rgo_eff = 0.5
+    farm_rgo_size = 0.3
+    mine_rgo_size = 0.3
+    icon = 3
+}
+
+##### END OF THE BRAZIL SECTION #####
+
+gco_survived_modifier = {
+	global_pop_militancy_modifier = -0.2
+	global_assimilation_rate = 0.1
+	leadership_modifier = 1
+	loan_interest = -0.5
+	max_loan_modifier = 5
+	org_regain = 0.5
+	suppression_points_modifier = 1
+	unit_start_experience = 20
+	goods_demand = -0.1
+	icon = 17
+}
+
+MON_russian_subsidies = {
+    tax_efficiency = 0.2
+	poor_savings_modifier = 0.01
+    icon = 9
+}
+
+MON_no_subsidies = {
+    icon = 12
+}
+
+1830_mex_mining = {
+	mine_rgo_eff = -0.5
+	icon = 12
+}
+
+1840_mex_mining = {
+	mine_rgo_eff = -0.4
+	icon = 12
+}
+
+1850_mex_mining = {
+	mine_rgo_eff = -0.3
+	icon = 12
+}
+
+1860_mex_mining = {
+	mine_rgo_eff = -0.2
+	icon = 12
+}
+
+1870_mex_mining = {
+	mine_rgo_eff = -0.1
+	icon = 12
+}
+
+muhammad_sharif = {
+    war_exhaustion = -0.05
+    global_pop_militancy_modifier = -0.01
+    ruling_party_support = 0.15
+    land_organisation = 0.05
+    org_regain = 0.05
+    mobilisation_size = 0.1
+	mobilization_economy_impact = -0.05
+	land_unit_start_experience = 0.10
+	suppression_points_modifier = 0.1
+	tax_efficiency = 0.01
+	leadership_modifier = 1
+    icon = 5
+}
+
+puppet_adamawa = {
+	cb_generation_speed_modifier = -1
+    diplomatic_points_modifier = -0.25
+    war_exhaustion = -0.01
+    global_pop_militancy_modifier = 0.005
+    ruling_party_support = 0.10
+    org_regain = -0.01
+	mobilization_economy_impact = -0.1
+    mobilisation_size = -0.2
+	land_unit_start_experience = -0.10
+    research_points_modifier = -0.2
+    global_pop_consciousness_modifier = 0.02
+	tax_efficiency = -0.05
+	leadership_modifier = 0.05
+	goods_demand = -0.1
+	suppression_points_modifier = 0.2
+    icon = 6
+}
+puppet_ilorin = {
+	cb_generation_speed_modifier = -1
+    diplomatic_points_modifier = -0.25
+    war_exhaustion = -0.01
+    global_pop_militancy_modifier = 0.005
+    ruling_party_support = 0.10
+    org_regain = -0.01
+	mobilization_economy_impact = -0.1
+    mobilisation_size = -0.2
+	land_unit_start_experience = -0.10
+    research_points_modifier = -0.2
+    global_pop_consciousness_modifier = 0.02
+	tax_efficiency = -0.05
+	leadership_modifier = 0.05
+	goods_demand = -0.1
+	suppression_points_modifier = 0.2
+    icon = 6
+}
+puppet_mandara = {
+	cb_generation_speed_modifier = -1
+    diplomatic_points_modifier = -0.25
+    war_exhaustion = -0.01
+    global_pop_militancy_modifier = 0.005
+    ruling_party_support = 0.10
+    org_regain = -0.01
+	mobilization_economy_impact = -0.1
+    mobilisation_size = -0.2
+	land_unit_start_experience = -0.10
+    research_points_modifier = -0.2
+    global_pop_consciousness_modifier = 0.02
+	tax_efficiency = -0.05
+	leadership_modifier = 0.05
+	goods_demand = -0.1
+	suppression_points_modifier = 0.2
+    icon = 6
+}
+##### 1830 REWORK TEST #######
+
+standing_army_bach = {
+	org_regain = 0.05
+	leadership_modifier = 0.1
+	mobilisation_size = 0.01
+	land_organisation = 0.1
+	army_tech_research_bonus = 0.1
+	industry_tech_research_bonus = -0.1
+	factory_output = -0.1
+	factory_throughput = -0.1
+	icon = 5
+}
+fawning_army_bach = {
+	suppression_points_modifier = 1
+	global_pop_militancy_modifier = -0.01
+	global_pop_consciousness_modifier = 0.05
+	ruling_party_support = 0.1
+}
+
+france_land_crisis = {	
+	industry_tech_research_bonus = -0.1
+	commerce_tech_research_bonus = -0.1
+	global_pop_militancy_modifier = 0.1
+	rgo_output = -0.3
+	factory_throughput = -0.25
+	ruling_party_support = -0.25	
+	icon = 14
+}
+french_military_reform = {
+	org_regain = -0.05
+	land_organisation = -0.2
+	mobilization_impact = -0.2
+	land_unit_start_experience = -10
+	army_tech_research_bonus = -0.1
+}
+french_legion_royale = {
+	org_regain = 0.2
+	land_organisation = 0.2
+	land_unit_start_experience = 5
+}
+spanish_kings = {
+	global_pop_militancy_modifier = 0.02
+}
+bourbon_terror = {
+	global_pop_militancy_modifier = -0.1
+	badboy = 0.03
+}
+bourbon_moderation = {
+	global_pop_militancy_modifier = -0.05
+	global_pop_consciousness_modifier = -0.05
+}
+bourbon_reformism = {
+	global_pop_consciousness_modifier = -0.1
+}
+bourbon_agrarianism = {
+	mobilisation_size = 0.02
+	rgo_output = 0.1
+	rgo_throughput = 0.4
+	factory_throughput = -0.3
+	factory_output = -0.1
+}
+bourbon_threat = {
+	badboy = 0.05
+}
+distributism = {
+	mobilisation_size = 0.01
+	rgo_output = 0.1
+	rgo_throughput = 0.4
+	factory_throughput = -0.2
+	factory_output = -0.05
+	icon = 5
+}
+fueros_autonomy = {
+	assimilation_rate = -1
+	local_artisan_output = -0.2
+	local_repair = -2
+	local_RGO_throughput = -0.2
+	local_ship_build = 1.5
+	pop_consciousness_modifier = -0.1
+	pop_militancy_modifier = -0.1
+	icon = 18
+}
+fueros_autonomy_2 = {
+	assimilation_rate = -1.5
+	local_artisan_output = -0.2
+	local_repair = -2
+	local_RGO_throughput = -0.2
+	local_ship_build = 1.5
+	pop_consciousness_modifier = -0.2
+	pop_militancy_modifier = -0.2
+	icon = 18
+}
+fueros_autonomy_3 = {
+	assimilation_rate = -1
+	local_artisan_output = 0.2
+	local_repair = -2
+	local_RGO_throughput = 0.2
+	local_ship_build = 1.5
+	pop_consciousness_modifier = 0.1
+	pop_militancy_modifier = 0.1
+	icon = 18
+}
+fueros_autonomy_4 = {
+	assimilation_rate = -1
+	local_artisan_output = 0.2
+	local_repair = 2
+	local_RGO_throughput = 0.2
+	local_ship_build = 1.5
+	pop_consciousness_modifier = -0.2
+	pop_militancy_modifier = -0.2
+	icon = 18
+}
+post_raid_boom = {
+	population_growth = 0.006
+	local_RGO_throughput = 0.1
+	local_RGO_output = 0.1
+	icon = 17
+}
+kush_excavation = {
+	research_points_modifier = 2
+	prestige = 0.1
+}
+hieroglyph_education = {
+	education_efficiency_modifier = 0.6
+}
+ancient_napata = {
+	population_growth = 0.006
+	local_RGO_throughput = 0.2
+	local_RGO_output = 0.2
+}
+fueros_unresolved_1 = {
+	global_pop_militancy_modifier = 0.01
+	prestige = -0.01
+}
+fueros_unresolved_2 = {
+	global_pop_militancy_modifier = 0.01
+	prestige = -0.01
+}
+fueros_unresolved_3 = {
+	global_pop_militancy_modifier = 0.01
+	prestige = -0.01
+}
+fueros_unresolved_4 = {
+	global_pop_militancy_modifier = 0.01
+	prestige = -0.01
+}
+fueros_unresolved_5 = {
+	global_pop_militancy_modifier = 0.01
+	prestige = -0.01
+}
+fueros_unresolved_6 = {
+	global_pop_militancy_modifier = 0.01
+	prestige = -0.01
+}
+fueros_unresolved_7 = {
+	global_pop_militancy_modifier = 0.01
+	prestige = -0.01
+}
+carlist_distributism = {
+	education_efficiency_modifier = 0.2
+	administrative_efficiency_modifier = 0.1
+	mobilisation_size = 0.01
+	rgo_output = 0.1
+	rgo_throughput = 0.4
+	factory_throughput = -0.2
+	factory_output = -0.05
+	icon = 5
+}
+marotist_reforms = {
+	education_efficiency_modifier = 0.05
+	war_exhaustion = -1.5
+	org_regain = 0.05
+	army_tech_research_bonus = 0.05
+	land_organisation = 0.1
+	icon = 5
+}
+versailles_reconstruction = {
+	tax_efficiency = -0.2
+	global_pop_militancy_modifier = 0.03
+	administrative_efficiency_modifier = -0.05
+}
+versailles_court_culture = {
+	diplomatic_points_modifier = 0.5
+	influence_modifier = 0.5
+	prestige = 0.1
+	tax_efficiency = -0.05
+}
+military_fueros = {
+    land_organisation = -0.1
+    naval_organisation = -0.3
+    org_regain = -0.5
+    land_unit_start_experience = -5
+    naval_unit_start_experience = -5
+    mobilisation_size = -0.025
+    mobilisation_economy_impact = 1.35
+	global_pop_consciousness_modifier = 0.01
+	leadership_modifier = -0.2
+}
+###
+generic_survived_modifier = {
+	global_pop_militancy_modifier = -0.2
+	global_assimilation_rate = 0.1
+	leadership_modifier = 1
+	loan_interest = -0.5
+	max_loan_modifier = 5
+	org_regain = 0.5
+	suppression_points_modifier = 1
+	unit_start_experience = 20
+	goods_demand = -0.1
+	icon = 17
+}
+generic_resistance_to_regime = {
+	global_pop_militancy_modifier = 0.01
+	global_pop_consciousness_modifier = 0.01
+	rgo_output = -0.2
+	cb_generation_speed_modifier = -0.3
+	icon = 4
+}
+
+tehuantepec_canal_modifier = {
+	icon = 13
+}
+
+sart_renaissance = {
+	culture_tech_research_bonus = 0.1
+	education_efficiency_modifier = 0.05
+	research_points_modifier = 0.1
+	core_pop_militancy_modifier = -0.01
+	core_pop_consciousness_modifier = 0.01
+	influence_modifier = 0.1
+	icon = 6
+}
+ca_slapping_siberia = {
+	icon = 6
+}

@@ -898,6 +898,24 @@ public:
 	message_result get(sys::state& state, Cyto::Any& payload) noexcept final;
 };
 
+class deportation_scrollbar : public scrollbar {
+public:
+	dcon::gui_def_id definition;
+	explicit deportation_scrollbar(dcon::gui_def_id id) : definition(id) { }
+	void on_update(sys::state& state) noexcept override;
+	void on_value_change(sys::state& state, int32_t value) noexcept override;
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override;
+};
+
+class manual_pop_transfer_scrollbar : public scrollbar {
+public:
+	void on_update(sys::state& state) noexcept override;
+	void on_value_change(sys::state& state, int32_t value) noexcept override;
+};
+
 class multiline_text_element_base : public element_base {
 public:
 	float line_height = 0.f;

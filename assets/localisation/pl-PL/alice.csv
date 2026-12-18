@@ -1,4 +1,15 @@
 support_for_blank;obsługa $text$
+direct_migration_in_native_tooltip;Ustaw tę prowincję jako bezpośredni cel migracji do tego państwa. Kliknij ponownie, aby wyłączyć kierowanie.
+deportation_source_toggle_native_tooltip;Dodaj tę prowincję do listy źródeł kampanii przesiedleń dla jej stanu albo ją z niej usuń.
+deportation_destination_toggle_native_tooltip;Dodaj tę prowincję jako cel kampanii przesiedleń albo usuń ją z listy celów.
+deportation_category_primary_native_tooltip;Wybierz kulturę główną dla kampanii tego stanu źródłowego.
+deportation_category_accepted_native_tooltip;Wybierz kulturę akceptowaną dla kampanii tego stanu źródłowego.
+deportation_category_nonaccepted_native_tooltip;Wybierz inną kulturę występującą w zaznaczonych prowincjach źródłowych.
+province_transfer_toggle_native_tooltip;Zaznacz lub odznacz tę prowincję do transferu.
+province_transfer_state_toggle_native_tooltip;Zaznacz lub odznacz wszystkie prowincje w stanie należące do ciebie lub bezpośredniego poddanego.
+province_transfer_recipient_native_tooltip;Ustaw właściciela tej prowincji jako odbiorcę zaznaczonych prowincji.
+province_transfer_clear_native_tooltip;Wyczyść bieżące zaznaczenie prowincji do transferu.
+province_transfer_execute_native_tooltip;Przekaż wszystkie zaznaczone prowincje wybranemu odbiorcy.
 uh_support_for_blank;wsparcie izby wyższej dla $text$
 up_to;aż do
 scaled_support;proporcjonalnie do wsparcia $text$
@@ -1195,3 +1206,30 @@ alice_pnt_dominant_religion;?Dominująca religia:?! $x$
 alice_pnt_dominant_ideology;?Dominująca ideologia:?! $x$
 ledger_ppp_gdp;PKB (PPP)
 ledger_ppp_gdp_per_capita;PKB(PPP) na 1 milion osób
+MANUAL_POP_TRANSFER_SELECT;Wybierz tę grupę popów do ręcznego transferu
+MANUAL_POP_TRANSFER_EXECUTE;Przenieś wybraną liczbę osób do wskazanej prowincji
+DEPORTATION_WINDOW_OPEN;Otwórz ustawienia kampanii przesiedleń
+DEPORTATION_WINDOW_TITLE;Kampania przesiedleń
+DEPORTATION_WINDOW_INSTRUCTIONS;Wybieraj prowincje źródłowe i docelowe na mapie, a kampanię ustaw tutaj.
+DEPORTATION_WINDOW_STATUS;Wybór tej prowincji:
+DEPORTATION_EDITING_STATE;Edytowana kampania dla stanu
+DEPORTATION_SOURCE_SELECTED;Źródło zaznaczone
+DEPORTATION_SOURCE_NOT_SELECTED;Źródło niezaznaczone
+DEPORTATION_DEST_SELECTED;Cel zaznaczony
+DEPORTATION_DEST_NOT_SELECTED;Cel niezaznaczony
+DEPORTATION_CULTURE_LABEL;Kultura
+DEPORTATION_DAILY_LABEL;Osób dziennie
+DEPORTATION_TOTAL_LABEL;Łącznie osób
+DEPORTATION_START;START
+DEPORTATION_STOP;Zatrzymaj wszystkie kampanie przesiedleń
+DEPORTATION_SELECT_GOAL;Najpierw wybierz docelowe prowincje na mapie
+DEPORTATION_SELECT_SOURCE;Wybierz prowincję źródłową, aby ustawić kampanię stanu
+DEPORTATION_REMAINING_LABEL;Pozostało
+DEPORTATION_CULTURE_TOOLTIP;Kultura wybrana do deportacji z tego stanu.
+DEPORTATION_DAILY_TOOLTIP;Maksymalna liczba osób przenoszonych dziennie.
+DEPORTATION_REMAINING_TOOLTIP;Pozostała liczba osób do przeniesienia. Zmniejsza się automatycznie każdego dnia wraz z przesiedleniem.
+DEPORTATION_STATUS_RUNNING;Aktywna
+DEPORTATION_STATUS_WAITING;Oczekuje
+DEPORTATION_SOURCES_COUNT;Źródła
+DEPORTATION_DESTS_COUNT;Cele
+DEPORTATION_DRAFT_DESTS_INFO;Oczekujące cele (zostaną przypisane po zaznaczeniu źródła)

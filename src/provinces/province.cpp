@@ -672,6 +672,9 @@ void change_province_owner(sys::state& state, dcon::province_id id, dcon::nation
 
 	if(new_owner == old_owner)
 		return;
+	if(old_owner && size_t(old_owner.index()) < state.direct_migration_in_province.size()
+			&& state.direct_migration_in_province[size_t(old_owner.index())] == id)
+		state.direct_migration_in_province[size_t(old_owner.index())] = dcon::province_id{};
 
 	state.adjacency_data_out_of_date = true;
 	state.national_cached_values_out_of_date = true;
