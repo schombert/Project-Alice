@@ -180,16 +180,9 @@ public:
 	void button_action(sys::state& state) noexcept override {
 		ui::queue_unit_entry_info local_unit_entry = retrieve<ui::queue_unit_entry_info>(state, parent);
 		if(!local_unit_entry.is_navy) {
-			dcon::nation_id n = state.world.province_land_construction_get_nation(local_unit_entry.land_id);
-			dcon::unit_type_id utid = state.world.province_land_construction_get_type(local_unit_entry.land_id);
-			dcon::province_id p = state.world.pop_get_province_from_pop_location(state.world.province_land_construction_get_pop(local_unit_entry.land_id));
-			dcon::culture_id c = state.world.pop_get_culture(state.world.province_land_construction_get_pop(local_unit_entry.land_id));
-			command::cancel_land_unit_construction(state, n, p, c, utid);
+			command::cancel_land_unit_construction(state, state.local_player_nation, local_unit_entry.land_id);
 		} else {
-			dcon::nation_id n = state.world.province_naval_construction_get_nation(local_unit_entry.naval_id);
-			dcon::unit_type_id utid = state.world.province_naval_construction_get_type(local_unit_entry.naval_id);
-			dcon::province_id p = state.world.province_naval_construction_get_province(local_unit_entry.naval_id);
-			command::cancel_naval_unit_construction(state, n, p, utid);
+			command::cancel_naval_unit_construction(state, state.local_player_nation, local_unit_entry.naval_id);
 		}
 	}
 
@@ -230,11 +223,11 @@ public:
 	void button_action(sys::state& state) noexcept override {
 		if(is_navy) {
 			for(auto lc : state.world.nation_get_province_naval_construction(state.local_player_nation)) {
-				command::cancel_naval_unit_construction(state, state.local_player_nation, lc.get_province(), lc.get_type());
+				command::cancel_naval_unit_construction(state, state.local_player_nation, lc);
 			}
 		} else {
 			for(auto lc : state.world.nation_get_province_land_construction(state.local_player_nation)) {
-				command::cancel_land_unit_construction(state, state.local_player_nation, lc.get_pop().get_province_from_pop_location(), lc.get_pop().get_culture(), lc.get_type());
+				command::cancel_land_unit_construction(state, state.local_player_nation, lc);
 			}
 		}
 	}
@@ -730,9 +723,35 @@ public:
 	void on_update(sys::state& state) noexcept override {
 		row_contents.clear();
 		if(is_navy == false) {
-			state.world.nation_for_each_province_land_construction_as_nation(state.local_player_nation, [&](dcon::province_land_construction_id c) { row_contents.push_back(ui::queue_unit_entry_info{ c, dcon::province_naval_construction_id{0}, false }); });
+			std::vector<dcon::province_land_construction_id> constructions;
+			state.world.nation_for_each_province_land_construction_as_nation(state.local_player_nation, [&](dcon::province_land_construction_id c) { constructions.push_back(c); });
+			// sort by province name to group them by province as is expected behavior
+			std::sort(constructions.begin(), constructions.end(), [&](auto a, auto b){
+				auto prov_a = state.world.pop_get_province_from_pop_location( state.world.province_land_construction_get_pop(a));
+				auto prov_b = state.world.pop_get_province_from_pop_location( state.world.province_land_construction_get_pop(b));
+				if (prov_a == prov_b){
+					return a.value > b.value;
+				}
+				return prov_a.value > prov_b.value;
+			});
+			for (auto con : constructions) {
+				row_contents.push_back(ui::queue_unit_entry_info{ con, dcon::province_naval_construction_id{0}, false });
+			}
 		} else {
-			state.world.nation_for_each_province_naval_construction_as_nation(state.local_player_nation, [&](dcon::province_naval_construction_id c) { row_contents.push_back(ui::queue_unit_entry_info{ dcon::province_land_construction_id{0}, c, true }); });
+			std::vector<dcon::province_naval_construction_id> constructions;
+			state.world.nation_for_each_province_naval_construction_as_nation(state.local_player_nation, [&](dcon::province_naval_construction_id c) { constructions.push_back(c); });
+			// sort by province name to group them by province as is expected behavior
+			std::sort(constructions.begin(), constructions.end(), [&](auto a, auto b){
+				auto prov_a = state.world.province_naval_construction_get_province(a);
+				auto prov_b = state.world.province_naval_construction_get_province(b);
+				if (prov_a == prov_b){
+					return a.value > b.value;
+				}
+				return prov_a.value > prov_b.value;
+			});
+			for (auto con : constructions) {
+				row_contents.push_back(ui::queue_unit_entry_info{ dcon::province_land_construction_id{0}, con, true });
+			}
 		}
 		update(state);
 	}
@@ -960,12 +979,11 @@ public:
 			state.world.nation_for_each_province_land_construction_as_nation(state.local_player_nation, [&](dcon::province_land_construction_id c) {
 				auto lc = dcon::fatten(state.world, c);
 				if(p == state.world.pop_get_province_from_pop_location(state.world.province_land_construction_get_pop(c)))
-					command::cancel_land_unit_construction(state, state.local_player_nation, lc.get_pop().get_province_from_pop_location(), lc.get_pop().get_culture(), lc.get_type());
+					command::cancel_land_unit_construction(state, state.local_player_nation, lc);
 			});
 		} else {
 			state.world.province_for_each_province_naval_construction(p, [&](dcon::province_naval_construction_id c) {
-				auto lc = dcon::fatten(state.world, c);
-				command::cancel_naval_unit_construction(state, state.local_player_nation, lc.get_province(), lc.get_type());
+				command::cancel_naval_unit_construction(state, state.local_player_nation, c);
 			});
 		}
 	}

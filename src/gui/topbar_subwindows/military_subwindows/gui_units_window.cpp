@@ -202,16 +202,14 @@ public:
 		auto info = retrieve<military_unit_info<dcon::army_id>>(state, parent);
 		if(std::holds_alternative<dcon::province_land_construction_id>(info)) {
 			auto pc = std::get<dcon::province_land_construction_id>(info);
-			auto pop = state.world.province_land_construction_get_pop(pc);
-			disabled = !command::can_cancel_land_unit_construction(state, state.local_player_nation, state.world.pop_get_province_from_pop_location(pop), state.world.pop_get_culture(pop), state.world.province_land_construction_get_type(pc));
+			disabled = !command::can_cancel_land_unit_construction(state, state.local_player_nation, pc);
 		}
 	}
 	void button_action(sys::state& state) noexcept override {
 		auto info = retrieve<military_unit_info<dcon::army_id>>(state, parent);
 		if(std::holds_alternative<dcon::province_land_construction_id>(info)) {
 			auto pc = std::get<dcon::province_land_construction_id>(info);
-			auto pop = state.world.province_land_construction_get_pop(pc);
-			command::cancel_land_unit_construction(state, state.local_player_nation, state.world.pop_get_province_from_pop_location(pop), state.world.pop_get_culture(pop), state.world.province_land_construction_get_type(pc));
+			command::cancel_land_unit_construction(state, state.local_player_nation, pc);
 		}
 	}
 };
@@ -223,18 +221,14 @@ public:
 		auto info = retrieve<military_unit_info<dcon::navy_id>>(state, parent);
 		if(std::holds_alternative<dcon::province_naval_construction_id>(info)) {
 			auto pc = std::get<dcon::province_naval_construction_id>(info);
-			auto loc = state.world.province_naval_construction_get_province(pc);
-			auto type = state.world.province_naval_construction_get_type(pc);
-			disabled = !command::can_cancel_naval_unit_construction(state, state.local_player_nation, loc, type);
+			disabled = !command::can_cancel_naval_unit_construction(state, state.local_player_nation, pc);
 		}
 	}
 	void button_action(sys::state& state) noexcept override {
 		auto info = retrieve<military_unit_info<dcon::navy_id>>(state, parent);
 		if(std::holds_alternative<dcon::province_naval_construction_id>(info)) {
 			auto pc = std::get<dcon::province_naval_construction_id>(info);
-			auto loc = state.world.province_naval_construction_get_province(pc);
-			auto type = state.world.province_naval_construction_get_type(pc);
-			command::cancel_naval_unit_construction(state, state.local_player_nation, loc, type);
+			command::cancel_naval_unit_construction(state, state.local_player_nation, pc);
 		}
 	}
 };
@@ -555,6 +549,17 @@ public:
 					return std::get<dcon::province_land_construction_id>(variant);
 				}
 			};
+			// for grouping the constructions by province
+			auto construction_sort_func = [&](const military_unit_info<T>& a, const military_unit_info<T>& b) {
+				auto a_construction = get_construction(a);
+				auto b_construction = get_construction(b);
+				auto a_prov = economy::construction_get_location(state, a_construction);
+				auto b_prov = economy::construction_get_location(state, b_construction);
+				if (a_prov == b_prov) {
+					return a_construction.value > b_construction.value;
+				}
+				return a_prov.value > b_prov.value;
+			};
 			switch(sort_data.sort_by) {
 			case unit_sort_type::name:
 			{
@@ -574,9 +579,7 @@ public:
 							return false;
 						}
 						else {
-							auto a_construction = get_construction(a);
-							auto b_construction = get_construction(a);
-							return a_construction.value > b_construction.value;
+							return construction_sort_func(a, b);
 						}
 					});
 				}
@@ -593,9 +596,7 @@ public:
 						} else if(std::holds_alternative<T>(b)) {
 							return false;
 						} else {
-							auto a_construction = get_construction(a);
-							auto b_construction = get_construction(a);
-							return a_construction.value > b_construction.value;
+							return construction_sort_func(a, b);
 						}
 					});
 				}
@@ -616,9 +617,7 @@ public:
 						} else if(std::holds_alternative<T>(b)) {
 							return false;
 						} else {
-							auto a_construction = get_construction(a);
-							auto b_construction = get_construction(a);
-							return a_construction.value > b_construction.value;
+							return construction_sort_func(a, b);
 						}
 					});
 				}
@@ -635,9 +634,7 @@ public:
 						} else if(std::holds_alternative<T>(b)) {
 							return false;
 						} else {
-							auto a_construction = get_construction(a);
-							auto b_construction = get_construction(a);
-							return a_construction.value > b_construction.value;
+							return construction_sort_func(a, b);
 						}
 					});
 				}

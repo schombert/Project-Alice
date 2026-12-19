@@ -2016,6 +2016,7 @@ disconnected_message_on_banlist;You are banned from this lobby
 disconnected_message_game_ended;The game has ended
 disconnected_message_game_full;The lobby cannot support more players
 disconnected_message_invalid_command_received_client;Network error: Received an malformed/invalid command from the host. Check log for details
+disconnected_message_invalid_handshake;Network error: Received an invalid handshake result
 private_message_btn_disabled_tooltip;You cannot private message yourself
 private_message_button_tooltip;Click to toggle whether this player will receive chat messages from you
 player_loaded_status;Ready
@@ -2218,4 +2219,6 @@ expected_export_price;Expected export price
 trade_volume_speed_multiplier;Speed mulltiplier
 leader_entry_tt;?GLeft-click?W to select. Star(*) means they are currently assigned.
 show_assigned_leaders_tt;Show already-assigned leaders in the leader listbox
-
+alice_preview_btn_text;PREVIEW
+alice_preview_btn_tooltip;Start the game without any changes being made to the save (no AI activated and no other changes to the gamestate) without the ability to un-pause
+alice_preview_btn_no_mp_tooltip;Preview game is only allowed in single-player
