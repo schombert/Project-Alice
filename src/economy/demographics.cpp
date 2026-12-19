@@ -3912,6 +3912,10 @@ void run_deportation_campaigns(sys::state& state) {
 				auto pop = pop_location.get_pop();
 				if(pop.get_culture() != campaign.culture)
 					continue;
+				if(campaign.pop_type && pop.get_poptype() != campaign.pop_type)
+					continue;
+				if(campaign.religion && pop.get_religion() != campaign.religion)
+					continue;
 				auto available = int32_t(std::max(0.0f, std::floor(pop.get_size())));
 				if(available <= 0)
 					continue;
@@ -3938,7 +3942,8 @@ void run_deportation_campaigns(sys::state& state) {
 		if(destinations.empty())
 			continue;
 
-		auto daily_total = int32_t(std::min<int64_t>({ campaign.daily_rate, campaign.remaining_people, available_total }));
+		auto max_daily = std::max(1, campaign.remaining_people / 10);
+		auto daily_total = int32_t(std::min<int64_t>({ campaign.daily_rate, max_daily, campaign.remaining_people, available_total }));
 		if(daily_total <= 0)
 			continue;
 		int32_t allocated = 0;
@@ -3982,6 +3987,10 @@ void run_deportation_campaigns(sys::state& state) {
 					auto amount = each + (int32_t(i) < remainder ? 1 : 0);
 					if(amount > 0 && transfer_pop_people(state, source.pop, destinations[eligible[i]], amount)) {
 						destination_totals[eligible[i]] += amount;
+						auto dest_idx = size_t(destinations[eligible[i]].index());
+						if(state.deportation_received_by_province.size() <= dest_idx)
+							state.deportation_received_by_province.resize(dest_idx + 1, 0);
+						state.deportation_received_by_province[dest_idx] += amount;
 						left -= amount;
 						moved_total += amount;
 					}

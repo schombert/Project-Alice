@@ -4135,10 +4135,48 @@ bool can_configure_deportation_campaign(sys::state& state, dcon::nation_id sourc
 			return false;
 		return true;
 	}
-	if(!campaign && (action == deportation_config_action::set_daily_rate || action == deportation_config_action::set_total || action == deportation_config_action::set_culture))
+	if(!campaign && (action == deportation_config_action::set_daily_rate || action == deportation_config_action::set_total
+			|| action == deportation_config_action::set_culture || action == deportation_config_action::set_pop_type
+			|| action == deportation_config_action::set_religion))
 		return false;
 	if(action == deportation_config_action::set_daily_rate || action == deportation_config_action::set_total)
 		return value >= 0;
+	if(action == deportation_config_action::set_pop_type) {
+		if(value < 0)
+			return true; // -1 means "All pop types"
+		if(uint32_t(value) >= state.world.pop_type_size())
+			return false;
+		dcon::pop_type_id pt{ dcon::pop_type_id::value_base_t(value) };
+		for(auto source_province : campaign->source_provinces) {
+			if(!dcon::is_valid_index(source_province) || uint32_t(source_province.index()) >= state.world.province_size()
+					|| state.world.province_get_state_from_abstract_state_membership(source_province) != source_state
+					|| !is_direct_player_domain(state, source, state.world.province_get_nation_from_province_ownership(source_province)))
+				continue;
+			for(auto pop : state.world.province_get_pop_location(source_province)) {
+				if(pop.get_pop().get_poptype() == pt && (!campaign->culture || pop.get_pop().get_culture() == campaign->culture))
+					return true;
+			}
+		}
+		return false;
+	}
+	if(action == deportation_config_action::set_religion) {
+		if(value < 0)
+			return true; // -1 means "All religions"
+		if(uint32_t(value) >= state.world.religion_size())
+			return false;
+		dcon::religion_id rel{ dcon::religion_id::value_base_t(value) };
+		for(auto source_province : campaign->source_provinces) {
+			if(!dcon::is_valid_index(source_province) || uint32_t(source_province.index()) >= state.world.province_size()
+					|| state.world.province_get_state_from_abstract_state_membership(source_province) != source_state
+					|| !is_direct_player_domain(state, source, state.world.province_get_nation_from_province_ownership(source_province)))
+				continue;
+			for(auto pop : state.world.province_get_pop_location(source_province)) {
+				if(pop.get_pop().get_religion() == rel && (!campaign->culture || pop.get_pop().get_culture() == campaign->culture))
+					return true;
+			}
+		}
+		return false;
+	}
 	if(action == deportation_config_action::set_culture) {
 		if(!dcon::is_valid_index(culture) || uint32_t(culture.index()) >= state.world.culture_size())
 			return false;
@@ -4161,6 +4199,7 @@ void execute_configure_deportation_campaign(sys::state& state, dcon::nation_id s
 		return;
 	if(action == deportation_config_action::stop_all) {
 		state.deportation_campaigns.erase(std::remove_if(state.deportation_campaigns.begin(), state.deportation_campaigns.end(), [&](auto const& c) { return c.owner == source; }), state.deportation_campaigns.end());
+		state.deportation_received_by_province.clear();
 		return;
 	}
 	auto campaign = find_deportation_campaign(state, source, source_state);
@@ -4206,11 +4245,36 @@ void execute_configure_deportation_campaign(sys::state& state, dcon::nation_id s
 		}
 	} else if(action == deportation_config_action::set_culture) {
 		campaign->culture = culture;
+		bool pt_valid = !campaign->pop_type;
+		bool rel_valid = !campaign->religion;
+		for(auto source_province : campaign->source_provinces) {
+			if(!dcon::is_valid_index(source_province) || uint32_t(source_province.index()) >= state.world.province_size())
+				continue;
+			for(auto pop : state.world.province_get_pop_location(source_province)) {
+				if(pop.get_pop().get_culture() != culture)
+					continue;
+				if(campaign->pop_type && pop.get_pop().get_poptype() == campaign->pop_type)
+					pt_valid = true;
+				if(campaign->religion && pop.get_pop().get_religion() == campaign->religion)
+					rel_valid = true;
+			}
+		}
+		if(!pt_valid)
+			campaign->pop_type = dcon::pop_type_id{};
+		if(!rel_valid)
+			campaign->religion = dcon::religion_id{};
+	} else if(action == deportation_config_action::set_pop_type) {
+		campaign->pop_type = value < 0 ? dcon::pop_type_id{} : dcon::pop_type_id(dcon::pop_type_id::value_base_t(value));
+	} else if(action == deportation_config_action::set_religion) {
+		campaign->religion = value < 0 ? dcon::religion_id{} : dcon::religion_id(dcon::religion_id::value_base_t(value));
 	} else if(action == deportation_config_action::set_daily_rate) {
-		campaign->daily_rate = value;
+		auto max_daily = campaign->remaining_people > 0 ? std::max(1, campaign->remaining_people / 10) : 0;
+		campaign->daily_rate = std::clamp(value, 0, max_daily);
 	} else if(action == deportation_config_action::set_total) {
 		campaign->total_people = value;
 		campaign->remaining_people = value;
+		auto max_daily = value > 0 ? std::max(1, value / 10) : 0;
+		campaign->daily_rate = std::min(campaign->daily_rate, max_daily);
 	}
 	campaign->active = !campaign->source_provinces.empty() && campaign->remaining_people > 0 && campaign->daily_rate > 0;
 }

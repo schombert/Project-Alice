@@ -293,7 +293,7 @@ struct pop_transfer_data {
 	int32_t amount;
 };
 
-enum class deportation_config_action : uint8_t { toggle_source = 0, toggle_destination = 1, set_culture = 2, set_daily_rate = 3, set_total = 4, stop_all = 5 };
+enum class deportation_config_action : uint8_t { toggle_source = 0, toggle_destination = 1, set_culture = 2, set_daily_rate = 3, set_total = 4, stop_all = 5, set_pop_type = 6, set_religion = 7 };
 struct deportation_config_data {
 	dcon::state_definition_id source_state;
 	dcon::province_id province;

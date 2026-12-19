@@ -2349,7 +2349,9 @@ std::unique_ptr<element_base> make_element_immediate(sys::state& state, dcon::gu
 	} else if(def.get_element_type() == ui::element_type::scrollbar) {
 		auto name = state.to_string_view(def.name);
 		std::unique_ptr<scrollbar> res;
-		if(name == "deportation_culture_slider_native" || name == "deportation_daily_slider_native" || name == "deportation_total_slider_native")
+		if(name == "deportation_culture_slider_native" || name == "deportation_pop_type_slider_native"
+				|| name == "deportation_religion_slider_native" || name == "deportation_daily_slider_native"
+				|| name == "deportation_total_slider_native")
 			res = std::make_unique<deportation_scrollbar>(id);
 		else if(name == "manual_pop_transfer_amount_native")
 			res = std::make_unique<manual_pop_transfer_scrollbar>();
@@ -2741,23 +2743,53 @@ message_result scrollbar::get(sys::state& state, Cyto::Any& payload) noexcept {
 
 void deportation_scrollbar::on_update(sys::state& state) noexcept {
 	auto province = retrieve<dcon::province_id>(state, parent);
+	auto mode = deportation_get_province_mode(state, province);
+	bool is_source_mode = (mode == deportation_province_mode::source);
 	auto source_state = deportation_active_source_state(state, province);
 	auto campaign = deportation_find_campaign_for_state(state, source_state);
 	auto name = state.to_string_view(state.ui_defs.gui[definition].name);
-	set_visible(state, true);
+
+	auto set_disabled_all = [&](bool d) {
+		is_disabled = d;
+		if(slider)
+			slider->disabled = d;
+		if(track)
+			track->disabled = d;
+		if(left)
+			left->disabled = d;
+		if(right)
+			right->disabled = d;
+	};
+	set_disabled_all(!is_source_mode);
+
 	int32_t value = 0;
 	int32_t upper = 65535;
 	if(name == "deportation_culture_slider_native") {
 		auto cultures = deportation_cultures_for_state(state, source_state, state.deportation_culture_category);
 		if(cultures.empty()) {
-			set_visible(state, false);
+			change_settings(state, mutable_scrollbar_settings{0, 1, 0, 0, true});
+			stored_value = 0;
+			update_raw_value(state, 0);
+			set_disabled_all(true);
 			return;
 		}
 		upper = int32_t(cultures.size()) - 1;
 		auto selected = campaign ? std::find(cultures.begin(), cultures.end(), campaign->culture) : cultures.end();
 		value = selected == cultures.end() ? 0 : int32_t(selected - cultures.begin());
+	} else if(name == "deportation_pop_type_slider_native") {
+		auto types = deportation_pop_types_for_state(state, source_state, campaign ? campaign->culture : dcon::culture_id{});
+		upper = std::max(0, int32_t(types.size()) - 1);
+		auto selected = campaign ? std::find(types.begin(), types.end(), campaign->pop_type) : types.begin();
+		value = selected == types.end() ? 0 : int32_t(selected - types.begin());
+	} else if(name == "deportation_religion_slider_native") {
+		auto rels = deportation_religions_for_state(state, source_state, campaign ? campaign->culture : dcon::culture_id{});
+		upper = std::max(0, int32_t(rels.size()) - 1);
+		auto selected = campaign ? std::find(rels.begin(), rels.end(), campaign->religion) : rels.begin();
+		value = selected == rels.end() ? 0 : int32_t(selected - rels.begin());
 	} else if(name == "deportation_daily_slider_native") {
-		value = campaign ? campaign->daily_rate : 0;
+		int32_t max_daily = (campaign && campaign->remaining_people > 0) ? std::max(1, campaign->remaining_people / 10) : 0;
+		upper = max_daily;
+		value = campaign ? std::min(campaign->daily_rate, max_daily) : 0;
 	} else {
 		value = campaign ? campaign->remaining_people : 0;
 	}
@@ -2767,15 +2799,19 @@ void deportation_scrollbar::on_update(sys::state& state) noexcept {
 }
 
 void deportation_scrollbar::on_value_change(sys::state& state, int32_t value) noexcept {
+	if(is_disabled)
+		return;
 	auto province = retrieve<dcon::province_id>(state, parent);
-	if(!state.local_player_nation)
+	if(!state.local_player_nation || deportation_get_province_mode(state, province) != deportation_province_mode::source)
 		return;
 	auto source_state = deportation_active_source_state(state, province);
 	if(!source_state)
 		return;
+	auto campaign = deportation_find_campaign_for_state(state, source_state);
 	auto name = state.to_string_view(state.ui_defs.gui[definition].name);
 	if(name == "deportation_daily_slider_native") {
-		int32_t clamped = std::max(0, value);
+		int32_t max_daily = (campaign && campaign->remaining_people > 0) ? std::max(1, campaign->remaining_people / 10) : 0;
+		int32_t clamped = std::clamp(value, 0, max_daily);
 		if(command::can_configure_deportation_campaign(state, state.local_player_nation, source_state,
 				command::deportation_config_action::set_daily_rate, {}, {}, clamped)) {
 			command::configure_deportation_campaign(state, state.local_player_nation, source_state,
@@ -2789,6 +2825,30 @@ void deportation_scrollbar::on_value_change(sys::state& state, int32_t value) no
 				command::deportation_config_action::set_total, {}, {}, clamped)) {
 			command::configure_deportation_campaign(state, state.local_player_nation, source_state,
 				command::deportation_config_action::set_total, {}, {}, clamped);
+		}
+		return;
+	}
+	if(name == "deportation_pop_type_slider_native") {
+		auto types = deportation_pop_types_for_state(state, source_state, campaign ? campaign->culture : dcon::culture_id{});
+		if(value >= 0 && size_t(value) < types.size()) {
+			int32_t payload_val = types[size_t(value)] ? int32_t(types[size_t(value)].index()) : -1;
+			if(command::can_configure_deportation_campaign(state, state.local_player_nation, source_state,
+					command::deportation_config_action::set_pop_type, {}, {}, payload_val)) {
+				command::configure_deportation_campaign(state, state.local_player_nation, source_state,
+					command::deportation_config_action::set_pop_type, {}, {}, payload_val);
+			}
+		}
+		return;
+	}
+	if(name == "deportation_religion_slider_native") {
+		auto rels = deportation_religions_for_state(state, source_state, campaign ? campaign->culture : dcon::culture_id{});
+		if(value >= 0 && size_t(value) < rels.size()) {
+			int32_t payload_val = rels[size_t(value)] ? int32_t(rels[size_t(value)].index()) : -1;
+			if(command::can_configure_deportation_campaign(state, state.local_player_nation, source_state,
+					command::deportation_config_action::set_religion, {}, {}, payload_val)) {
+				command::configure_deportation_campaign(state, state.local_player_nation, source_state,
+					command::deportation_config_action::set_religion, {}, {}, payload_val);
+			}
 		}
 		return;
 	}
@@ -2818,10 +2878,28 @@ void deportation_scrollbar::update_tooltip(sys::state& state, int32_t, int32_t, 
 		else
 			text::add_to_layout_box(state, contents, box, std::string_view("-"));
 		text::close_layout_box(contents, box);
+	} else if(name == "deportation_pop_type_slider_native") {
+		text::add_line(state, contents, "DEPORTATION_POP_TYPE_TOOLTIP");
+		auto box = text::open_layout_box(contents);
+		if(campaign && campaign->pop_type)
+			text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, state.world.pop_type_get_name(campaign->pop_type)));
+		else
+			text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "DEPORTATION_ALL_FILTER"));
+		text::close_layout_box(contents, box);
+	} else if(name == "deportation_religion_slider_native") {
+		text::add_line(state, contents, "DEPORTATION_RELIGION_TOOLTIP");
+		auto box = text::open_layout_box(contents);
+		if(campaign && campaign->religion)
+			text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, state.world.religion_get_name(campaign->religion)));
+		else
+			text::add_to_layout_box(state, contents, box, text::produce_simple_string(state, "DEPORTATION_ALL_FILTER"));
+		text::close_layout_box(contents, box);
 	} else if(name == "deportation_daily_slider_native") {
 		text::add_line(state, contents, "DEPORTATION_DAILY_TOOLTIP");
+		text::add_line(state, contents, "DEPORTATION_DAILY_MAX_HINT");
+		int32_t max_daily = (campaign && campaign->remaining_people > 0) ? std::max(1, campaign->remaining_people / 10) : 0;
 		auto box = text::open_layout_box(contents);
-		text::add_to_layout_box(state, contents, box, std::to_string(campaign ? campaign->daily_rate : 0));
+		text::add_to_layout_box(state, contents, box, std::to_string(campaign ? campaign->daily_rate : 0) + " / " + std::to_string(max_daily));
 		text::close_layout_box(contents, box);
 	} else {
 		text::add_line(state, contents, "DEPORTATION_REMAINING_TOOLTIP");

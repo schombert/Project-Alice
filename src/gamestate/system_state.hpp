@@ -466,6 +466,8 @@ struct deportation_campaign {
 	std::vector<dcon::province_id> source_provinces;
 	std::vector<dcon::province_id> destination_provinces;
 	dcon::culture_id culture;
+	dcon::pop_type_id pop_type;
+	dcon::religion_id religion;
 	int32_t total_people = 0;
 	int32_t daily_rate = 0;
 	int32_t remaining_people = 0;
@@ -601,6 +603,7 @@ struct alignas(64) state {
 	// Per nation direct destination for incoming migration; empty means use normal weighting.
 	std::vector<dcon::province_id> direct_migration_in_province;
 	std::vector<deportation_campaign> deportation_campaigns;
+	std::vector<int32_t> deportation_received_by_province; // total deported people received per destination province
 	std::vector<province_transfer_selection> province_transfer_selections; // transient selection, synchronized by commands
 	uint8_t deportation_culture_category = 0; // client-local GUI choice: primary, accepted, non-accepted
 	dcon::state_definition_id deportation_source_state_ui; // active source state for campaign controls

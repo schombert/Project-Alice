@@ -1326,3 +1326,17 @@ DEPORTATION_STATUS_WAITING;Waiting
 DEPORTATION_SOURCES_COUNT;Sources
 DEPORTATION_DESTS_COUNT;Destinations
 DEPORTATION_DRAFT_DESTS_INFO;Pending destinations (will apply when you check a source province)
+DEPORTATION_SOURCE_LABEL;Deportation source
+DEPORTATION_DEST_LABEL;Deportation destination
+DEPORTATION_POP_TYPE_LABEL;Pop type
+DEPORTATION_RELIGION_LABEL;Religion
+DEPORTATION_ALL_FILTER;All
+DEPORTATION_POP_TYPE_TOOLTIP;POP type selected for deportation from this state (only types present in the source are shown).
+DEPORTATION_RELIGION_TOOLTIP;Religion selected for deportation from this state (only religions present in the source are shown).
+DEPORTATION_DAILY_MAX_HINT;Maximum 10% of remaining people to deport
+DEPORTATION_CLEAR_ALL;CLEAR ALL SELECTIONS
+DEPORTATION_RECEIVED_COUNT;Deported here so far
+DEPORTATION_SOURCES_LIST;Source provinces
+DEPORTATION_DESTS_LIST;Destination provinces
+DEPORTATION_NONE;None
+DEPORTATION_PENDING_TAG;pending

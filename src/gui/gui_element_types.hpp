@@ -901,6 +901,7 @@ public:
 class deportation_scrollbar : public scrollbar {
 public:
 	dcon::gui_def_id definition;
+	bool is_disabled = false;
 	explicit deportation_scrollbar(dcon::gui_def_id id) : definition(id) { }
 	void on_update(sys::state& state) noexcept override;
 	void on_value_change(sys::state& state, int32_t value) noexcept override;

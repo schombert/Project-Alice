@@ -701,12 +701,15 @@ uint8_t const* read_save_section(uint8_t const* ptr_in, uint8_t const* section_e
 			ptr_in = deserialize(ptr_in, campaign.source_provinces);
 			ptr_in = deserialize(ptr_in, campaign.destination_provinces);
 			ptr_in = memcpy_deserialize(ptr_in, campaign.culture);
+			ptr_in = memcpy_deserialize(ptr_in, campaign.pop_type);
+			ptr_in = memcpy_deserialize(ptr_in, campaign.religion);
 			ptr_in = memcpy_deserialize(ptr_in, campaign.total_people);
 			ptr_in = memcpy_deserialize(ptr_in, campaign.daily_rate);
 			ptr_in = memcpy_deserialize(ptr_in, campaign.remaining_people);
 			ptr_in = memcpy_deserialize(ptr_in, campaign.active);
 		}
 	}
+	ptr_in = deserialize(ptr_in, state.deportation_received_by_province);
 	ptr_in = memcpy_deserialize(ptr_in, state.game_seed);
 	ptr_in = memcpy_deserialize(ptr_in, state.crisis_state);
 	ptr_in = deserialize(ptr_in, state.crisis_participants);
@@ -774,12 +777,15 @@ uint8_t* write_save_section(uint8_t* ptr_in, sys::state& state) {
 			ptr_in = serialize(ptr_in, campaign.source_provinces);
 			ptr_in = serialize(ptr_in, campaign.destination_provinces);
 			ptr_in = memcpy_serialize(ptr_in, campaign.culture);
+			ptr_in = memcpy_serialize(ptr_in, campaign.pop_type);
+			ptr_in = memcpy_serialize(ptr_in, campaign.religion);
 			ptr_in = memcpy_serialize(ptr_in, campaign.total_people);
 			ptr_in = memcpy_serialize(ptr_in, campaign.daily_rate);
 			ptr_in = memcpy_serialize(ptr_in, campaign.remaining_people);
 			ptr_in = memcpy_serialize(ptr_in, campaign.active);
 		}
 	}
+	ptr_in = serialize(ptr_in, state.deportation_received_by_province);
 	ptr_in = memcpy_serialize(ptr_in, state.game_seed);
 	ptr_in = memcpy_serialize(ptr_in, state.crisis_state);
 	ptr_in = serialize(ptr_in, state.crisis_participants);
@@ -837,8 +843,10 @@ size_t sizeof_save_section(sys::state& state) {
 		sz += sizeof(campaign.source_state);
 		sz += serialize_size(campaign.source_provinces);
 		sz += serialize_size(campaign.destination_provinces);
-		sz += sizeof(campaign.culture) + sizeof(campaign.total_people) + sizeof(campaign.daily_rate) + sizeof(campaign.remaining_people) + sizeof(campaign.active);
+		sz += sizeof(campaign.culture) + sizeof(campaign.pop_type) + sizeof(campaign.religion)
+			+ sizeof(campaign.total_people) + sizeof(campaign.daily_rate) + sizeof(campaign.remaining_people) + sizeof(campaign.active);
 	}
+	sz += serialize_size(state.deportation_received_by_province);
 	sz += sizeof(state.game_seed);
 	sz += sizeof(state.crisis_state);
 	sz += serialize_size(state.crisis_participants);

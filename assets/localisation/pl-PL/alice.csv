@@ -1233,3 +1233,17 @@ DEPORTATION_STATUS_WAITING;Oczekuje
 DEPORTATION_SOURCES_COUNT;Źródła
 DEPORTATION_DESTS_COUNT;Cele
 DEPORTATION_DRAFT_DESTS_INFO;Oczekujące cele (zostaną przypisane po zaznaczeniu źródła)
+DEPORTATION_SOURCE_LABEL;Źródło deportacji
+DEPORTATION_DEST_LABEL;Cel deportacji
+DEPORTATION_POP_TYPE_LABEL;Typ POPa
+DEPORTATION_RELIGION_LABEL;Religia
+DEPORTATION_ALL_FILTER;Wszystkie
+DEPORTATION_POP_TYPE_TOOLTIP;Typ POPa wybrany do deportacji z tego stanu (widoczne są tylko typy obecne w źródle).
+DEPORTATION_RELIGION_TOOLTIP;Religia wybrana do deportacji z tego stanu (widoczne są tylko religie obecne w źródle).
+DEPORTATION_DAILY_MAX_HINT;Maksymalnie 10% pozostałej liczby osób do deportacji
+DEPORTATION_CLEAR_ALL;WYCZYŚĆ ZAZNACZENIA
+DEPORTATION_RECEIVED_COUNT;Przesiedlono tutaj dotychczas
+DEPORTATION_SOURCES_LIST;Prowincje źródłowe
+DEPORTATION_DESTS_LIST;Prowincje docelowe
+DEPORTATION_NONE;Brak
+DEPORTATION_PENDING_TAG;oczekujące
