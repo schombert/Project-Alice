@@ -712,7 +712,7 @@ guiTypes = {
 				}
 				guiButtonType = {
 					name = "track"
-					quadTextureSprite = "GFX_bg_horizontal_slider_280wide"
+					quadTextureSprite = "GFX_bg_horizontal_slider_220wide"
 					position = { 0 0}
 				}
 				guiButtonType = {
@@ -779,7 +779,7 @@ guiTypes = {
 				}
 				guiButtonType = {
 					name = "track"
-					quadTextureSprite = "GFX_bg_horizontal_slider_280wide"
+					quadTextureSprite = "GFX_bg_horizontal_slider_220wide"
 					position = { 0 0}
 				}
 				guiButtonType = {
@@ -824,7 +824,7 @@ guiTypes = {
 				}
 				guiButtonType = {
 					name = "track"
-					quadTextureSprite = "GFX_bg_horizontal_slider_280wide"
+					quadTextureSprite = "GFX_bg_horizontal_slider_220wide"
 					position = { 0 0}
 				}
 				guiButtonType = {
@@ -869,7 +869,7 @@ guiTypes = {
 				}
 				guiButtonType = {
 					name = "track"
-					quadTextureSprite = "GFX_bg_horizontal_slider_280wide"
+					quadTextureSprite = "GFX_bg_horizontal_slider_220wide"
 					position = { 0 0}
 				}
 				guiButtonType = {
@@ -914,7 +914,7 @@ guiTypes = {
 				}
 				guiButtonType = {
 					name = "track"
-					quadTextureSprite = "GFX_bg_horizontal_slider_280wide"
+					quadTextureSprite = "GFX_bg_horizontal_slider_220wide"
 					position = { 0 0}
 				}
 				guiButtonType = {
@@ -4223,7 +4223,7 @@ guiTypes = {
 		}
 		guiButtonType = {
 			name = "track"
-			quadTextureSprite = "GFX_bg_horizontal_slider_280wide"
+			quadTextureSprite = "GFX_bg_horizontal_slider_220wide"
 			position = { 0 0 }
 		}
 		guiButtonType = {
@@ -4295,7 +4295,7 @@ guiTypes = {
 		}
 		guiButtonType = {
 			name = "track"
-			quadTextureSprite = "GFX_bg_horizontal_slider_280wide"
+			quadTextureSprite = "GFX_bg_horizontal_slider_220wide"
 			position = { 0 0 }
 		}
 		guiButtonType = {
@@ -4917,7 +4917,7 @@ guiTypes = {
 				}
 				guiButtonType = {
 					name = "track"
-					quadTextureSprite = "GFX_bg_horizontal_slider_280wide"
+					quadTextureSprite = "GFX_bg_horizontal_slider_220wide"
 					position = { x=0 y =0}	
 				}	
 				guiButtonType = {
@@ -5429,7 +5429,7 @@ guiTypes = {
 		leftbutton = "manual_pop_transfer_left"
 		rightbutton = "manual_pop_transfer_right"
 		guiButtonType = { name = "manual_pop_transfer_slider" quadTextureSprite = "GFX_slider_circle" position = { 0 0 } }
-		guiButtonType = { name = "manual_pop_transfer_track" quadTextureSprite = "GFX_bg_horizontal_slider_280wide" position = { 0 0 } }
+		guiButtonType = { name = "manual_pop_transfer_track" quadTextureSprite = "GFX_bg_horizontal_slider_220wide" position = { 0 0 } }
 		guiButtonType = { name = "manual_pop_transfer_left" quadTextureSprite = "GFX_slider_left" position = { 0 0 } }
 		guiButtonType = { name = "manual_pop_transfer_right" quadTextureSprite = "GFX_slider_right" position = { 140 0 } }
 	}
