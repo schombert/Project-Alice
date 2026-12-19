@@ -226,6 +226,9 @@ struct naval_unit_construction_data {
 	dcon::unit_type_id type;
 	dcon::province_id template_province;
 };
+struct cancel_naval_unit_construction_data {
+	dcon::province_naval_construction_id construction;
+};
 
 struct rally_point_data {
 	dcon::province_id location;
@@ -238,6 +241,9 @@ struct land_unit_construction_data {
 	dcon::culture_id pop_culture;
 	dcon::unit_type_id type;
 	dcon::province_id template_province;
+};
+struct cancel_land_unit_construction_data {
+	dcon::province_land_construction_id construction;
 };
 
 struct factory_data {
@@ -669,7 +675,7 @@ constexpr enum_array<command_type, command_handler> command_type_handlers = {
 	{command_type::decrease_relations, command_handler{ sizeof(command::diplo_action_data),  sizeof(command::diplo_action_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
 	{command_type::begin_factory_building_construction, command_handler{ sizeof(command::factory_building_data), sizeof(command::factory_building_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
 	{command_type::begin_naval_unit_construction, command_handler{ sizeof(command::naval_unit_construction_data), sizeof(command::naval_unit_construction_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
-	{command_type::cancel_naval_unit_construction, command_handler{ sizeof(command::naval_unit_construction_data), sizeof(command::naval_unit_construction_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
+	{command_type::cancel_naval_unit_construction, command_handler{ sizeof(command::cancel_naval_unit_construction_data), sizeof(command::cancel_naval_unit_construction_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
 	{command_type::change_factory_settings, command_handler{ sizeof(command::factory_data), sizeof(command::factory_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
 	{command_type::delete_factory, command_handler{ sizeof(command::factory_data), sizeof(command::factory_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
 	{command_type::make_vassal, command_handler{ sizeof(command::tag_target_data), sizeof(command::tag_target_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
@@ -699,7 +705,7 @@ constexpr enum_array<command_type, command_handler> command_type_handlers = {
 	{command_type::become_interested_in_crisis, command_handler{ 0, 0, &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
 	{command_type::take_sides_in_crisis, command_handler{ sizeof(command::crisis_join_data), sizeof(command::crisis_join_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
 	{command_type::begin_land_unit_construction, command_handler{ sizeof(command::land_unit_construction_data), sizeof(command::land_unit_construction_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
-	{command_type::cancel_land_unit_construction, command_handler{ sizeof(command::land_unit_construction_data), sizeof(command::land_unit_construction_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
+	{command_type::cancel_land_unit_construction, command_handler{ sizeof(command::cancel_land_unit_construction_data), sizeof(command::cancel_land_unit_construction_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
 	{command_type::change_stockpile_settings, command_handler{ sizeof(command::stockpile_settings_data), sizeof(command::stockpile_settings_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
 	{command_type::take_decision, command_handler{ sizeof(command::decision_data), sizeof(command::decision_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
 	{command_type::make_n_event_choice, command_handler{ sizeof(command::pending_human_n_event_data), sizeof(command::pending_human_n_event_data), &command_handler::true_is_host_receive_command, &command_handler::true_is_host_broadcast_command } },
@@ -857,11 +863,11 @@ bool can_start_land_unit_construction(sys::state& state, dcon::nation_id source,
 
 void execute_start_land_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::culture_id soldier_culture, dcon::unit_type_id type, dcon::province_id template_province = dcon::province_id{});
 
-void cancel_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::unit_type_id type);
-bool can_cancel_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::unit_type_id type);
+void cancel_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_naval_construction_id construction);
+bool can_cancel_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_naval_construction_id construction);
 
-void cancel_land_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::culture_id soldier_culture, dcon::unit_type_id type);
-bool can_cancel_land_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::culture_id soldier_culture, dcon::unit_type_id type);
+void cancel_land_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_land_construction_id construction);
+bool can_cancel_land_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_land_construction_id construction);
 
 void delete_factory(sys::state& state, dcon::nation_id source, dcon::factory_id f);
 bool can_delete_factory(sys::state& state, dcon::nation_id source, dcon::factory_id f);

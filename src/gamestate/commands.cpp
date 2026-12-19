@@ -955,66 +955,46 @@ void execute_start_land_unit_construction(sys::state& state, dcon::nation_id sou
 	c.set_construction_days(0);
 }
 
-void cancel_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::unit_type_id type) {
+void cancel_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_naval_construction_id construction) {
 
 	command_data p{ command_type::cancel_naval_unit_construction, state.local_player_id };
-	auto data = naval_unit_construction_data{  };
-	data.location = location;
-	data.type = type;
+	auto data = cancel_naval_unit_construction_data{  };
+	data.construction = construction;
 	p << data;
 	add_to_command_queue(state, p);
 }
 
-bool can_cancel_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::unit_type_id type) {
-	if(!state.current_scene.game_in_progress) {
+bool can_cancel_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_naval_construction_id construction) {
+	if(!state.current_scene.game_in_progress || !state.world.province_naval_construction_is_valid(construction)) {
 		return false;
 	}
-	return state.world.province_get_nation_from_province_ownership(location) == source;
+	auto owner = state.world.province_naval_construction_get_nation(construction);
+	return owner == source;
 }
 
-void execute_cancel_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::unit_type_id type) {
-	dcon::province_naval_construction_id c;
-	for(auto lc : state.world.province_get_province_naval_construction(location)) {
-		if(lc.get_type() == type) {
-			c = lc.id;
-		}
-	}
-	economy::delete_unit_construction<economy::construction_completed::no>(state, c);
+void execute_cancel_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_naval_construction_id construction) {
+	economy::delete_unit_construction<economy::construction_completed::no>(state, construction);
 }
 
-void cancel_land_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::culture_id soldier_culture, dcon::unit_type_id type) {
-
-
+void cancel_land_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_land_construction_id construction) {
 	command_data p{ command_type::cancel_land_unit_construction, state.local_player_id };
-	auto data = land_unit_construction_data{ };
-	data.location = location;
-	data.pop_culture = soldier_culture;
-	data.type = type;
+	auto data = cancel_land_unit_construction_data{ };
+	data.construction = construction;
 	p << data;
 	add_to_command_queue(state, p);
 
 }
-bool can_cancel_land_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::culture_id soldier_culture, dcon::unit_type_id type) {
-	if(!state.current_scene.game_in_progress) {
+bool can_cancel_land_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_land_construction_id construction) {
+	if(!state.current_scene.game_in_progress || !state.world.province_land_construction_is_valid(construction)) {
 		return false;
 	}
-	return state.world.province_get_nation_from_province_ownership(location) == source;
+	return state.world.province_land_construction_get_nation(construction) == source;
 }
-void execute_cancel_land_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::culture_id soldier_culture, dcon::unit_type_id type) {
-	dcon::province_land_construction_id c;
-	for(auto pop : state.world.province_get_pop_location(location)) {
-		for(auto lc : pop.get_pop().get_province_land_construction()) {
-			if(lc.get_type() == type) {
-				c = lc.id;
-			}
-		}
-	}
-	economy::delete_unit_construction<economy::construction_completed::no>(state, c);
+void execute_cancel_land_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_land_construction_id construction) {
+	economy::delete_unit_construction<economy::construction_completed::no>(state, construction);
 }
 
 void delete_factory(sys::state& state, dcon::nation_id source, dcon::factory_id f) {
-
-
 	command_data p{ command_type::delete_factory, state.local_player_id };
 	auto data = factory_data{  };
 	data.id = f;
@@ -6740,9 +6720,8 @@ bool can_perform_command(sys::state& state, command_data& c) {
 
 	case command_type::cancel_naval_unit_construction:
 	{
-		auto& data = c.get_payload<command::naval_unit_construction_data>();
-		return can_cancel_naval_unit_construction(state, source, data.location,
-				data.type);
+		auto& data = c.get_payload<command::cancel_naval_unit_construction_data>();
+		return can_cancel_naval_unit_construction(state, source, data.construction);
 	}
 
 	case command_type::begin_land_unit_construction:
@@ -6754,9 +6733,8 @@ bool can_perform_command(sys::state& state, command_data& c) {
 
 	case command_type::cancel_land_unit_construction:
 	{
-		auto& data = c.get_payload<command::land_unit_construction_data>();
-		return can_cancel_land_unit_construction(state, source, data.location,
-				data.pop_culture, data.type);
+		auto& data = c.get_payload<command::cancel_land_unit_construction_data>();
+		return can_cancel_land_unit_construction(state, source, data.construction);
 	}
 
 	case command_type::delete_factory:
@@ -7558,9 +7536,8 @@ void execute_command(sys::state& state, command_data& c) {
 	}
 	case command_type::cancel_naval_unit_construction:
 	{
-		auto& data = c.get_payload<naval_unit_construction_data>();
-		execute_cancel_naval_unit_construction(state, source_nation, data.location,
-				data.type);
+		auto& data = c.get_payload<cancel_naval_unit_construction_data>();
+		execute_cancel_naval_unit_construction(state, source_nation, data.construction);
 		break;
 	}
 	case command_type::begin_land_unit_construction:
@@ -7572,9 +7549,8 @@ void execute_command(sys::state& state, command_data& c) {
 	}
 	case command_type::cancel_land_unit_construction:
 	{
-		auto& data = c.get_payload<land_unit_construction_data>();
-		execute_cancel_land_unit_construction(state, source_nation, data.location,
-				data.pop_culture, data.type);
+		auto& data = c.get_payload<cancel_land_unit_construction_data>();
+		execute_cancel_land_unit_construction(state, source_nation, data.construction);
 		break;
 	}
 	case command_type::delete_factory:
