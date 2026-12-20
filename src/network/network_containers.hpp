@@ -71,8 +71,10 @@ struct server_handshake_data {
 	dcon::nation_id assigned_nation;
 	dcon::mp_player_id assigned_player_id;
 	network::host_settings_s host_settings;
+	fixed_bool_t game_in_progress;
 	handshake_result result;
 };
+static_assert(sizeof(server_handshake_data) == 80);
 
 
 // Wrapper for commands in the host queue, with some extra members deciding which clients should get the command, and if the host should execute it

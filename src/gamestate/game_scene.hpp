@@ -142,6 +142,8 @@ inline scene_properties basic_game() {
 		.get_root = root_game_basic,
 
 		.accept_events = true,
+		.is_lobby = false,
+		.game_in_progress = true,
 		.renders_units = true,
 		.rbutton_selected_units = selected_units_control,
 		.rbutton_province = open_diplomacy,
@@ -165,11 +167,20 @@ inline scene_properties basic_game() {
 		.on_game_state_update_update_ui = update_ui_state_basic,
 	};
 }
+// same as basic_game but with enforced pause
+inline scene_properties ingame_preview()
+{
+	auto scene = basic_game();
+	scene.enforced_pause = true;
+	return scene;
+}
 
 inline scene_properties battleplan_editor() { return scene_properties{
 		.id = scene_id::in_game_military,
 
 		.get_root = root_game_battleplanner,
+		.is_lobby = false,
+		.game_in_progress = true,
 		.renders_units = true,
 		.rbutton_selected_units = do_nothing_province_target,
 		.rbutton_province = do_nothing_province_target,
@@ -197,6 +208,8 @@ inline scene_properties battleplan_editor_add_army() {
 		.id = scene_id::in_game_military_selector,
 
 		.get_root = root_game_battleplanner_add_army,
+		.is_lobby = false,
+		.game_in_progress = true,
 		.renders_units = true,
 		.rbutton_selected_units = do_nothing_province_target,
 		.rbutton_province = do_nothing_province_target,
@@ -226,6 +239,8 @@ inline scene_properties economy_viewer_scene() {
 		.id = scene_id::in_game_economy_viewer,
 
 		.get_root = root_game_economy_viewer,
+		.is_lobby = false,
+		.game_in_progress = true,
 
 		.rbutton_selected_units = do_nothing_province_target,
 		.rbutton_province = do_nothing_province_target,
@@ -252,6 +267,8 @@ inline scene_properties state_wargoal_selector() {
 		.id = scene_id::in_game_state_selector,
 
 		.get_root = root_game_wargoal_state_selection,
+		.is_lobby = false,
+		.game_in_progress = true,
 
 		.borders = borders_granularity::state,
 
@@ -274,6 +291,8 @@ inline scene_properties national_identity_selector() {
 		.id = scene_id::in_game_national_identity_selector,
 
 		.get_root = root_game_national_identity_selection,
+		.is_lobby = false,
+		.game_in_progress = true,
 
 		.borders = borders_granularity::state,
 
@@ -300,6 +319,7 @@ inline scene_properties end_screen() {
 		.final_scene = true,
 		.enforced_pause = true,
 		.based_on_map = false,
+		.is_lobby = false,
 		.game_in_progress = false,
 
 		.rbutton_selected_units = do_nothing_province_target,

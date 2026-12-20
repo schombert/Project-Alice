@@ -206,7 +206,6 @@ dcon::mp_player_id load_mp_player(sys::state& state, sys::player_name& name, sys
 void update_mp_player_password(sys::state& state, dcon::mp_player_id player_id, sys::player_name& password);
 dcon::mp_player_id find_mp_player(sys::state& state, const sys::player_name& name);
 std::vector<dcon::mp_player_id> find_country_players(sys::state& state, dcon::nation_id nation);
-void set_no_ai_nations_after_reload(sys::state& state, std::vector<dcon::nation_id>& no_ai_nations);
 bool any_player_oos(sys::state& state);
 void log_player_nations(sys::state& state);
 void disconnect_player(sys::state& state, dcon::mp_player_id player_id, bool make_ai, disconnect_reason reason);

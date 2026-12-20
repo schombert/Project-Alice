@@ -114,8 +114,11 @@ void switch_scene(sys::state& state, scene_id ui_scene) {
 			ptr->base_data.size.y = state.ui_state.root_production_view->base_data.size.y;
 		}
 		alice_ui::display_at_front<alice_ui::make_production_directives_window>(state);
-
-	} break;
+		break;
+	}
+	case scene_id::in_game_preview:
+		state.current_scene = ingame_preview();
+		break;
 	case scene_id::count: // this should never happen
 		assert(false);
 		break;

@@ -1195,7 +1195,7 @@ public:
 		if(state.network_mode == sys::network_mode_type::client) {
 			disabled = true;
 		} else {
-			disabled = state.internally_paused || state.ui_pause.load(std::memory_order::acquire);
+			disabled = state.internally_paused || state.current_scene.enforced_pause || state.ui_pause.load(std::memory_order::acquire);
 			disabled = disabled || ui::events_pause_test(state);
 		}
 	}
