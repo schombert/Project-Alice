@@ -990,7 +990,8 @@ int create_window() {
 
 	uint8_t font_set_load = 0;
 
-	std::string locale_name(getenv("LANG"));
+	auto const* lang = std::getenv("LANG");
+	std::string locale_name(lang ? lang : "C");
 	size_t separator_pos = locale_name.find_first_of(".");
 	std::string language = locale_name.substr(0, separator_pos);
 
