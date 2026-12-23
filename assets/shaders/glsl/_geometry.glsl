@@ -3,7 +3,7 @@ This file is included into all shaders automatically
 Functions in this file are shader versions of functions from projections.cpp
 */
 
-#version 450 core
+#version 460 core
 #extension GL_ARB_explicit_uniform_location : enable
 #extension GL_ARB_explicit_attrib_location : enable
 #extension GL_ARB_shader_subroutine : enable
