@@ -4400,7 +4400,7 @@ uint32_t ef_change_variable(EFFECT_PARAMTERS) {
 }
 static void adjust_pop_support(sys::state& ws, dcon::pop_id pop, dcon::pop_demographics_key target, float factor, auto const& choices) {
 	auto const old_share = pop_demographics::get_demo(ws, pop, target);
-	auto const adjusted = std::max(0.0f, old_share + factor);
+	auto const adjusted = std::clamp(old_share + factor, 0.0f, 1.0f);
 	auto const total = 1.0f - old_share + adjusted;
 	if(total <= 0.0f)
 		return;
