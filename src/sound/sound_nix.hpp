@@ -79,7 +79,6 @@ public:
 	audio_instance wecapitulated;
 
 	std::vector<audio_instance> music_list;
-	int32_t last_music = -1;
 	int32_t first_music = -1;
 	int32_t current_music = -1;
 
