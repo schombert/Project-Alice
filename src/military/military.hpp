@@ -305,6 +305,19 @@ void regenerate_total_regiment_counts(sys::state& state);
 void regenerate_land_unit_average(sys::state& state);
 void regenerate_ship_scores(sys::state& state);
 
+struct naval_construction_limit {
+	int64_t capacity = -1;
+	int32_t used = 0;
+
+	bool can_build() const {
+		return capacity < 0 || used < capacity;
+	}
+
+	uint32_t available_slots(uint32_t requested) const;
+};
+
+naval_construction_limit get_naval_construction_limit(sys::state const& state, dcon::nation_id nation, dcon::unit_type_id type);
+
 int32_t naval_supply_points(sys::state& state, dcon::nation_id n);
 int32_t naval_supply_points_used(sys::state& state, dcon::nation_id n);
 

@@ -88,6 +88,7 @@ std::unique_ptr<sys::state> load_testing_scenario_file_with_save(sys::network_mo
 #include "triggers_tests.cpp"
 #include "dcon_tests.cpp"
 #include "network_tests.cpp"
+#include "naval_construction_tests.cpp"
 #include "pathfinding_tests.cpp"
 #include "profiling_tests.cpp"
 
