@@ -5521,6 +5521,10 @@ void state::single_game_tick() {
 		assert(lua_gettop(lua_game_loop_environment) == 0);
 	}
 
+	// Battle effects may change relations read by the demographics worker.
+	// Deliver all outcomes, including late cleanup, after the worker has joined.
+	event::update_battle_events(*this);
+
 	/*
 	* END OF DAY: update cached data
 	*/

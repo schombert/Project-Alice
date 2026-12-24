@@ -1,4 +1,5 @@
 #include "gui_effect_tooltips.hpp"
+#include "battle_event_scope.hpp"
 #include "dcon_generated_ids.hpp"
 #include "gui_event.hpp"
 #include "gui_modifier_tooltips.hpp"
@@ -1242,6 +1243,42 @@ uint32_t es_from_scope_province(EFFECT_DISPLAY_PARAMS) {
 	}
 	show_limit(ws, tval, layout, -1, this_slot, from_slot, indentation);
 	return display_subeffects(ws, tval, layout, from_slot, this_slot, from_slot, r_hi, r_lo, indentation + indentation_amount);
+}
+uint32_t es_battle_province_scope(EFFECT_DISPLAY_PARAMS) {
+	auto province = event::battle_event_scope::province();
+	if(!province)
+		return 0;
+	auto target = trigger::to_generic(province);
+	auto label = ws.world.province_get_name(province);
+	switch(tval[0] & effect::code_mask) {
+	case effect::battle_owner_scope: {
+		auto owner = ws.world.province_get_nation_from_province_ownership(province);
+		if(!owner)
+			return 0;
+		target = trigger::to_generic(owner);
+		label = text::get_name(ws, owner);
+		break;
+	}
+	case effect::battle_controller_scope: {
+		auto controller = ws.world.province_get_nation_from_province_control(province);
+		if(!controller)
+			return 0;
+		target = trigger::to_generic(controller);
+		label = text::get_name(ws, controller);
+		break;
+	}
+	}
+	auto box = text::open_layout_box(layout, indentation);
+	text::add_to_layout_box(ws, layout, box, label);
+	text::close_layout_box(layout, box);
+	show_limit(ws, tval, layout, target, this_slot, from_slot, indentation);
+	return display_subeffects(ws, tval, layout, target, this_slot, from_slot, r_hi, r_lo, indentation + indentation_amount);
+}
+uint32_t es_battle_this_province_scope(EFFECT_DISPLAY_PARAMS) {
+	auto province = event::battle_event_scope::province();
+	if(!province)
+		return 0;
+	return display_subeffects(ws, tval, layout, primary_slot, trigger::to_generic(province), from_slot, r_hi, r_lo, indentation);
 }
 uint32_t es_from_scope_pop(EFFECT_DISPLAY_PARAMS) {
 	{
@@ -7424,6 +7461,10 @@ es_this_bounce_scope, // constexpr inline uint16_t this_bounce_scope = first_sco
 es_random_by_modifier_scope,//constexpr inline uint16_t random_by_modifier_scope = first_scope_code + 0x0043;
 es_x_neighbor_province_scope_nation,
 es_x_empty_neighbor_province_scope_nation,
+es_battle_province_scope,
+es_battle_province_scope,
+es_battle_province_scope,
+es_battle_this_province_scope,
 };
 
 uint32_t internal_make_effect_description(EFFECT_DISPLAY_PARAMS) {
