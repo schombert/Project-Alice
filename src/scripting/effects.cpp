@@ -4368,22 +4368,59 @@ uint32_t ef_country_event_immediate_province_this_pop(EFFECT_PARAMTERS) {
 	return 0;
 }
 
-uint32_t ef_sub_unit_int(EFFECT_PARAMTERS) {
-	// do nothing
+naval_sub_unit decode_naval_sub_unit(sys::state const& state, uint16_t const* data, int32_t primary, int32_t this_slot,
+		int32_t from_slot) {
+	auto type = trigger::payload(data[1]).unit_id;
+	auto const& definitions = state.military_definitions.unit_base_definitions;
+	if(data[1] != trigger::payload(type).value || type.index() < 2 || size_t(type.index()) >= definitions.size() ||
+			definitions[type].is_land)
+		return {};
+
+	switch(data[0] & effect::code_mask) {
+	case effect::sub_unit_current:
+		return { type, primary };
+	case effect::sub_unit_this:
+		return { type, this_slot };
+	case effect::sub_unit_from:
+		return { type, from_slot };
+	case effect::sub_unit_int:
+		if(data[0] & effect::sub_unit_nation_scope)
+			return { type, trigger::to_generic(trigger::payload(data[2]).prov_id) };
+	}
+	return {};
+}
+
+uint32_t ef_naval_sub_unit(EFFECT_PARAMTERS) {
+	auto grant = decode_naval_sub_unit(ws, tval, primary_slot, this_slot, from_slot);
+	if(!grant.type || grant.province_slot < 0 || uint32_t(grant.province_slot) >= ws.world.province_size())
+		return 0;
+	auto destination = trigger::to_prov(grant.province_slot);
+	if(!ws.world.province_is_valid(destination))
+		return 0;
+
+	dcon::nation_id recipient;
+	if((tval[0] & effect::code_mask) == effect::sub_unit_current) {
+		recipient = ws.world.province_get_nation_from_province_control(destination);
+	} else if(primary_slot >= 0 && uint32_t(primary_slot) < ws.world.nation_size()) {
+		recipient = trigger::to_nation(primary_slot);
+	}
+	if(!ws.world.nation_is_valid(recipient))
+		return 0;
+
+	auto ship = military::create_new_ship(ws, recipient, grant.type);
+	// Direct scripted grants start with zero experience, regardless of national recruitment modifiers.
+	ws.world.ship_set_experience(ship, 0.0f);
+	auto navy = ws.world.create_navy();
+	ws.world.navy_set_controller_from_navy_control(navy, recipient);
+	ws.world.force_create_navy_membership(ship, navy);
+	military::navy_arrives_in_province(ws, navy, destination);
 	return 0;
 }
-uint32_t ef_sub_unit_this(EFFECT_PARAMTERS) {
-	// do nothing
-	return 0;
-}
-uint32_t ef_sub_unit_from(EFFECT_PARAMTERS) {
-	// do nothing
-	return 0;
-}
-uint32_t ef_sub_unit_current(EFFECT_PARAMTERS) {
-	// do nothing
-	return 0;
-}
+constexpr auto ef_sub_unit_int = ef_naval_sub_unit;
+constexpr auto ef_sub_unit_this = ef_naval_sub_unit;
+constexpr auto ef_sub_unit_from = ef_naval_sub_unit;
+constexpr auto ef_sub_unit_current = ef_naval_sub_unit;
+
 uint32_t ef_set_variable(EFFECT_PARAMTERS) {
 	auto amount = trigger::read_float_from_payload(tval + 2);
 	assert(std::isfinite(amount));

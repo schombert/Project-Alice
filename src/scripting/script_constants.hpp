@@ -10,6 +10,8 @@ namespace effect {
 constexpr inline uint16_t no_payload = 0x4000;
 constexpr inline uint16_t is_random_scope = 0x2000;
 constexpr inline uint16_t scope_has_limit = 0x1000;
+// Older numeric sub_unit bytecode did not distinguish a country from other primary scopes.
+constexpr inline uint16_t sub_unit_nation_scope = 0x8000;
 
 constexpr inline uint16_t code_mask = 0x0FFF;
 
