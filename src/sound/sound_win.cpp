@@ -180,7 +180,7 @@ void sound_impl::play_next_track(sys::state& ws) {
 }
 void sound_impl::play_previous_track(sys::state& ws) {
 	if(music_list.size() > 0) {
-		int32_t result = int32_t((last_music - 1) % music_list.size());
+		int32_t result = last_music > 0 ? last_music - 1 : int32_t(music_list.size()) - 1;
 		play_music(result, ws.user_settings.master_volume * ws.user_settings.music_volume);
 	}
 }
