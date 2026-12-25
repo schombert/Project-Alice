@@ -1663,7 +1663,7 @@ public:
 
 					if(str > max_str) {
 						max_str = str;
-						display.top_left_nation = state.world.navy_get_controller_from_navy_control(a.get_navy());
+						display.top_left_nation = military::get_owner_of_unit(state, a.get_navy());
 					}
 				}
 			}

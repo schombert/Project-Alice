@@ -761,8 +761,30 @@ struct alignas(64) state {
 	uint32_t game_seed = 0; // do *not* alter this value, ever
 	float inflation = 1.0f;
 	player_data player_data_cache;
+	static constexpr size_t const_max_selected_units = 128;
 	std::vector<dcon::army_id> selected_armies;
 	std::vector<dcon::navy_id> selected_navies;
+	std::vector<dcon::regiment_id> selected_regiments;
+	std::vector<dcon::ship_id> selected_ships;
+
+	void selected_regiments_add(dcon::regiment_id r) {
+		if(selected_regiments.size() < const_max_selected_units
+			&& std::find(selected_regiments.begin(), selected_regiments.end(), r) == selected_regiments.end()) {
+			selected_regiments.push_back(r);
+		}
+	}
+	void selected_regiments_clear() {
+		selected_regiments.clear();
+	}
+	void selected_ships_add(dcon::ship_id s) {
+		if(selected_ships.size() < const_max_selected_units
+			&& std::find(selected_ships.begin(), selected_ships.end(), s) == selected_ships.end()) {
+			selected_ships.push_back(s);
+		}
+	}
+	void selected_ships_clear() {
+		selected_ships.clear();
+	}
 	dcon::commodity_id selected_trade_good;
 	std::mutex ugly_ui_game_interaction_hack;
 

@@ -5257,7 +5257,10 @@ void new_units_and_merging(sys::state& state) {
 					float nearest_distance = 1.0f;
 
 					// find army to merge with
+					auto ar_owner = military::get_owner_of_unit(state, ar.id);
 					for(auto o : controller.get_army_control()) {
+						if(military::get_owner_of_unit(state, o.get_army().id) != ar_owner)
+							continue;
 						auto other_location = o.get_army().get_location_from_army_location();
 						auto sdist = province::sorting_distance(state, other_location, location);
 						if(army_activity(o.get_army().get_ai_activity()) == army_activity::on_guard

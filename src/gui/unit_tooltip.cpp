@@ -48,6 +48,10 @@ void single_unit_tooltip(sys::state& state, text::columnar_layout& contents, dco
 	if(!controller) {
 		controller = dcon::fatten(state.world, state.world.national_identity_get_nation_from_identity_holder(state.national_definitions.rebel_id));
 	}
+	auto owner = dcon::fatten(state.world, military::get_owner_of_unit(state, a));
+	if(!owner) {
+		owner = controller;
+	}
 
 	float total_cost = 0.f;
 	for(const auto memb : army.get_army_membership()) {
@@ -77,13 +81,13 @@ void single_unit_tooltip(sys::state& state, text::columnar_layout& contents, dco
 		text::add_to_substitution_map(sub, text::variable_type::prov, *(army.get_path().end() - 1));
 		text::add_to_substitution_map(sub, text::variable_type::date, army.get_arrival_time());
 		auto box = text::open_layout_box(contents);
-		text::add_to_layout_box(state, contents, box, text::embedded_flag{ controller.get_identity_from_identity_holder().id } );
+		text::add_to_layout_box(state, contents, box, text::embedded_flag{ owner.get_identity_from_identity_holder().id } );
 		auto resolved = text::resolve_string_substitution(state, "unit_moving_text", sub);
 		text::add_unparsed_text_to_layout_box(state, contents, box, resolved);
 		text::close_layout_box(contents, box);
 	} else {
 		auto box = text::open_layout_box(contents);
-		text::add_to_layout_box(state, contents, box, text::embedded_flag{ controller.get_identity_from_identity_holder().id });
+		text::add_to_layout_box(state, contents, box, text::embedded_flag{ owner.get_identity_from_identity_holder().id });
 		auto resolved = text::resolve_string_substitution(state, "unit_standing_text", sub);
 		text::add_unparsed_text_to_layout_box(state, contents, box, resolved);
 		text::close_layout_box(contents, box);
@@ -97,6 +101,10 @@ void single_unit_tooltip(sys::state& state, text::columnar_layout& contents, dco
 	auto controller = navy.get_controller_from_navy_control();
 	if(!controller) {
 		controller = dcon::fatten(state.world, state.world.national_identity_get_nation_from_identity_holder(state.national_definitions.rebel_id));
+	}
+	auto owner = dcon::fatten(state.world, military::get_owner_of_unit(state, n));
+	if(!owner) {
+		owner = controller;
 	}
 
 	float total_cost = 0.f;
