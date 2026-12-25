@@ -2235,6 +2235,20 @@ void province_script_button::update_tooltip(sys::state& state, int32_t x, int32_
 		text::add_line(state, contents, std::string_view{tt_name}, text::variable_type::province, p, text::variable_type::nation, state.world.province_get_nation_from_province_ownership(p), text::variable_type::player, state.local_player_nation);
 		text::add_line_break_to_layout(state, contents);
 	}
+	if(name == "province_transfer_toggle_native" || name == "province_transfer_state_toggle_native"
+			|| name == "province_transfer_recipient_native" || name == "province_transfer_clear_native"
+			|| name == "province_transfer_execute_native") {
+		auto selection = std::find_if(state.province_transfer_selections.begin(), state.province_transfer_selections.end(), [&](auto const& item) {
+			return item.source == state.local_player_nation;
+		});
+		size_t count = selection == state.province_transfer_selections.end() ? 0 : selection->provinces.size();
+		bool is_selected = selection != state.province_transfer_selections.end()
+			&& std::find(selection->provinces.begin(), selection->provinces.end(), p) != selection->provinces.end();
+		auto box = text::open_layout_box(contents);
+		text::add_to_layout_box(state, contents, box, std::string("Selected: ") + std::to_string(count) + (is_selected ? " (this province selected)" : ""));
+		text::close_layout_box(contents, box);
+		return;
+	}
 
 	if(def.data.button.scriptable_enable) {
 		text::add_line(state, contents, "allow_reform_cond");

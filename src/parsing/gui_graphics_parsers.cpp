@@ -933,6 +933,7 @@ void guitypes::textboxtype(textbox const& v, error_handler& err, int32_t line, b
 void guitypes::provincescriptbuttontype(province_script_button const& v, error_handler& err, int32_t line, building_gfx_context& context) {
 	context.full_state.ui_defs.gui.push_back(v.target);
 	context.full_state.ui_defs.gui.back().ex_flags |= ui::element_data::ex_is_top_level;
+	context.full_state.ui_defs.gui.back().data.button.flags |= uint16_t(ui::button_scripting::province);
 	if(v.added_allow != -1) {
 		context.province_buttons_allow[v.added_allow].button_element = dcon::gui_def_id(dcon::gui_def_id::value_base_t(context.full_state.ui_defs.gui.size() - 1));
 	}

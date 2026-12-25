@@ -4543,13 +4543,17 @@ bool can_select_transfer_province(sys::state& state, dcon::nation_id source, dco
 		auto state_def = state.world.province_get_state_from_abstract_state_membership(province);
 		if(!state_def)
 			return false;
+		bool found_owned = false;
 		for(auto member : state.world.state_definition_get_abstract_state_membership(state_def)) {
 			auto p = member.get_province();
 			auto owner = p.get_province_ownership().get_nation();
-			if(is_direct_player_domain(state, source, owner) && p.get_province_control().get_nation() != owner)
-				return false;
+			if(is_direct_player_domain(state, source, owner)) {
+				found_owned = true;
+				if(p.get_province_control().get_nation() != owner)
+					return false;
+			}
 		}
-		return true;
+		return found_owned;
 	}
 	auto owner = state.world.province_get_nation_from_province_ownership(province);
 	return is_direct_player_domain(state, source, owner)
@@ -4641,14 +4645,17 @@ bool can_transfer_selected_provinces(sys::state& state, dcon::nation_id source, 
 	if(!selection || selection->provinces.empty() || !recipient || !dcon::is_valid_index(recipient)
 			|| uint32_t(recipient.index()) >= state.world.nation_size())
 		return false;
+	bool any_change = false;
 	for(auto p : selection->provinces) {
 		if(!dcon::is_valid_index(p) || uint32_t(p.index()) >= state.world.province_size())
 			return false;
 		auto owner = state.world.province_get_nation_from_province_ownership(p);
 		if(!is_direct_player_domain(state, source, owner) || state.world.province_get_nation_from_province_control(p) != owner)
 			return false;
+		if(owner != recipient)
+			any_change = true;
 	}
-	return true;
+	return any_change;
 }
 void execute_transfer_selected_provinces(sys::state& state, dcon::nation_id source, dcon::nation_id target) {
 	if(!can_transfer_selected_provinces(state, source, target))
@@ -4657,8 +4664,10 @@ void execute_transfer_selected_provinces(sys::state& state, dcon::nation_id sour
 	if(!target)
 		target = selection->recipient;
 	auto provinces = selection->provinces;
-	for(auto p : provinces)
-		province::change_province_owner(state, p, target);
+	for(auto p : provinces) {
+		if(state.world.province_get_nation_from_province_ownership(p) != target)
+			province::change_province_owner(state, p, target);
+	}
 	selection->provinces.clear();
 }
 
