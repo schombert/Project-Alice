@@ -3059,6 +3059,11 @@ public:
 				set_text(state, text::produce_simple_string(state, state.world.religion_get_name(campaign->religion)));
 			else
 				set_text(state, text::produce_simple_string(state, "DEPORTATION_ALL_FILTER"));
+		} else if(name == "campaign_min_mil_value_native") {
+			if(campaign && campaign->min_militancy > 0)
+				set_text(state, ">" + std::to_string(campaign->min_militancy));
+			else
+				set_text(state, "-");
 		} else {
 			if(campaign && campaign->culture)
 				set_text(state, text::produce_simple_string(state, state.world.culture_get_name(campaign->culture)));
@@ -3080,6 +3085,8 @@ public:
 			text::add_line(state, contents, "DEPORTATION_POP_TYPE_TOOLTIP");
 		} else if(name == "campaign_religion_value_native") {
 			text::add_line(state, contents, "DEPORTATION_RELIGION_TOOLTIP");
+		} else if(name == "campaign_min_mil_value_native") {
+			text::add_line(state, contents, "DEPORTATION_MIN_MIL_TOOLTIP");
 		} else {
 			text::add_line(state, contents, "DEPORTATION_CULTURE_TOOLTIP");
 		}
@@ -3658,7 +3665,8 @@ public:
 		}
 		void on_update(sys::state& state) noexcept override {
 			bool active = parent && static_cast<deportation_campaign_window*>(parent)->active_tab == target;
-			base_data.position.y = base_y + (active ? 2 : 0);
+			frame = active ? 1 : 0;
+			disabled = active;
 		}
 		void button_action(sys::state& state) noexcept override {
 			if(parent) {

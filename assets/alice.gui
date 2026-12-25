@@ -5387,13 +5387,13 @@ guiTypes = {
 		moveable = 1
 		backGround = ""
 		iconType = { name = "campaign_background" spriteType = "GFX_deportation_panel" position = { x = 0 y = 0 } }
-		guiButtonType = { name = "deportation_tab_deportations_native" position = { x = 8 y = 2 } size = { 100 40 } quadTextureSprite = "GFX_deportation_tab" buttonText = "DEPORTATION_TAB_DEPORTATIONS" buttonFont = "Arial12_black" }
-		guiButtonType = { name = "deportation_tab_movement_native" position = { x = 112 y = 2 } size = { 100 40 } quadTextureSprite = "GFX_deportation_tab" buttonText = "DEPORTATION_TAB_MOVEMENT" buttonFont = "Arial12_black" }
-		guiButtonType = { name = "deportation_tab_crime_native" position = { x = 216 y = 2 } size = { 100 40 } quadTextureSprite = "GFX_deportation_tab" buttonText = "DEPORTATION_TAB_CRIME" buttonFont = "Arial12_black" }
-		guiButtonType = { name = "deportation_cost_info_native" position = { x = 484 y = 12 } size = { 24 20 } quadTextureSprite = "GFX_deportation_slider" buttonText = "?" buttonFont = "Arial14_black" }
+		guiButtonType = { name = "deportation_tab_deportations_native" position = { x = 12 y = 8 } size = { 148 20 } quadTextureSprite = "GFX_deportation_start" buttonText = "DEPORTATION_TAB_DEPORTATIONS" buttonFont = "Arial12" }
+		guiButtonType = { name = "deportation_tab_movement_native" position = { x = 166 y = 8 } size = { 148 20 } quadTextureSprite = "GFX_deportation_start" buttonText = "DEPORTATION_TAB_MOVEMENT" buttonFont = "Arial12" }
+		guiButtonType = { name = "deportation_tab_crime_native" position = { x = 320 y = 8 } size = { 148 20 } quadTextureSprite = "GFX_deportation_start" buttonText = "DEPORTATION_TAB_CRIME" buttonFont = "Arial12" }
+		guiButtonType = { name = "deportation_cost_info_native" position = { x = 480 y = 8 } size = { 24 20 } quadTextureSprite = "GFX_deportation_slider" buttonText = "?" buttonFont = "Arial14_black" }
 		guiButtonType = { name = "close_button" quadTextureSprite = "GFX_main_close_button" position = { x = 514 y = 4 } tooltip = "CLOSE" }
-		instantTextBoxType = { name = "campaign_province_context_native" position = { x = 20 y = 42 } font = "Arial14_black" text = "DEPORTATION_EDITING_STATE" maxsize = { 510 18 } format = centre }
-		instantTextBoxType = { name = "campaign_selection_status_native" position = { x = 20 y = 58 } font = "Arial12_black" text = "DEPORTATION_WINDOW_STATUS" maxsize = { 510 16 } format = centre }
+		instantTextBoxType = { name = "campaign_province_context_native" position = { x = 20 y = 34 } font = "Arial14_black" text = "DEPORTATION_EDITING_STATE" maxsize = { 510 18 } format = centre }
+		instantTextBoxType = { name = "campaign_selection_status_native" position = { x = 20 y = 50 } font = "Arial12_black" text = "DEPORTATION_WINDOW_STATUS" maxsize = { 510 16 } format = centre }
 
 		# Tab 1: Deportacje
 		iconType = { name = "deportation_source_icon_native" position = { x = 70 y = 74 } spriteType = "GFX_deportation_source_select" }
@@ -5443,21 +5443,21 @@ guiTypes = {
 		guiButtonType = { name = "movement_clear_native" position = { x = 175 y = 214 } quadTextureSprite = "GFX_deportation_start" buttonText = "MOVEMENT_CLEAR" buttonFont = "Arial12" }
 
 		# Tab 3: Zwalczanie przestepczosci
-		instantTextBoxType = { name = "crime_current_name_native" position = { x = 18 y = 80 } font = "Arial12_black" text = "CRIME_NONE" maxsize = { 514 16 } format = left }
-		instantTextBoxType = { name = "crime_fighting_percent_native" position = { x = 18 y = 98 } font = "Arial12_black" text = "CRIME_FIGHTING_LABEL" maxsize = { 514 16 } format = left }
-		instantTextBoxType = { name = "crime_admin_share_native" position = { x = 18 y = 116 } font = "Arial12_black" text = "CRIME_ADMIN_SHARE_LABEL" maxsize = { 514 16 } format = left }
-		instantTextBoxType = { name = "crime_admin_level_native" position = { x = 18 y = 136 } font = "Arial12_black" text = "CRIME_ADMIN_LEVEL_LABEL" maxsize = { 300 16 } format = left }
-		guiButtonType = { name = "crime_invest_native" position = { x = 330 y = 132 } quadTextureSprite = "GFX_deportation_start" buttonText = "CRIME_INVEST" buttonFont = "Arial12" tooltip = "CRIME_INVEST_TOOLTIP" }
-		guiButtonType = { name = "crime_operation_native" position = { x = 18 y = 154 } quadTextureSprite = "GFX_deportation_start" buttonText = "CRIME_OPERATION" buttonFont = "Arial12" tooltip = "CRIME_OPERATION_TOOLTIP" }
-		instantTextBoxType = { name = "crime_operation_status_native" position = { x = 230 y = 158 } font = "Arial12_black" text = "-" maxsize = { 300 16 } format = left }
-		instantTextBoxType = { name = "crime_rebel_header" position = { x = 18 y = 178 } font = "Arial12_black" text = "CRIME_REBEL_HEADER" maxsize = { 514 16 } format = centre }
-		guiButtonType = { name = "crime_rebel_prev_native" position = { x = 18 y = 196 } quadTextureSprite = "GFX_deportation_arrow_left" }
-		instantTextBoxType = { name = "crime_rebel_name_native" position = { x = 44 y = 198 } font = "Arial12_black" text = "CRIME_REBEL_NONE" maxsize = { 462 16 } format = centre }
-		guiButtonType = { name = "crime_rebel_next_native" position = { x = 512 y = 196 } quadTextureSprite = "GFX_deportation_arrow_right" }
-		instantTextBoxType = { name = "crime_rebel_stats_native" position = { x = 18 y = 216 } font = "Arial12_black" text = "-" maxsize = { 514 16 } format = centre }
-		guiButtonType = { name = "crime_rebel_infiltration_native" position = { x = 18 y = 234 } quadTextureSprite = "GFX_deportation_start" buttonText = "CRIME_REBEL_INFILTRATION" buttonFont = "Arial12" tooltip = "CRIME_REBEL_OP_TOOLTIP" }
-		guiButtonType = { name = "crime_rebel_arrests_native" position = { x = 228 y = 234 } quadTextureSprite = "GFX_deportation_start" buttonText = "CRIME_REBEL_ARRESTS" buttonFont = "Arial12" tooltip = "CRIME_REBEL_OP_TOOLTIP" }
-		instantTextBoxType = { name = "crime_rebel_cooldown_native" position = { x = 434 y = 238 } font = "Arial12_black" text = "-" maxsize = { 104 16 } format = right }
+		instantTextBoxType = { name = "crime_current_name_native" position = { x = 18 y = 74 } font = "Arial12_black" text = "CRIME_NONE" maxsize = { 250 16 } format = left }
+		instantTextBoxType = { name = "crime_fighting_percent_native" position = { x = 280 y = 74 } font = "Arial12_black" text = "CRIME_FIGHTING_LABEL" maxsize = { 250 16 } format = right }
+		instantTextBoxType = { name = "crime_admin_share_native" position = { x = 18 y = 92 } font = "Arial12_black" text = "CRIME_ADMIN_SHARE_LABEL" maxsize = { 250 16 } format = left }
+		instantTextBoxType = { name = "crime_admin_level_native" position = { x = 280 y = 92 } font = "Arial12_black" text = "CRIME_ADMIN_LEVEL_LABEL" maxsize = { 250 16 } format = right }
+		guiButtonType = { name = "crime_invest_native" position = { x = 18 y = 114 } size = { 200 20 } quadTextureSprite = "GFX_deportation_start" buttonText = "CRIME_INVEST" buttonFont = "Arial12" tooltip = "CRIME_INVEST_TOOLTIP" }
+		guiButtonType = { name = "crime_operation_native" position = { x = 230 y = 114 } size = { 200 20 } quadTextureSprite = "GFX_deportation_start" buttonText = "CRIME_OPERATION" buttonFont = "Arial12" tooltip = "CRIME_OPERATION_TOOLTIP" }
+		instantTextBoxType = { name = "crime_operation_status_native" position = { x = 436 y = 118 } font = "Arial12_black" text = "-" maxsize = { 96 16 } format = right }
+		instantTextBoxType = { name = "crime_rebel_header" position = { x = 18 y = 148 } font = "Arial12_black" text = "CRIME_REBEL_HEADER" maxsize = { 514 16 } format = centre }
+		guiButtonType = { name = "crime_rebel_prev_native" position = { x = 18 y = 166 } quadTextureSprite = "GFX_deportation_arrow_left" }
+		instantTextBoxType = { name = "crime_rebel_name_native" position = { x = 44 y = 168 } font = "Arial12_black" text = "CRIME_REBEL_NONE" maxsize = { 462 16 } format = centre }
+		guiButtonType = { name = "crime_rebel_next_native" position = { x = 512 y = 166 } quadTextureSprite = "GFX_deportation_arrow_right" }
+		instantTextBoxType = { name = "crime_rebel_stats_native" position = { x = 18 y = 190 } font = "Arial12_black" text = "-" maxsize = { 514 16 } format = centre }
+		guiButtonType = { name = "crime_rebel_infiltration_native" position = { x = 18 y = 216 } size = { 200 20 } quadTextureSprite = "GFX_deportation_start" buttonText = "CRIME_REBEL_INFILTRATION" buttonFont = "Arial12" tooltip = "CRIME_REBEL_OP_TOOLTIP" }
+		guiButtonType = { name = "crime_rebel_arrests_native" position = { x = 230 y = 216 } size = { 200 20 } quadTextureSprite = "GFX_deportation_start" buttonText = "CRIME_REBEL_ARRESTS" buttonFont = "Arial12" tooltip = "CRIME_REBEL_OP_TOOLTIP" }
+		instantTextBoxType = { name = "crime_rebel_cooldown_native" position = { x = 436 y = 220 } font = "Arial12_black" text = "-" maxsize = { 96 16 } format = right }
 	}
 	guiButtonType = { name = "manual_pop_transfer_select_native" extends = "popinfomember_popview" position = { x = 725 y = 5 } quadTextureSprite = "GFX_province_transfer_select" tooltip = "MANUAL_POP_TRANSFER_SELECT" }
 	guiButtonType = { name = "manual_pop_transfer_execute_native" extends = "country_pop" position = { x = 735 y = 615 } quadTextureSprite = "GFX_state_transfer_do_transfer_native" tooltip = "MANUAL_POP_TRANSFER_EXECUTE" }
