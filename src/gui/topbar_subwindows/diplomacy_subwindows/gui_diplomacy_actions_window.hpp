@@ -1956,11 +1956,13 @@ public:
 	}
 
 	void on_update(sys::state& state) noexcept override {
-		disabled = true; // Etap 1A: inactive stub
+		auto target = retrieve<dcon::nation_id>(state, parent);
+		disabled = !command::can_ask_free_trade_agreement(state, state.local_player_nation, target);
 	}
 
 	void button_action(sys::state& state) noexcept override {
-		// TODO: Etap 2B
+		auto target = retrieve<dcon::nation_id>(state, parent);
+		command::ask_free_trade_agreement(state, state.local_player_nation, target);
 	}
 
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
@@ -1968,7 +1970,7 @@ public:
 	}
 
 	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
-		text::add_line(state, contents, "free_trade_desc");
+		text::add_line(state, contents, "free_trade_desc", text::variable_type::x, text::fp_one_place{ 5.0f });
 	}
 };
 
@@ -1980,11 +1982,16 @@ public:
 	}
 
 	void on_update(sys::state& state) noexcept override {
-		disabled = true; // Etap 1A: inactive stub
+		auto target = retrieve<dcon::nation_id>(state, parent);
+		auto rel = state.world.get_unilateral_relationship_by_unilateral_pair(target, state.local_player_nation);
+		bool has_emb = rel && state.world.unilateral_relationship_get_embargo(rel);
+		set_button_text(state, text::produce_simple_string(state, has_emb ? "lift_embargo" : "issue_embargo"));
+		disabled = !command::can_embargo(state, state.local_player_nation, target);
 	}
 
 	void button_action(sys::state& state) noexcept override {
-		// TODO: Etap 2B
+		auto target = retrieve<dcon::nation_id>(state, parent);
+		command::embargo(state, state.local_player_nation, target);
 	}
 
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
