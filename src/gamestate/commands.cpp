@@ -4788,6 +4788,7 @@ void execute_evenly_split_army(sys::state& state, dcon::nation_id source, dcon::
 
 	if(to_transfer.size() > 0) {
 		auto new_u = fatten(state.world, state.world.create_army());
+		new_u.set_owner_from_army_ownership(military::get_owner_of_unit(state, a));
 		new_u.set_controller_from_army_control(source);
 		new_u.set_location_from_army_location(state.world.army_get_location_from_army_location(a));
 		new_u.set_black_flag(state.world.army_get_black_flag(a));
@@ -4844,6 +4845,7 @@ void execute_evenly_split_navy(sys::state& state, dcon::nation_id source, dcon::
 
 	if(to_transfer.size() > 0) {
 		auto new_u = fatten(state.world, state.world.create_navy());
+		new_u.set_owner_from_navy_ownership(military::get_owner_of_unit(state, a));
 		new_u.set_controller_from_navy_control(source);
 		new_u.set_location_from_navy_location(state.world.navy_get_location_from_navy_location(a));
 
@@ -4883,6 +4885,7 @@ void execute_split_army(sys::state& state, dcon::nation_id source, dcon::army_id
 
 	if(to_transfer.size() > 0) {
 		auto new_u = fatten(state.world, state.world.create_army());
+		new_u.set_owner_from_army_ownership(military::get_owner_of_unit(state, a));
 		new_u.set_controller_from_army_control(source);
 		new_u.set_location_from_army_location(state.world.army_get_location_from_army_location(a));
 		new_u.set_black_flag(state.world.army_get_black_flag(a));
@@ -4932,6 +4935,7 @@ void execute_split_navy(sys::state& state, dcon::nation_id source, dcon::navy_id
 
 	if(to_transfer.size() > 0) {
 		auto new_u = fatten(state.world, state.world.create_navy());
+		new_u.set_owner_from_navy_ownership(military::get_owner_of_unit(state, a));
 		new_u.set_controller_from_navy_control(source);
 		new_u.set_location_from_navy_location(state.world.navy_get_location_from_navy_location(a));
 
@@ -6577,43 +6581,296 @@ void execute_command(sys::state& state, payload& c) {
 	}
 }
 
-// TODO: Etap 1B
+static bool is_army_safe_for_control_switch(sys::state const& state, dcon::army_id a) {
+	return !state.world.army_get_battle_from_army_battle_participation(a)
+		&& !state.world.army_get_is_retreating(a)
+		&& !state.world.army_get_navy_from_army_transport(a);
+}
+static bool is_navy_safe_for_control_switch(sys::state const& state, dcon::navy_id n) {
+	auto embarked = state.world.navy_get_army_transport(n);
+	return !state.world.navy_get_battle_from_navy_battle_participation(n)
+		&& !state.world.navy_get_is_retreating(n)
+		&& embarked.begin() == embarked.end();
+}
+static bool is_direct_subject_of(sys::state const& state, dcon::nation_id target, dcon::nation_id asker) {
+	auto ol = state.world.nation_get_overlord_as_subject(target);
+	return ol && state.world.overlord_get_ruler(ol) == asker;
+}
+
 bool can_command_units(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
-	return false;
+	if(!asker || !target || asker == target)
+		return false;
+	if(!is_direct_subject_of(state, target, asker))
+		return false;
+	if(state.network_mode != sys::network_mode_type::single_player && state.world.nation_get_is_player_controlled(target))
+		return false;
+	if(state.world.nation_get_overlord_commanding_units(target))
+		return false;
+	for(auto ar : state.world.nation_get_army_ownership(target)) {
+		if(!is_army_safe_for_control_switch(state, ar.get_army().id))
+			return false;
+	}
+	for(auto nv : state.world.nation_get_navy_ownership(target)) {
+		if(!is_navy_safe_for_control_switch(state, nv.get_navy().id))
+			return false;
+	}
+	return true;
 }
 void command_units(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
+	payload p;
+	memset(&p, 0, sizeof(payload));
+	p.type = command_type::command_units;
+	p.source = asker;
+	p.data.command_units.target = target;
+	add_to_command_queue(state, p);
 }
 void execute_command_units(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
+	if(!can_command_units(state, asker, target))
+		return;
+	state.world.nation_set_overlord_commanding_units(target, true);
+	for(auto ar : state.world.nation_get_army_ownership(target)) {
+		auto a = ar.get_army().id;
+		if(state.world.army_get_controller_from_army_control(a) == target) {
+			auto gen = state.world.army_get_general_from_army_leadership(a);
+			if(gen && state.world.leader_get_nation_from_leader_loyalty(gen) != asker) {
+				state.world.army_set_general_from_army_leadership(a, dcon::leader_id{});
+			}
+			military::set_army_controller(state, a, asker);
+			if(target == state.local_player_nation) {
+				state.deselect(a);
+			}
+		}
+	}
+	for(auto nv : state.world.nation_get_navy_ownership(target)) {
+		auto n = nv.get_navy().id;
+		if(state.world.navy_get_controller_from_navy_control(n) == target) {
+			auto adm = state.world.navy_get_admiral_from_navy_leadership(n);
+			if(adm && state.world.leader_get_nation_from_leader_loyalty(adm) != asker) {
+				state.world.navy_set_admiral_from_navy_leadership(n, dcon::leader_id{});
+			}
+			military::set_navy_controller(state, n, asker);
+			if(target == state.local_player_nation) {
+				state.deselect(n);
+			}
+		}
+	}
 }
 
 bool can_cancel_command_units(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
-	return false;
+	if(!asker || !target || asker == target)
+		return false;
+	if(!is_direct_subject_of(state, target, asker))
+		return false;
+	if(!state.world.nation_get_overlord_commanding_units(target))
+		return false;
+	for(auto ar : state.world.nation_get_army_ownership(target)) {
+		if(state.world.army_get_controller_from_army_control(ar.get_army().id) == asker && !is_army_safe_for_control_switch(state, ar.get_army().id))
+			return false;
+	}
+	for(auto nv : state.world.nation_get_navy_ownership(target)) {
+		if(state.world.navy_get_controller_from_navy_control(nv.get_navy().id) == asker && !is_navy_safe_for_control_switch(state, nv.get_navy().id))
+			return false;
+	}
+	return true;
 }
 void cancel_command_units(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
+	payload p;
+	memset(&p, 0, sizeof(payload));
+	p.type = command_type::cancel_command_units;
+	p.source = asker;
+	p.data.command_units.target = target;
+	add_to_command_queue(state, p);
 }
 void execute_cancel_command_units(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
+	if(!can_cancel_command_units(state, asker, target))
+		return;
+	for(auto ar : state.world.nation_get_army_ownership(target)) {
+		auto a = ar.get_army().id;
+		if(state.world.army_get_controller_from_army_control(a) == asker) {
+			auto gen = state.world.army_get_general_from_army_leadership(a);
+			if(gen && state.world.leader_get_nation_from_leader_loyalty(gen) != target) {
+				state.world.army_set_general_from_army_leadership(a, dcon::leader_id{});
+			}
+			military::set_army_controller(state, a, target);
+			if(asker == state.local_player_nation) {
+				state.deselect(a);
+			}
+		}
+	}
+	for(auto nv : state.world.nation_get_navy_ownership(target)) {
+		auto n = nv.get_navy().id;
+		if(state.world.navy_get_controller_from_navy_control(n) == asker) {
+			auto adm = state.world.navy_get_admiral_from_navy_leadership(n);
+			if(adm && state.world.leader_get_nation_from_leader_loyalty(adm) != target) {
+				state.world.navy_set_admiral_from_navy_leadership(n, dcon::leader_id{});
+			}
+			military::set_navy_controller(state, n, target);
+			if(asker == state.local_player_nation) {
+				state.deselect(n);
+			}
+		}
+	}
+	state.world.nation_set_overlord_commanding_units(target, false);
 }
 
 bool can_set_unit_control(sys::state& state, dcon::nation_id source, dcon::army_id army, dcon::navy_id navy, bool take_control) {
-	return false;
+	if(!source || (bool(army) == bool(navy)))
+		return false;
+	if(army) {
+		if(!state.world.army_is_valid(army))
+			return false;
+		auto owner = military::get_owner_of_unit(state, army);
+		auto ctrl = state.world.army_get_controller_from_army_control(army);
+		if(!owner || !is_direct_subject_of(state, owner, source))
+			return false;
+		if(!is_army_safe_for_control_switch(state, army))
+			return false;
+		if(take_control) {
+			if(state.network_mode != sys::network_mode_type::single_player && state.world.nation_get_is_player_controlled(owner))
+				return false;
+			return state.world.nation_get_overlord_commanding_units(owner) && ctrl == owner;
+		} else {
+			return ctrl == source;
+		}
+	} else {
+		if(!state.world.navy_is_valid(navy))
+			return false;
+		auto owner = military::get_owner_of_unit(state, navy);
+		auto ctrl = state.world.navy_get_controller_from_navy_control(navy);
+		if(!owner || !is_direct_subject_of(state, owner, source))
+			return false;
+		if(!is_navy_safe_for_control_switch(state, navy))
+			return false;
+		if(take_control) {
+			if(state.network_mode != sys::network_mode_type::single_player && state.world.nation_get_is_player_controlled(owner))
+				return false;
+			return state.world.nation_get_overlord_commanding_units(owner) && ctrl == owner;
+		} else {
+			return ctrl == source;
+		}
+	}
 }
 void set_unit_control(sys::state& state, dcon::nation_id source, dcon::army_id army, dcon::navy_id navy, bool take_control) {
+	payload p;
+	memset(&p, 0, sizeof(payload));
+	p.type = command_type::set_unit_control;
+	p.source = source;
+	p.data.unit_control.army = army;
+	p.data.unit_control.navy = navy;
+	p.data.unit_control.take_control = take_control;
+	add_to_command_queue(state, p);
 }
 void execute_set_unit_control(sys::state& state, dcon::nation_id source, dcon::army_id army, dcon::navy_id navy, bool take_control) {
+	if(!can_set_unit_control(state, source, army, navy, take_control))
+		return;
+	if(army) {
+		auto owner = military::get_owner_of_unit(state, army);
+		auto new_ctrl = take_control ? source : owner;
+		auto gen = state.world.army_get_general_from_army_leadership(army);
+		if(gen && state.world.leader_get_nation_from_leader_loyalty(gen) != new_ctrl) {
+			state.world.army_set_general_from_army_leadership(army, dcon::leader_id{});
+		}
+		military::set_army_controller(state, army, new_ctrl);
+		if(!take_control && source == state.local_player_nation) {
+			state.deselect(army);
+		}
+	} else {
+		auto owner = military::get_owner_of_unit(state, navy);
+		auto new_ctrl = take_control ? source : owner;
+		auto adm = state.world.navy_get_admiral_from_navy_leadership(navy);
+		if(adm && state.world.leader_get_nation_from_leader_loyalty(adm) != new_ctrl) {
+			state.world.navy_set_admiral_from_navy_leadership(navy, dcon::leader_id{});
+		}
+		military::set_navy_controller(state, navy, new_ctrl);
+		if(!take_control && source == state.local_player_nation) {
+			state.deselect(navy);
+		}
+	}
 }
 
 bool can_change_unit_type(sys::state& state, dcon::nation_id source, dcon::unit_type_id new_type,
 		std::array<dcon::regiment_id, num_packed_units> const& regs,
 		std::array<dcon::ship_id, num_packed_units> const& ships) {
-	return false;
+	if(!source || !new_type || uint32_t(new_type.index()) >= state.military_definitions.unit_base_definitions.size())
+		return false;
+	auto const& new_def = state.military_definitions.unit_base_definitions[new_type];
+	if(!(state.world.nation_get_active_unit(source, new_type) || new_def.active))
+		return false;
+
+	bool has_reg = false;
+	bool has_ship = false;
+	for(auto r : regs) {
+		if(!r) continue;
+		has_reg = true;
+		if(!new_def.is_land)
+			return false;
+		auto army = state.world.regiment_get_army_from_army_membership(r);
+		if(!army || military::get_effective_unit_commander(state, army) != source)
+			return false;
+		if(state.world.army_get_battle_from_army_battle_participation(army)
+			|| state.world.army_get_is_retreating(army)
+			|| state.world.army_get_navy_from_army_transport(army))
+			return false;
+	}
+	for(auto s : ships) {
+		if(!s) continue;
+		has_ship = true;
+		if(new_def.is_land)
+			return false;
+		auto old_type = state.world.ship_get_type(s);
+		if(!old_type)
+			return false;
+		auto const& old_def = state.military_definitions.unit_base_definitions[old_type];
+		if(old_def.type == military::unit_type::light_ship && new_def.type == military::unit_type::big_ship)
+			return false;
+		auto navy = state.world.ship_get_navy_from_navy_membership(s);
+		if(!navy || military::get_effective_unit_commander(state, navy) != source)
+			return false;
+		auto embarked = state.world.navy_get_army_transport(navy);
+		if(state.world.navy_get_battle_from_navy_battle_participation(navy)
+			|| state.world.navy_get_is_retreating(navy)
+			|| embarked.begin() != embarked.end())
+			return false;
+		if(new_def.min_port_level > 0) {
+			auto loc = state.world.navy_get_location_from_navy_location(navy);
+			if(!loc)
+				return false;
+			int32_t port_lvl = state.world.province_get_building_level(loc, uint8_t(economy::province_building_type::naval_base));
+			if(port_lvl < new_def.min_port_level)
+				return false;
+		}
+	}
+	return (has_reg != has_ship);
 }
 void change_unit_type(sys::state& state, dcon::nation_id source, dcon::unit_type_id new_type,
 		std::array<dcon::regiment_id, num_packed_units> const& regs,
 		std::array<dcon::ship_id, num_packed_units> const& ships) {
+	payload p;
+	memset(&p, 0, sizeof(payload));
+	p.type = command_type::change_unit_type;
+	p.source = source;
+	p.data.change_unit_type.new_type = new_type;
+	for(size_t i = 0; i < num_packed_units; ++i) {
+		p.data.change_unit_type.regs[i] = regs[i];
+		p.data.change_unit_type.ships[i] = ships[i];
+	}
+	add_to_command_queue(state, p);
 }
 void execute_change_unit_type(sys::state& state, dcon::nation_id source, dcon::unit_type_id new_type,
 		std::array<dcon::regiment_id, num_packed_units> const& regs,
 		std::array<dcon::ship_id, num_packed_units> const& ships) {
+	if(!can_change_unit_type(state, source, new_type, regs, ships))
+		return;
+	for(auto r : regs) {
+		if(r) {
+			military::upgrade_regiment(state, r, new_type);
+		}
+	}
+	for(auto s : ships) {
+		if(s) {
+			military::upgrade_ship(state, s, new_type);
+		}
+	}
 }
 
 // TODO: Etap 2B

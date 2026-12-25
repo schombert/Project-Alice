@@ -490,4 +490,18 @@ bool pop_eligible_for_mobilization(sys::state& state, dcon::pop_id p);
 
 void disband_regiment_w_pop_death(sys::state& state, dcon::regiment_id reg_id);
 
+dcon::nation_id get_owner_of_unit(sys::state const& state, dcon::army_id a);
+dcon::nation_id get_owner_of_unit(sys::state const& state, dcon::navy_id n);
+dcon::nation_id get_unit_controller(sys::state const& state, dcon::army_id a);
+dcon::nation_id get_unit_controller(sys::state const& state, dcon::navy_id n);
+dcon::nation_id get_effective_controller_for_new_unit(sys::state const& state, dcon::nation_id owner);
+bool is_unit_controlled_by_vassal_rule(sys::state const& state, dcon::nation_id owner);
+dcon::nation_id get_effective_unit_commander(sys::state const& state, dcon::army_id a);
+dcon::nation_id get_effective_unit_commander(sys::state const& state, dcon::navy_id n);
+void set_army_controller(sys::state& state, dcon::army_id a, dcon::nation_id new_controller);
+void set_navy_controller(sys::state& state, dcon::navy_id n, dcon::nation_id new_controller);
+
+void upgrade_regiment(sys::state& state, dcon::regiment_id r, dcon::unit_type_id new_type);
+void upgrade_ship(sys::state& state, dcon::ship_id s, dcon::unit_type_id new_type);
+
 } // namespace military

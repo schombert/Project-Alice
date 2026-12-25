@@ -1597,6 +1597,16 @@ void cleanup_nation(sys::state& state, dcon::nation_id n) {
 		subj.set_is_substate(false);
 		nations::release_vassal(state, (*ss_range.begin()));
 	}
+	{
+		auto own_armies = state.world.nation_get_army_ownership(n);
+		while(own_armies.begin() != own_armies.end()) {
+			military::cleanup_army(state, (*own_armies.begin()).get_army());
+		}
+		auto own_navies = state.world.nation_get_navy_ownership(n);
+		while(own_navies.begin() != own_navies.end()) {
+			military::cleanup_navy(state, (*own_navies.begin()).get_navy());
+		}
+	}
 
 	auto ol = state.world.nation_get_overlord_as_subject(n);
 	if(state.world.overlord_get_ruler(ol)) {
@@ -1719,6 +1729,29 @@ void release_vassal(sys::state& state, dcon::overlord_id rel) {
 	auto vas = state.world.overlord_get_subject(rel);
 	auto ol = state.world.overlord_get_ruler(rel);
 	if(ol) {
+		if(state.world.nation_get_overlord_commanding_units(vas)) {
+			for(auto ar : state.world.nation_get_army_ownership(vas)) {
+				auto a = ar.get_army().id;
+				if(state.world.army_get_controller_from_army_control(a) == ol) {
+					auto gen = state.world.army_get_general_from_army_leadership(a);
+					if(gen && state.world.leader_get_nation_from_leader_loyalty(gen) != vas) {
+						state.world.army_set_general_from_army_leadership(a, dcon::leader_id{});
+					}
+					military::set_army_controller(state, a, vas);
+				}
+			}
+			for(auto nv : state.world.nation_get_navy_ownership(vas)) {
+				auto n = nv.get_navy().id;
+				if(state.world.navy_get_controller_from_navy_control(n) == ol) {
+					auto adm = state.world.navy_get_admiral_from_navy_leadership(n);
+					if(adm && state.world.leader_get_nation_from_leader_loyalty(adm) != vas) {
+						state.world.navy_set_admiral_from_navy_leadership(n, dcon::leader_id{});
+					}
+					military::set_navy_controller(state, n, vas);
+				}
+			}
+			state.world.nation_set_overlord_commanding_units(vas, false);
+		}
 		if(state.world.nation_get_is_substate(vas)) {
 			state.world.nation_set_is_substate(vas, false);
 			state.world.nation_get_substates_count(ol)--;
@@ -1749,6 +1782,7 @@ void make_vassal(sys::state& state, dcon::nation_id subject, dcon::nation_id ove
 		}
 	} else {
 		state.world.force_create_overlord(subject, overlord);
+		state.world.nation_set_overlord_commanding_units(subject, false);
 		state.world.nation_get_vassals_count(overlord)++;
 		politics::update_displayed_identity(state, subject);
 	}
@@ -1772,6 +1806,7 @@ void make_substate(sys::state& state, dcon::nation_id subject, dcon::nation_id o
 		}
 	} else {
 		state.world.force_create_overlord(subject, overlord);
+		state.world.nation_set_overlord_commanding_units(subject, false);
 		state.world.nation_set_is_substate(subject, true);
 		state.world.nation_get_vassals_count(overlord)++;
 		state.world.nation_get_substates_count(current_ruler)++;

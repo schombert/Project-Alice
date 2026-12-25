@@ -3106,7 +3106,11 @@ void populate_army_consumption(sys::state& state) {
 	state.world.for_each_regiment([&](dcon::regiment_id r) {
 		auto reg = fatten(state.world, r);
 		auto type = state.world.regiment_get_type(r);
-		auto owner = reg.get_army_from_army_membership().get_controller_from_army_control();
+		auto army = reg.get_army_from_army_membership();
+		auto owner = fatten(state.world, military::get_owner_of_unit(state, army.id));
+		auto ctrl = army.get_controller_from_army_control();
+		if(!ctrl)
+			ctrl = owner;
 		auto pop = reg.get_pop_from_regiment_source();
 		auto location = pop.get_pop_location().get_province().get_state_membership();
 		auto market = location.get_market_from_local_market();
@@ -3115,7 +3119,7 @@ void populate_army_consumption(sys::state& state) {
 		if(owner && type) {
 			auto o_sc_mod = std::max(
 				0.01f,
-				state.world.nation_get_modifier_values(owner, sys::national_mod_offsets::supply_consumption)
+				state.world.nation_get_modifier_values(ctrl, sys::national_mod_offsets::supply_consumption)
 				+ 1.0f
 			);
 			auto& supply_cost = state.military_definitions.unit_base_definitions[type].supply_cost;
@@ -3123,7 +3127,7 @@ void populate_army_consumption(sys::state& state) {
 				if(supply_cost.commodity_type[i]) {
 					state.world.market_get_army_demand(market, supply_cost.commodity_type[i]) +=
 						supply_cost.commodity_amounts[i]
-						* state.world.nation_get_unit_stats(owner, type).supply_consumption
+						* state.world.nation_get_unit_stats(ctrl, type).supply_consumption
 						* o_sc_mod;
 				} else {
 					break;
@@ -3145,13 +3149,17 @@ void populate_navy_consumption(sys::state& state) {
 	state.world.for_each_ship([&](dcon::ship_id r) {
 		auto shp = fatten(state.world, r);
 		auto type = state.world.ship_get_type(r);
-		auto owner = shp.get_navy_from_navy_membership().get_controller_from_navy_control();
+		auto navy = shp.get_navy_from_navy_membership();
+		auto owner = fatten(state.world, military::get_owner_of_unit(state, navy.id));
+		auto ctrl = navy.get_controller_from_navy_control();
+		if(!ctrl)
+			ctrl = owner;
 		auto market = owner.get_capital().get_state_membership().get_market_from_local_market();
 
 		if(owner && type) {
 			auto o_sc_mod = std::max(
 				0.01f,
-				state.world.nation_get_modifier_values(owner, sys::national_mod_offsets::supply_consumption)
+				state.world.nation_get_modifier_values(ctrl, sys::national_mod_offsets::supply_consumption)
 				+ 1.0f
 			);
 
@@ -3160,7 +3168,7 @@ void populate_navy_consumption(sys::state& state) {
 				if(supply_cost.commodity_type[i]) {
 					state.world.market_get_navy_demand(market, supply_cost.commodity_type[i]) +=
 						supply_cost.commodity_amounts[i]
-						* state.world.nation_get_unit_stats(owner, type).supply_consumption
+						* state.world.nation_get_unit_stats(ctrl, type).supply_consumption
 						* o_sc_mod;
 				} else {
 					break;
@@ -7689,11 +7697,13 @@ void resolve_constructions(sys::state& state) {
 			auto new_reg = military::create_new_regiment(state, c.get_nation(), c.get_type());
 			auto a = fatten(state.world, state.world.create_army());
 
-			a.set_controller_from_army_control(c.get_nation());
+			auto owner_n = c.get_nation();
+			a.set_owner_from_army_ownership(owner_n);
+			a.set_controller_from_army_control(military::get_effective_controller_for_new_unit(state, owner_n));
 			state.world.try_create_army_membership(new_reg, a);
 			state.world.try_create_regiment_source(new_reg, c.get_pop());
 			military::army_arrives_in_province(state, a, pop_location, military::crossing_type::none);
-			military::move_land_to_merge(state, c.get_nation(), a, pop_location, c.get_template_province());
+			military::move_land_to_merge(state, owner_n, a, pop_location, c.get_template_province());
 
 			if(c.get_nation() == state.local_player_nation) {
 				notification::post(state, notification::message{ [](sys::state& state, text::layout_base& contents) {
@@ -7737,10 +7747,12 @@ void resolve_constructions(sys::state& state) {
 			if(all_finished) {
 				auto new_ship = military::create_new_ship(state, c.get_nation(), c.get_type());
 				auto a = fatten(state.world, state.world.create_navy());
-				a.set_controller_from_navy_control(c.get_nation());
+				auto owner_n = c.get_nation();
+				a.set_owner_from_navy_ownership(owner_n);
+				a.set_controller_from_navy_control(military::get_effective_controller_for_new_unit(state, owner_n));
 				a.set_location_from_navy_location(p);
 				state.world.try_create_navy_membership(new_ship, a);
-				military::move_navy_to_merge(state, c.get_nation(), a, c.get_province(), c.get_template_province());
+				military::move_navy_to_merge(state, owner_n, a, c.get_province(), c.get_template_province());
 
 				if(c.get_nation() == state.local_player_nation) {
 					notification::post(state, notification::message{ [](sys::state& state, text::layout_base& contents) {

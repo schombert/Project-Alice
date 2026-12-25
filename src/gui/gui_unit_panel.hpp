@@ -29,13 +29,24 @@ public:
 	}
 };
 
+template<typename T>
 class unit_selection_give_back_control_button : public button_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
-		disabled = true; // Etap 1A: inactive stub
+		auto unit = retrieve<T>(state, parent);
+		if constexpr(std::is_same_v<T, dcon::army_id>) {
+			disabled = !command::can_set_unit_control(state, state.local_player_nation, unit, dcon::navy_id{}, false);
+		} else {
+			disabled = !command::can_set_unit_control(state, state.local_player_nation, dcon::army_id{}, unit, false);
+		}
 	}
 	void button_action(sys::state& state) noexcept override {
-		// TODO: Etap 1B
+		auto unit = retrieve<T>(state, parent);
+		if constexpr(std::is_same_v<T, dcon::army_id>) {
+			command::set_unit_control(state, state.local_player_nation, unit, dcon::navy_id{}, false);
+		} else {
+			command::set_unit_control(state, state.local_player_nation, dcon::army_id{}, unit, false);
+		}
 	}
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
 		return tooltip_behavior::tooltip;
@@ -45,13 +56,24 @@ public:
 	}
 };
 
+template<typename T>
 class unit_selection_take_control_button : public button_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
-		disabled = true; // Etap 1A: inactive stub
+		auto unit = retrieve<T>(state, parent);
+		if constexpr(std::is_same_v<T, dcon::army_id>) {
+			disabled = !command::can_set_unit_control(state, state.local_player_nation, unit, dcon::navy_id{}, true);
+		} else {
+			disabled = !command::can_set_unit_control(state, state.local_player_nation, dcon::army_id{}, unit, true);
+		}
 	}
 	void button_action(sys::state& state) noexcept override {
-		// TODO: Etap 1B
+		auto unit = retrieve<T>(state, parent);
+		if constexpr(std::is_same_v<T, dcon::army_id>) {
+			command::set_unit_control(state, state.local_player_nation, unit, dcon::navy_id{}, true);
+		} else {
+			command::set_unit_control(state, state.local_player_nation, dcon::army_id{}, unit, true);
+		}
 	}
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
 		return tooltip_behavior::tooltip;
@@ -711,9 +733,9 @@ public:
 		} else if(name == "unit_upgrade_button") {
 			return make_element_by_type<unit_selection_unit_upgrade_button>(state, id);
 		} else if(name == "unit_give_back_control_button") {
-			return make_element_by_type<unit_selection_give_back_control_button>(state, id);
+			return make_element_by_type<unit_selection_give_back_control_button<T>>(state, id);
 		} else if(name == "unit_take_control_button") {
-			return make_element_by_type<unit_selection_take_control_button>(state, id);
+			return make_element_by_type<unit_selection_take_control_button<T>>(state, id);
 		} else {
 			return nullptr;
 		}

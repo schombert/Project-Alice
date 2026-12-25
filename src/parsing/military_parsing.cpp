@@ -162,6 +162,7 @@ dcon::effect_key cb_on_po_accepted(token_generator& gen, error_handler& err, ind
 void make_oob_army(token_generator& gen, error_handler& err, oob_file_context& context) {
 	auto id = context.outer_context.state.world.create_army();
 	context.outer_context.state.world.force_create_army_control(id, context.nation_for);
+	context.outer_context.state.world.force_create_army_ownership(id, context.nation_for);
 	oob_file_army_context new_context{context.outer_context, id, context.nation_for};
 	parse_oob_army(gen, err, new_context);
 
@@ -177,6 +178,7 @@ void make_oob_army(token_generator& gen, error_handler& err, oob_file_context& c
 void make_oob_navy(token_generator& gen, error_handler& err, oob_file_context& context) {
 	auto id = context.outer_context.state.world.create_navy();
 	context.outer_context.state.world.force_create_navy_control(id, context.nation_for);
+	context.outer_context.state.world.force_create_navy_ownership(id, context.nation_for);
 	oob_file_navy_context new_context{context.outer_context, id, context.nation_for};
 	parse_oob_navy(gen, err, new_context);
 

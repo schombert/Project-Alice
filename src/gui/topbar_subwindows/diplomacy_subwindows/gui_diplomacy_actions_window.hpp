@@ -1911,12 +1911,23 @@ public:
 	}
 
 	void on_update(sys::state& state) noexcept override {
-		set_button_text(state, text::produce_simple_string(state, "give_unit_commandtitle"));
-		disabled = true; // Etap 1A: inactive stub
+		auto target = retrieve<dcon::nation_id>(state, parent);
+		auto asker = state.local_player_nation;
+		bool active = target && state.world.nation_get_overlord_commanding_units(target);
+		set_button_text(state, text::produce_simple_string(state, active ? "cancel_unit_commandtitle" : "give_unit_commandtitle"));
+		disabled = active
+			? !command::can_cancel_command_units(state, asker, target)
+			: !command::can_command_units(state, asker, target);
 	}
 
 	void button_action(sys::state& state) noexcept override {
-		// TODO: Etap 1B
+		auto target = retrieve<dcon::nation_id>(state, parent);
+		auto asker = state.local_player_nation;
+		if(target && state.world.nation_get_overlord_commanding_units(target)) {
+			command::cancel_command_units(state, asker, target);
+		} else {
+			command::command_units(state, asker, target);
+		}
 	}
 
 	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
@@ -1924,7 +1935,16 @@ public:
 	}
 
 	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
-		text::add_line(state, contents, "give_unit_command_desc");
+		auto target = retrieve<dcon::nation_id>(state, parent);
+		auto asker = state.local_player_nation;
+		bool active = target && state.world.nation_get_overlord_commanding_units(target);
+		text::add_line(state, contents, active ? "cancel_unit_command_desc" : "give_unit_command_desc");
+		text::add_line_break_to_layout(state, contents);
+		auto ol = state.world.nation_get_overlord_as_subject(target);
+		text::add_line_with_condition(state, contents, "alice_command_units_condition_1", ol && state.world.overlord_get_ruler(ol) == asker);
+		if(state.network_mode != sys::network_mode_type::single_player) {
+			text::add_line_with_condition(state, contents, "alice_command_units_condition_3", !state.world.nation_get_is_player_controlled(target));
+		}
 	}
 };
 

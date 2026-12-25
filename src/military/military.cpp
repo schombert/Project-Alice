@@ -80,7 +80,76 @@ void invalidate_unowned_wargoals(sys::state& state) {
 	}
 }
 
+dcon::nation_id get_owner_of_unit(sys::state const& state, dcon::army_id a) {
+	auto owner = state.world.army_get_owner_from_army_ownership(a);
+	return owner ? owner : state.world.army_get_controller_from_army_control(a);
+}
+dcon::nation_id get_owner_of_unit(sys::state const& state, dcon::navy_id n) {
+	auto owner = state.world.navy_get_owner_from_navy_ownership(n);
+	return owner ? owner : state.world.navy_get_controller_from_navy_control(n);
+}
+dcon::nation_id get_unit_controller(sys::state const& state, dcon::army_id a) {
+	return state.world.army_get_controller_from_army_control(a);
+}
+dcon::nation_id get_unit_controller(sys::state const& state, dcon::navy_id n) {
+	return state.world.navy_get_controller_from_navy_control(n);
+}
+dcon::nation_id get_effective_controller_for_new_unit(sys::state const& state, dcon::nation_id owner) {
+	auto ol = state.world.nation_get_overlord_as_subject(owner);
+	if(ol && state.world.nation_get_overlord_commanding_units(owner))
+		return state.world.overlord_get_ruler(ol);
+	return owner;
+}
+bool is_unit_controlled_by_vassal_rule(sys::state const& state, dcon::nation_id owner) {
+	auto ol = state.world.nation_get_overlord_as_subject(owner);
+	return bool(ol) && state.world.nation_get_overlord_commanding_units(owner);
+}
+dcon::nation_id get_effective_unit_commander(sys::state const& state, dcon::army_id a) {
+	return state.world.army_get_controller_from_army_control(a);
+}
+dcon::nation_id get_effective_unit_commander(sys::state const& state, dcon::navy_id n) {
+	return state.world.navy_get_controller_from_navy_control(n);
+}
+void set_army_controller(sys::state& state, dcon::army_id a, dcon::nation_id new_controller) {
+	state.world.army_set_controller_from_army_control(a, new_controller);
+	state.world.army_set_is_ai_controlled(a, false);
+	state.world.army_set_ai_activity(a, 0);
+	state.world.army_get_path(a).resize(0);
+	state.world.army_set_arrival_time(a, sys::date{});
+}
+void set_navy_controller(sys::state& state, dcon::navy_id n, dcon::nation_id new_controller) {
+	state.world.navy_set_controller_from_navy_control(n, new_controller);
+	state.world.navy_set_ai_activity(n, 0);
+	state.world.navy_get_path(n).resize(0);
+	state.world.navy_set_arrival_time(n, sys::date{});
+}
+void upgrade_regiment(sys::state& state, dcon::regiment_id r, dcon::unit_type_id new_type) {
+	state.world.regiment_set_type(r, new_type);
+	state.world.regiment_set_strength(r, 0.01f);
+}
+void upgrade_ship(sys::state& state, dcon::ship_id s, dcon::unit_type_id new_type) {
+	state.world.ship_set_type(s, new_type);
+	state.world.ship_set_strength(s, 0.01f);
+}
+
 void restore_unsaved_values(sys::state& state) {
+	// Migrate old saves: ensure every army/navy has an owner
+	for(auto a : state.world.in_army) {
+		if(!a.get_owner_from_army_ownership()) {
+			auto ctrl = a.get_controller_from_army_control();
+			if(ctrl) {
+				a.set_owner_from_army_ownership(ctrl);
+			}
+		}
+	}
+	for(auto n : state.world.in_navy) {
+		if(!n.get_owner_from_navy_ownership()) {
+			auto ctrl = n.get_controller_from_navy_control();
+			if(ctrl) {
+				n.set_owner_from_navy_ownership(ctrl);
+			}
+		}
+	}
 	state.world.for_each_nation([&](dcon::nation_id n) {
 		auto w = state.world.nation_get_war_participant(n);
 		if(w.begin() != w.end()) {
@@ -1024,7 +1093,7 @@ void update_all_recruitable_regiments(sys::state& state) {
 void regenerate_total_regiment_counts(sys::state& state) {
 	state.world.execute_serial_over_nation([&](auto ids) { state.world.nation_set_active_regiments(ids, ve::int_vector(0)); });
 	state.world.for_each_army([&](dcon::army_id a) {
-		auto owner = state.world.army_get_controller_from_army_control(a);
+		auto owner = get_owner_of_unit(state, a);
 		if(owner) {
 			auto regs_range = state.world.army_get_army_membership(a);
 			auto num_regs = regs_range.end() - regs_range.begin();
@@ -4435,10 +4504,11 @@ dcon::nation_id get_naval_battle_lead_attacker(sys::state& state, dcon::naval_ba
 	bool war_attackers = state.world.naval_battle_get_war_attacker_is_attacker(b);
 
 	for(auto nbp : state.world.naval_battle_get_navy_battle_participation(b)) {
-		if(war_attackers && is_attacker(state, war, nbp.get_navy().get_controller_from_navy_control())) {
-			return nbp.get_navy().get_controller_from_navy_control();
-		} else if(!war_attackers && !is_attacker(state, war, nbp.get_navy().get_controller_from_navy_control())) {
-			return nbp.get_navy().get_controller_from_navy_control();
+		auto owner = get_owner_of_unit(state, nbp.get_navy().id);
+		if(war_attackers && is_attacker(state, war, owner)) {
+			return owner;
+		} else if(!war_attackers && !is_attacker(state, war, owner)) {
+			return owner;
 		}
 	}
 
@@ -4455,10 +4525,11 @@ dcon::nation_id get_naval_battle_lead_defender(sys::state& state, dcon::naval_ba
 	bool war_attackers = state.world.naval_battle_get_war_attacker_is_attacker(b);
 
 	for(auto nbp : state.world.naval_battle_get_navy_battle_participation(b)) {
-		if(!war_attackers && is_attacker(state, war, nbp.get_navy().get_controller_from_navy_control())) {
-			return nbp.get_navy().get_controller_from_navy_control();
-		} else if(war_attackers && !is_attacker(state, war, nbp.get_navy().get_controller_from_navy_control())) {
-			return nbp.get_navy().get_controller_from_navy_control();
+		auto owner = get_owner_of_unit(state, nbp.get_navy().id);
+		if(!war_attackers && is_attacker(state, war, owner)) {
+			return owner;
+		} else if(war_attackers && !is_attacker(state, war, owner)) {
+			return owner;
 		}
 	}
 
@@ -4479,17 +4550,18 @@ dcon::nation_id get_land_battle_lead_attacker(sys::state& state, dcon::land_batt
 			return dcon::nation_id{};
 
 		for(auto nbp : state.world.land_battle_get_army_battle_participation(b)) {
-			auto c = nbp.get_army().get_controller_from_army_control();
+			auto c = get_owner_of_unit(state, nbp.get_army().id);
 			if(c)
 				return c;
 		}
 	}
 
 	for(auto nbp : state.world.land_battle_get_army_battle_participation(b)) {
-		if(war_attackers && is_attacker(state, war, nbp.get_army().get_controller_from_army_control())) {
-			return nbp.get_army().get_controller_from_army_control();
-		} else if(!war_attackers && !is_attacker(state, war, nbp.get_army().get_controller_from_army_control())) {
-			return nbp.get_army().get_controller_from_army_control();
+		auto owner = get_owner_of_unit(state, nbp.get_army().id);
+		if(war_attackers && is_attacker(state, war, owner)) {
+			return owner;
+		} else if(!war_attackers && !is_attacker(state, war, owner)) {
+			return owner;
 		}
 	}
 
@@ -4510,17 +4582,18 @@ dcon::nation_id get_land_battle_lead_defender(sys::state& state, dcon::land_batt
 			return dcon::nation_id{};
 
 		for(auto nbp : state.world.land_battle_get_army_battle_participation(b)) {
-			auto c = nbp.get_army().get_controller_from_army_control();
+			auto c = get_owner_of_unit(state, nbp.get_army().id);
 			if(c)
 				return c;
 		}
 	}
 
 	for(auto nbp : state.world.land_battle_get_army_battle_participation(b)) {
-		if(!war_attackers && is_attacker(state, war, nbp.get_army().get_controller_from_army_control())) {
-			return nbp.get_army().get_controller_from_army_control();
-		} else if(war_attackers && !is_attacker(state, war, nbp.get_army().get_controller_from_army_control())) {
-			return nbp.get_army().get_controller_from_army_control();
+		auto owner = get_owner_of_unit(state, nbp.get_army().id);
+		if(!war_attackers && is_attacker(state, war, owner)) {
+			return owner;
+		} else if(war_attackers && !is_attacker(state, war, owner)) {
+			return owner;
 		}
 	}
 
@@ -4716,7 +4789,6 @@ void end_battle(sys::state& state, dcon::land_battle_id b, battle_result result)
 	assert(location);
 
 	auto make_leaderless = [&](dcon::army_id a) {
-		state.world.army_set_controller_from_army_control(a, dcon::nation_id{});
 		state.world.army_set_controller_from_army_rebel_control(a, dcon::rebel_faction_id{});
 		state.world.army_set_is_retreating(a, true);
 	};
@@ -4942,21 +5014,17 @@ void end_battle(sys::state& state, dcon::naval_battle_id b, battle_result result
 
 		if(battle_attacker && result == battle_result::defender_won) {
 			if(!can_retreat_from_battle(state, b)) {
-				n.get_navy().set_controller_from_navy_control(dcon::nation_id{});
 				n.get_navy().set_is_retreating(true);
 			} else {
 				if(!retreat(state, n.get_navy())) {
-					n.get_navy().set_controller_from_navy_control(dcon::nation_id{});
 					n.get_navy().set_is_retreating(true);
 				}
 			}
 		} else if(!battle_attacker && result == battle_result::attacker_won) {
 			if(!can_retreat_from_battle(state, b)) {
-				n.get_navy().set_controller_from_navy_control(dcon::nation_id{});
 				n.get_navy().set_is_retreating(true);
 			} else {
 				if(!retreat(state, n.get_navy())) {
-					n.get_navy().set_controller_from_navy_control(dcon::nation_id{});
 					n.get_navy().set_is_retreating(true);
 				}
 			}
@@ -7306,7 +7374,7 @@ void end_mobilization(sys::state& state, dcon::nation_id n) {
 	auto schedule_array = state.world.nation_get_mobilization_schedule(n);
 	schedule_array.clear();
 
-	for(auto ar : state.world.nation_get_army_control(n)) {
+	for(auto ar : state.world.nation_get_army_ownership(n)) {
 		for(auto rg : ar.get_army().get_army_membership()) {
 			auto pop = rg.get_regiment().get_pop_from_regiment_source();
 			if(!pop || pop.get_poptype() != state.culture_definitions.soldiers) {
@@ -7356,13 +7424,15 @@ void advance_mobilizations(sys::state& state) {
 									bool army_is_new = false;
 
 									auto a = [&]() {
+										auto eff_ctrl = get_effective_controller_for_new_unit(state, n);
 										for(auto ar : state.world.province_get_army_location(back.where)) {
-											if(ar.get_army().get_controller_from_army_control() == n)
+											if(get_owner_of_unit(state, ar.get_army().id) == n && ar.get_army().get_controller_from_army_control() == eff_ctrl)
 												return ar.get_army().id;
 										}
 										auto new_army = fatten(state.world, state.world.create_army());
-										new_army.set_controller_from_army_control(n);
-										new_army.set_is_ai_controlled(n.get_mobilized_is_ai_controlled()); //toggle
+										new_army.set_owner_from_army_ownership(n);
+										new_army.set_controller_from_army_control(eff_ctrl);
+										new_army.set_is_ai_controlled(eff_ctrl == n ? n.get_mobilized_is_ai_controlled() : false); //toggle
 
 										army_is_new = true;
 										return new_army.id;
@@ -7574,6 +7644,9 @@ dcon::province_id find_naval_rally_pt(sys::state& state, dcon::nation_id by, dco
 	return closest;
 }
 void move_land_to_merge(sys::state& state, dcon::nation_id by, dcon::army_id a, dcon::province_id start, dcon::province_id dest) {
+	auto ctrl = get_unit_controller(state, a);
+	if(!ctrl)
+		ctrl = by;
 	if(state.world.nation_get_is_player_controlled(by) == false)
 		return; // AI doesn't use rally points or templates
 	if(!dest)
@@ -7585,7 +7658,7 @@ void move_land_to_merge(sys::state& state, dcon::nation_id by, dcon::army_id a, 
 
 	if(dest == start) { // merge in place
 		for(auto ar : state.world.province_get_army_location(start)) {
-			if(ar.get_army().get_controller_from_army_control() == by && ar.get_army() != a) {
+			if(get_owner_of_unit(state, ar.get_army().id) == by && ar.get_army().get_controller_from_army_control() == ctrl && ar.get_army() != a) {
 				auto regs = state.world.army_get_army_membership(a);
 				while(regs.begin() != regs.end()) {
 					(*regs.begin()).set_army(ar.get_army());
@@ -7594,7 +7667,7 @@ void move_land_to_merge(sys::state& state, dcon::nation_id by, dcon::army_id a, 
 			}
 		}
 	} else {
-		auto path = province::make_land_path(state, start, dest, by, a);
+		auto path = province::make_land_path(state, start, dest, ctrl, a);
 		if(path.empty())
 			return;
 
@@ -7611,6 +7684,9 @@ void move_land_to_merge(sys::state& state, dcon::nation_id by, dcon::army_id a, 
 	}
 }
 void move_navy_to_merge(sys::state& state, dcon::nation_id by, dcon::navy_id a, dcon::province_id start, dcon::province_id dest) {
+	auto ctrl = get_unit_controller(state, a);
+	if(!ctrl)
+		ctrl = by;
 	if(state.world.nation_get_is_player_controlled(by) == false)
 		return; // AI doesn't use rally points or templates
 	if(!dest)
@@ -7620,7 +7696,7 @@ void move_navy_to_merge(sys::state& state, dcon::nation_id by, dcon::navy_id a, 
 
 	if(dest == start) { // merge in place
 		for(auto ar : state.world.province_get_navy_location(start)) {
-			if(ar.get_navy().get_controller_from_navy_control() == by && ar.get_navy() != a) {
+			if(get_owner_of_unit(state, ar.get_navy().id) == by && ar.get_navy().get_controller_from_navy_control() == ctrl && ar.get_navy() != a) {
 				auto regs = state.world.navy_get_navy_membership(a);
 				while(regs.begin() != regs.end()) {
 					(*regs.begin()).set_navy(ar.get_navy());
