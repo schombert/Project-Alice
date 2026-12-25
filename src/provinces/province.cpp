@@ -550,14 +550,36 @@ float crime_fighting_efficiency(sys::state& state, dcon::province_id id) {
 
 	auto si = state.world.province_get_state_membership(id);
 	auto owner = state.world.province_get_nation_from_province_ownership(id);
-	if(si && owner)
-		return (state_admin_efficiency(state, si) * state.defines.admin_efficiency_crimefight_percent +
+	if(si && owner) {
+		float base = (state_admin_efficiency(state, si) * state.defines.admin_efficiency_crimefight_percent +
 							 (1 - state.defines.admin_efficiency_crimefight_percent) *
 									 state.world.nation_get_administrative_efficiency(owner)) *
 							 (state.defines.max_crimefight_percent - state.defines.min_crimefight_percent) +
 					 state.defines.min_crimefight_percent;
-	else
+		float bonus = 0.0f;
+		if(auto const* c = demographics::find_crime_control(state, id)) {
+			bonus += sys::public_safety_balance::admin_crimefighting_per_level * float(c->admin_level);
+			bonus = std::min(bonus, sys::public_safety_balance::max_admin_crimefighting_bonus);
+			if(c->operation_bonus_days > 0)
+				bonus += sys::public_safety_balance::crime_operation_bonus;
+		}
+		return std::clamp(base + bonus, 0.0f, 1.0f);
+	} else {
 		return 0.0f;
+	}
+}
+void clear_province_crime(sys::state& state, dcon::province_id province) {
+	if(!dcon::is_valid_index(province) || uint32_t(province.index()) >= state.world.province_size())
+		return;
+	if(state.world.province_get_crime(province)) {
+		state.world.province_set_crime(province, dcon::crime_id{});
+		auto owner = state.world.province_get_nation_from_province_ownership(province);
+		if(owner && !is_overseas(state, province)) {
+			auto count = state.world.nation_get_central_crime_count(owner);
+			if(count > 0)
+				state.world.nation_set_central_crime_count(owner, count - 1);
+		}
+	}
 }
 float revolt_risk(sys::state& state, dcon::province_id id) {
 	auto total_pop = state.world.province_get_demographics(id, demographics::total);

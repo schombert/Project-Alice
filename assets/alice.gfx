@@ -583,6 +583,7 @@ spriteTypes = {
 	spriteType = { name = "GFX_deportation_track" texturefile = "assets\\bg_horizontal_slider_280.dds" }
 	spriteType = { name = "GFX_deportation_arrow_left" texturefile = "assets\\slider_left.dds" }
 	spriteType = { name = "GFX_deportation_arrow_right" texturefile = "assets\\slider_right.dds" }
+	spriteType = { name = "GFX_deportation_tab" texturefile = "assets\\icons\\window_tab_100x40.tga" }
 	spriteType = { name = "GFX_province_transfer_select" texturefile = "assets\\province_transfer_select.png" }
 	spriteType = { name = "GFX_province_transfer_state_select" texturefile = "assets\\province_transfer_state_select.png" }
 	spriteType = { name = "GFX_province_transfer_recipient" texturefile = "assets\\province_transfer_recipient.png" }

@@ -74,6 +74,7 @@ float rgo_production_quantity(sys::state& state, dcon::province_id id, dcon::com
 float rgo_size(sys::state& state, dcon::province_id prov_id);
 float state_admin_efficiency(sys::state& state, dcon::state_instance_id id);
 float crime_fighting_efficiency(sys::state& state, dcon::province_id id);
+void clear_province_crime(sys::state& state, dcon::province_id province);
 float revolt_risk(sys::state& state, dcon::province_id id);
 
 void change_province_owner(sys::state& state, dcon::province_id id, dcon::nation_id new_owner);

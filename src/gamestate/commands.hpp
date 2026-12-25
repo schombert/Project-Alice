@@ -114,6 +114,8 @@ enum class command_type : uint8_t {
 	transfer_selected_provinces = 127,
 	set_transfer_recipient = 128,
 	start_deportation_campaign = 129,
+	configure_movement_control = 130,
+	perform_public_safety_action = 131,
 
 	// network
 	notify_player_ban = 106,
@@ -293,7 +295,36 @@ struct pop_transfer_data {
 	int32_t amount;
 };
 
-enum class deportation_config_action : uint8_t { toggle_source = 0, toggle_destination = 1, set_culture = 2, set_daily_rate = 3, set_total = 4, stop_all = 5, set_pop_type = 6, set_religion = 7 };
+enum class deportation_config_action : uint8_t { toggle_source = 0, toggle_destination = 1, set_culture = 2, set_daily_rate = 3, set_total = 4, stop_all = 5, set_pop_type = 6, set_religion = 7, set_min_militancy = 8, set_only_nationalist = 9, set_only_rebel = 10 };
+
+enum class movement_control_action : uint8_t {
+	set_policy = 0,
+	set_exempt_militancy = 1,
+	set_exempt_culture = 2,
+	set_exempt_religion = 3,
+	toggle_exempt_nationalist = 4,
+	toggle_exempt_rebel = 5,
+	clear_control = 6
+};
+
+struct movement_control_command_data {
+	dcon::province_id province;
+	movement_control_action action;
+	int32_t value;
+};
+
+enum class public_safety_action : uint8_t {
+	invest_admin = 0,
+	run_crime_operation = 1,
+	run_rebel_infiltration = 2,
+	run_rebel_arrests = 3
+};
+
+struct public_safety_command_data {
+	dcon::province_id province;
+	public_safety_action action;
+	dcon::rebel_faction_id rebel;
+};
 struct deportation_config_data {
 	dcon::state_definition_id source_state;
 	dcon::province_id province;
@@ -558,6 +589,8 @@ struct payload {
 		nbutton_data nbutton;
 		pbutton_data pbutton;
 		cheat_invention_data_t cheat_invention_data;
+		movement_control_command_data movement_control;
+		public_safety_command_data public_safety;
 		dtype() { }
 	} data;
 	dcon::nation_id source;
@@ -904,6 +937,12 @@ bool can_start_deportation_campaign(sys::state& state, dcon::nation_id source, d
 void execute_start_deportation_campaign(sys::state& state, dcon::nation_id source, deportation_start_data const& data);
 bool can_configure_deportation_campaign(sys::state& state, dcon::nation_id source, dcon::state_definition_id source_state, deportation_config_action action, dcon::province_id province, dcon::culture_id culture, int32_t value);
 void execute_configure_deportation_campaign(sys::state& state, dcon::nation_id source, dcon::state_definition_id source_state, deportation_config_action action, dcon::province_id province, dcon::culture_id culture, int32_t value);
+void configure_movement_control(sys::state& state, dcon::nation_id source, dcon::province_id province, movement_control_action action, int32_t value);
+bool can_configure_movement_control(sys::state& state, dcon::nation_id source, dcon::province_id province, movement_control_action action, int32_t value);
+void execute_configure_movement_control(sys::state& state, dcon::nation_id source, dcon::province_id province, movement_control_action action, int32_t value);
+void perform_public_safety_action(sys::state& state, dcon::nation_id source, dcon::province_id province, public_safety_action action, dcon::rebel_faction_id rebel = {});
+bool can_perform_public_safety_action(sys::state& state, dcon::nation_id source, dcon::province_id province, public_safety_action action, dcon::rebel_faction_id rebel);
+void execute_perform_public_safety_action(sys::state& state, dcon::nation_id source, dcon::province_id province, public_safety_action action, dcon::rebel_faction_id rebel);
 void select_transfer_province(sys::state& state, dcon::nation_id source, dcon::province_id province, bool select_state = false, bool clear_selection = false);
 bool can_select_transfer_province(sys::state& state, dcon::nation_id source, dcon::province_id province, bool select_state, bool clear_selection);
 void execute_select_transfer_province(sys::state& state, dcon::nation_id source, dcon::province_id province, bool select_state, bool clear_selection);

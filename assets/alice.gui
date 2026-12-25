@@ -5387,31 +5387,77 @@ guiTypes = {
 		moveable = 1
 		backGround = ""
 		iconType = { name = "campaign_background" spriteType = "GFX_deportation_panel" position = { x = 0 y = 0 } }
-		instantTextBoxType = { name = "campaign_title" position = { x = 45 y = 10 } font = "vic_18" text = "DEPORTATION_WINDOW_TITLE" maxsize = { 460 24 } format = centre }
+		guiButtonType = { name = "deportation_tab_deportations_native" position = { x = 8 y = 2 } size = { 100 40 } quadTextureSprite = "GFX_deportation_tab" buttonText = "DEPORTATION_TAB_DEPORTATIONS" buttonFont = "Arial12_black" }
+		guiButtonType = { name = "deportation_tab_movement_native" position = { x = 112 y = 2 } size = { 100 40 } quadTextureSprite = "GFX_deportation_tab" buttonText = "DEPORTATION_TAB_MOVEMENT" buttonFont = "Arial12_black" }
+		guiButtonType = { name = "deportation_tab_crime_native" position = { x = 216 y = 2 } size = { 100 40 } quadTextureSprite = "GFX_deportation_tab" buttonText = "DEPORTATION_TAB_CRIME" buttonFont = "Arial12_black" }
+		guiButtonType = { name = "deportation_cost_info_native" position = { x = 484 y = 12 } size = { 24 20 } quadTextureSprite = "GFX_deportation_slider" buttonText = "?" buttonFont = "Arial14_black" }
 		guiButtonType = { name = "close_button" quadTextureSprite = "GFX_main_close_button" position = { x = 514 y = 4 } tooltip = "CLOSE" }
-		instantTextBoxType = { name = "campaign_province_context_native" position = { x = 20 y = 45 } font = "Arial14_black" text = "DEPORTATION_EDITING_STATE" maxsize = { 510 18 } format = centre }
-		instantTextBoxType = { name = "campaign_selection_status_native" position = { x = 20 y = 62 } font = "Arial12_black" text = "DEPORTATION_WINDOW_STATUS" maxsize = { 510 16 } format = centre }
-		iconType = { name = "deportation_source_icon_native" position = { x = 70 y = 78 } spriteType = "GFX_deportation_source_select" }
-		checkboxType = { name = "deportation_source_toggle_native" position = { x = 98 y = 78 } quadTextureSprite = "GFX_checkbox_default" }
-		instantTextBoxType = { name = "deportation_source_label" position = { x = 124 y = 83 } font = "Arial12_black" text = "DEPORTATION_SOURCE_LABEL" maxsize = { 130 16 } format = left }
-		iconType = { name = "deportation_destination_icon_native" position = { x = 278 y = 78 } spriteType = "GFX_deportation_target_select" }
-		checkboxType = { name = "deportation_destination_toggle_native" position = { x = 306 y = 78 } quadTextureSprite = "GFX_checkbox_default" }
-		instantTextBoxType = { name = "deportation_destination_label" position = { x = 332 y = 83 } font = "Arial12_black" text = "DEPORTATION_DEST_LABEL" maxsize = { 160 16 } format = left }
-		instantTextBoxType = { name = "campaign_culture_slider_label" position = { x = 18 y = 106 } font = "Arial12_black" text = "DEPORTATION_CULTURE_LABEL" maxsize = { 108 18 } format = left }
-		instantTextBoxType = { name = "campaign_pop_type_slider_label" position = { x = 18 y = 129 } font = "Arial12_black" text = "DEPORTATION_POP_TYPE_LABEL" maxsize = { 108 18 } format = left }
-		instantTextBoxType = { name = "campaign_religion_slider_label" position = { x = 18 y = 152 } font = "Arial12_black" text = "DEPORTATION_RELIGION_LABEL" maxsize = { 108 18 } format = left }
-		instantTextBoxType = { name = "campaign_daily_slider_label" position = { x = 18 y = 175 } font = "Arial12_black" text = "DEPORTATION_DAILY_LABEL" maxsize = { 108 18 } format = left }
-		instantTextBoxType = { name = "campaign_total_slider_label" position = { x = 18 y = 198 } font = "Arial12_black" text = "DEPORTATION_REMAINING_LABEL" maxsize = { 108 18 } format = left }
-		instantTextBoxType = { name = "campaign_culture_value_native" position = { x = 436 y = 106 } font = "Arial12_black" text = "-" maxsize = { 98 18 } format = right }
-		instantTextBoxType = { name = "campaign_pop_type_value_native" position = { x = 436 y = 129 } font = "Arial12_black" text = "-" maxsize = { 98 18 } format = right }
-		instantTextBoxType = { name = "campaign_religion_value_native" position = { x = 436 y = 152 } font = "Arial12_black" text = "-" maxsize = { 98 18 } format = right }
-		instantTextBoxType = { name = "campaign_daily_value_native" position = { x = 436 y = 175 } font = "Arial12_black" text = "0" maxsize = { 98 18 } format = right }
-		instantTextBoxType = { name = "campaign_remaining_value_native" position = { x = 436 y = 198 } font = "Arial12_black" text = "0" maxsize = { 98 18 } format = right }
+		instantTextBoxType = { name = "campaign_province_context_native" position = { x = 20 y = 42 } font = "Arial14_black" text = "DEPORTATION_EDITING_STATE" maxsize = { 510 18 } format = centre }
+		instantTextBoxType = { name = "campaign_selection_status_native" position = { x = 20 y = 58 } font = "Arial12_black" text = "DEPORTATION_WINDOW_STATUS" maxsize = { 510 16 } format = centre }
+
+		# Tab 1: Deportacje
+		iconType = { name = "deportation_source_icon_native" position = { x = 70 y = 74 } spriteType = "GFX_deportation_source_select" }
+		checkboxType = { name = "deportation_source_toggle_native" position = { x = 98 y = 74 } quadTextureSprite = "GFX_checkbox_default" }
+		instantTextBoxType = { name = "deportation_source_label" position = { x = 124 y = 79 } font = "Arial12_black" text = "DEPORTATION_SOURCE_LABEL" maxsize = { 130 16 } format = left }
+		iconType = { name = "deportation_destination_icon_native" position = { x = 278 y = 74 } spriteType = "GFX_deportation_target_select" }
+		checkboxType = { name = "deportation_destination_toggle_native" position = { x = 306 y = 74 } quadTextureSprite = "GFX_checkbox_default" }
+		instantTextBoxType = { name = "deportation_destination_label" position = { x = 332 y = 79 } font = "Arial12_black" text = "DEPORTATION_DEST_LABEL" maxsize = { 160 16 } format = left }
+		instantTextBoxType = { name = "campaign_culture_slider_label" position = { x = 18 y = 96 } font = "Arial12_black" text = "DEPORTATION_CULTURE_LABEL" maxsize = { 108 18 } format = left }
+		instantTextBoxType = { name = "campaign_pop_type_slider_label" position = { x = 18 y = 115 } font = "Arial12_black" text = "DEPORTATION_POP_TYPE_LABEL" maxsize = { 108 18 } format = left }
+		instantTextBoxType = { name = "campaign_religion_slider_label" position = { x = 18 y = 134 } font = "Arial12_black" text = "DEPORTATION_RELIGION_LABEL" maxsize = { 108 18 } format = left }
+		instantTextBoxType = { name = "campaign_daily_slider_label" position = { x = 18 y = 153 } font = "Arial12_black" text = "DEPORTATION_DAILY_LABEL" maxsize = { 108 18 } format = left }
+		instantTextBoxType = { name = "campaign_total_slider_label" position = { x = 18 y = 172 } font = "Arial12_black" text = "DEPORTATION_REMAINING_LABEL" maxsize = { 108 18 } format = left }
+		instantTextBoxType = { name = "campaign_min_mil_label" position = { x = 18 y = 191 } font = "Arial12_black" text = "DEPORTATION_MIN_MIL_LABEL" maxsize = { 108 18 } format = left }
+		instantTextBoxType = { name = "campaign_culture_value_native" position = { x = 436 y = 96 } font = "Arial12_black" text = "-" maxsize = { 98 18 } format = right }
+		instantTextBoxType = { name = "campaign_pop_type_value_native" position = { x = 436 y = 115 } font = "Arial12_black" text = "-" maxsize = { 98 18 } format = right }
+		instantTextBoxType = { name = "campaign_religion_value_native" position = { x = 436 y = 134 } font = "Arial12_black" text = "-" maxsize = { 98 18 } format = right }
+		instantTextBoxType = { name = "campaign_daily_value_native" position = { x = 436 y = 153 } font = "Arial12_black" text = "0" maxsize = { 98 18 } format = right }
+		instantTextBoxType = { name = "campaign_remaining_value_native" position = { x = 436 y = 172 } font = "Arial12_black" text = "0" maxsize = { 98 18 } format = right }
+		instantTextBoxType = { name = "campaign_min_mil_value_native" position = { x = 436 y = 191 } font = "Arial12_black" text = "-" maxsize = { 98 18 } format = right }
+		checkboxType = { name = "deportation_filter_nationalist_native" position = { x = 130 y = 210 } quadTextureSprite = "GFX_checkbox_default" tooltip = "DEPORTATION_ONLY_ORGS_TOOLTIP" }
+		instantTextBoxType = { name = "deportation_filter_nationalist_label" position = { x = 156 y = 214 } font = "Arial12_black" text = "DEPORTATION_ONLY_NATIONALIST" maxsize = { 150 16 } format = left }
+		checkboxType = { name = "deportation_filter_rebel_native" position = { x = 310 y = 210 } quadTextureSprite = "GFX_checkbox_default" tooltip = "DEPORTATION_ONLY_ORGS_TOOLTIP" }
+		instantTextBoxType = { name = "deportation_filter_rebel_label" position = { x = 336 y = 214 } font = "Arial12_black" text = "DEPORTATION_ONLY_REBEL" maxsize = { 150 16 } format = left }
 		instantTextBoxType = { name = "campaign_deported_received_native" position = { x = 25 y = 144 } font = "vic_18_black" text = "DEPORTATION_RECEIVED_COUNT" maxsize = { 500 28 } format = centre }
-		guiButtonType = { name = "deportation_category_primary_native" position = { x = 130 y = 219 } quadTextureSprite = "GFX_deportation_culture_primary" tooltip = "deportation_category_primary_native_tooltip" }
-		guiButtonType = { name = "deportation_category_accepted_native" position = { x = 162 y = 219 } quadTextureSprite = "GFX_deportation_culture_accepted" tooltip = "deportation_category_accepted_native_tooltip" }
-		guiButtonType = { name = "deportation_category_nonaccepted_native" position = { x = 194 y = 219 } quadTextureSprite = "GFX_deportation_culture_nonaccepted" tooltip = "deportation_category_nonaccepted_native_tooltip" }
-		guiButtonType = { name = "deportation_stop_native" position = { x = 330 y = 217 } quadTextureSprite = "GFX_deportation_start" buttonText = "DEPORTATION_CLEAR_ALL" buttonFont = "Arial14" tooltip = "DEPORTATION_STOP" }
+		guiButtonType = { name = "deportation_category_primary_native" position = { x = 130 y = 232 } quadTextureSprite = "GFX_deportation_culture_primary" tooltip = "deportation_category_primary_native_tooltip" }
+		guiButtonType = { name = "deportation_category_accepted_native" position = { x = 162 y = 232 } quadTextureSprite = "GFX_deportation_culture_accepted" tooltip = "deportation_category_accepted_native_tooltip" }
+		guiButtonType = { name = "deportation_category_nonaccepted_native" position = { x = 194 y = 232 } quadTextureSprite = "GFX_deportation_culture_nonaccepted" tooltip = "deportation_category_nonaccepted_native_tooltip" }
+		guiButtonType = { name = "deportation_stop_native" position = { x = 330 y = 230 } quadTextureSprite = "GFX_deportation_start" buttonText = "DEPORTATION_CLEAR_ALL" buttonFont = "Arial14" tooltip = "DEPORTATION_STOP" }
+
+		# Tab 2: Kontrola ruchu
+		guiButtonType = { name = "movement_policy_none_native" position = { x = 18 y = 80 } size = { 124 20 } quadTextureSprite = "GFX_deportation_start" buttonText = "MOVEMENT_POLICY_NONE" buttonFont = "Arial12" tooltip = "MOVEMENT_POLICY_NONE_TOOLTIP" }
+		guiButtonType = { name = "movement_policy_curfew_native" position = { x = 148 y = 80 } size = { 124 20 } quadTextureSprite = "GFX_deportation_start" buttonText = "MOVEMENT_POLICY_CURFEW" buttonFont = "Arial12" tooltip = "MOVEMENT_POLICY_CURFEW_TOOLTIP" }
+		guiButtonType = { name = "movement_policy_quarantine_native" position = { x = 278 y = 80 } size = { 124 20 } quadTextureSprite = "GFX_deportation_start" buttonText = "MOVEMENT_POLICY_QUARANTINE" buttonFont = "Arial12" tooltip = "MOVEMENT_POLICY_QUARANTINE_TOOLTIP" }
+		guiButtonType = { name = "movement_policy_lockdown_native" position = { x = 408 y = 80 } size = { 124 20 } quadTextureSprite = "GFX_deportation_start" buttonText = "MOVEMENT_POLICY_LOCKDOWN" buttonFont = "Arial12" tooltip = "MOVEMENT_POLICY_LOCKDOWN_TOOLTIP" }
+		instantTextBoxType = { name = "movement_status_native" position = { x = 18 y = 104 } font = "Arial12_black" text = "MOVEMENT_STATUS_NONE" maxsize = { 514 16 } format = centre }
+		instantTextBoxType = { name = "movement_mil_label" position = { x = 18 y = 126 } font = "Arial12_black" text = "MOVEMENT_EXEMPT_MIL_LABEL" maxsize = { 108 18 } format = left }
+		instantTextBoxType = { name = "movement_mil_value_native" position = { x = 436 y = 126 } font = "Arial12_black" text = "-" maxsize = { 98 18 } format = right }
+		instantTextBoxType = { name = "movement_culture_label" position = { x = 18 y = 148 } font = "Arial12_black" text = "MOVEMENT_EXEMPT_CULTURE_LABEL" maxsize = { 108 18 } format = left }
+		instantTextBoxType = { name = "movement_culture_value_native" position = { x = 436 y = 148 } font = "Arial12_black" text = "MOVEMENT_ANY" maxsize = { 98 18 } format = right }
+		instantTextBoxType = { name = "movement_religion_label" position = { x = 18 y = 170 } font = "Arial12_black" text = "MOVEMENT_EXEMPT_RELIGION_LABEL" maxsize = { 108 18 } format = left }
+		instantTextBoxType = { name = "movement_religion_value_native" position = { x = 436 y = 170 } font = "Arial12_black" text = "MOVEMENT_ANY" maxsize = { 98 18 } format = right }
+		checkboxType = { name = "movement_exempt_nationalist_native" position = { x = 130 y = 190 } quadTextureSprite = "GFX_checkbox_default" tooltip = "DEPORTATION_ONLY_ORGS_TOOLTIP" }
+		instantTextBoxType = { name = "movement_exempt_nationalist_label" position = { x = 156 y = 194 } font = "Arial12_black" text = "MOVEMENT_EXEMPT_NATIONALIST" maxsize = { 150 16 } format = left }
+		checkboxType = { name = "movement_exempt_rebel_native" position = { x = 310 y = 190 } quadTextureSprite = "GFX_checkbox_default" tooltip = "DEPORTATION_ONLY_ORGS_TOOLTIP" }
+		instantTextBoxType = { name = "movement_exempt_rebel_label" position = { x = 336 y = 194 } font = "Arial12_black" text = "MOVEMENT_EXEMPT_REBEL" maxsize = { 150 16 } format = left }
+		guiButtonType = { name = "movement_clear_native" position = { x = 175 y = 214 } quadTextureSprite = "GFX_deportation_start" buttonText = "MOVEMENT_CLEAR" buttonFont = "Arial12" }
+
+		# Tab 3: Zwalczanie przestepczosci
+		instantTextBoxType = { name = "crime_current_name_native" position = { x = 18 y = 80 } font = "Arial12_black" text = "CRIME_NONE" maxsize = { 514 16 } format = left }
+		instantTextBoxType = { name = "crime_fighting_percent_native" position = { x = 18 y = 98 } font = "Arial12_black" text = "CRIME_FIGHTING_LABEL" maxsize = { 514 16 } format = left }
+		instantTextBoxType = { name = "crime_admin_share_native" position = { x = 18 y = 116 } font = "Arial12_black" text = "CRIME_ADMIN_SHARE_LABEL" maxsize = { 514 16 } format = left }
+		instantTextBoxType = { name = "crime_admin_level_native" position = { x = 18 y = 136 } font = "Arial12_black" text = "CRIME_ADMIN_LEVEL_LABEL" maxsize = { 300 16 } format = left }
+		guiButtonType = { name = "crime_invest_native" position = { x = 330 y = 132 } quadTextureSprite = "GFX_deportation_start" buttonText = "CRIME_INVEST" buttonFont = "Arial12" tooltip = "CRIME_INVEST_TOOLTIP" }
+		guiButtonType = { name = "crime_operation_native" position = { x = 18 y = 154 } quadTextureSprite = "GFX_deportation_start" buttonText = "CRIME_OPERATION" buttonFont = "Arial12" tooltip = "CRIME_OPERATION_TOOLTIP" }
+		instantTextBoxType = { name = "crime_operation_status_native" position = { x = 230 y = 158 } font = "Arial12_black" text = "-" maxsize = { 300 16 } format = left }
+		instantTextBoxType = { name = "crime_rebel_header" position = { x = 18 y = 178 } font = "Arial12_black" text = "CRIME_REBEL_HEADER" maxsize = { 514 16 } format = centre }
+		guiButtonType = { name = "crime_rebel_prev_native" position = { x = 18 y = 196 } quadTextureSprite = "GFX_deportation_arrow_left" }
+		instantTextBoxType = { name = "crime_rebel_name_native" position = { x = 44 y = 198 } font = "Arial12_black" text = "CRIME_REBEL_NONE" maxsize = { 462 16 } format = centre }
+		guiButtonType = { name = "crime_rebel_next_native" position = { x = 512 y = 196 } quadTextureSprite = "GFX_deportation_arrow_right" }
+		instantTextBoxType = { name = "crime_rebel_stats_native" position = { x = 18 y = 216 } font = "Arial12_black" text = "-" maxsize = { 514 16 } format = centre }
+		guiButtonType = { name = "crime_rebel_infiltration_native" position = { x = 18 y = 234 } quadTextureSprite = "GFX_deportation_start" buttonText = "CRIME_REBEL_INFILTRATION" buttonFont = "Arial12" tooltip = "CRIME_REBEL_OP_TOOLTIP" }
+		guiButtonType = { name = "crime_rebel_arrests_native" position = { x = 228 y = 234 } quadTextureSprite = "GFX_deportation_start" buttonText = "CRIME_REBEL_ARRESTS" buttonFont = "Arial12" tooltip = "CRIME_REBEL_OP_TOOLTIP" }
+		instantTextBoxType = { name = "crime_rebel_cooldown_native" position = { x = 434 y = 238 } font = "Arial12_black" text = "-" maxsize = { 104 16 } format = right }
 	}
 	guiButtonType = { name = "manual_pop_transfer_select_native" extends = "popinfomember_popview" position = { x = 725 y = 5 } quadTextureSprite = "GFX_province_transfer_select" tooltip = "MANUAL_POP_TRANSFER_SELECT" }
 	guiButtonType = { name = "manual_pop_transfer_execute_native" extends = "country_pop" position = { x = 735 y = 615 } quadTextureSprite = "GFX_state_transfer_do_transfer_native" tooltip = "MANUAL_POP_TRANSFER_EXECUTE" }
@@ -5437,7 +5483,7 @@ guiTypes = {
 		name = "deportation_culture_slider_native"
 		extends = "deportation_campaign_window_native"
 		size = { 300 20 }
-		position = { x = 130 y = 104 }
+		position = { x = 130 y = 94 }
 		maxValue = 4096
 		stepSize = 1
 		horizontal = 1
@@ -5454,7 +5500,7 @@ guiTypes = {
 		name = "deportation_pop_type_slider_native"
 		extends = "deportation_campaign_window_native"
 		size = { 300 20 }
-		position = { x = 130 y = 127 }
+		position = { x = 130 y = 113 }
 		maxValue = 256
 		stepSize = 1
 		horizontal = 1
@@ -5471,7 +5517,7 @@ guiTypes = {
 		name = "deportation_religion_slider_native"
 		extends = "deportation_campaign_window_native"
 		size = { 300 20 }
-		position = { x = 130 y = 150 }
+		position = { x = 130 y = 132 }
 		maxValue = 256
 		stepSize = 1
 		horizontal = 1
@@ -5488,7 +5534,7 @@ guiTypes = {
 		name = "deportation_daily_slider_native"
 		extends = "deportation_campaign_window_native"
 		size = { 300 20 }
-		position = { x = 130 y = 173 }
+		position = { x = 130 y = 151 }
 		maxValue = 65535
 		stepSize = 25
 		horizontal = 1
@@ -5505,9 +5551,77 @@ guiTypes = {
 		name = "deportation_total_slider_native"
 		extends = "deportation_campaign_window_native"
 		size = { 300 20 }
-		position = { x = 130 y = 196 }
+		position = { x = 130 y = 170 }
 		maxValue = 65535
 		stepSize = 25
+		horizontal = 1
+		slider = "slider"
+		track = "track"
+		leftbutton = "left"
+		rightbutton = "right"
+		guiButtonType = { name = "slider" quadTextureSprite = "GFX_deportation_slider" position = { 0 0 } }
+		guiButtonType = { name = "track" quadTextureSprite = "GFX_deportation_track" position = { 0 0 } }
+		guiButtonType = { name = "left" quadTextureSprite = "GFX_deportation_arrow_left" position = { 0 0 } }
+		guiButtonType = { name = "right" quadTextureSprite = "GFX_deportation_arrow_right" position = { 280 0 } }
+	}
+	scrollbarType = {
+		name = "deportation_min_mil_slider_native"
+		extends = "deportation_campaign_window_native"
+		size = { 300 20 }
+		position = { x = 130 y = 189 }
+		maxValue = 9
+		stepSize = 1
+		horizontal = 1
+		slider = "slider"
+		track = "track"
+		leftbutton = "left"
+		rightbutton = "right"
+		guiButtonType = { name = "slider" quadTextureSprite = "GFX_deportation_slider" position = { 0 0 } }
+		guiButtonType = { name = "track" quadTextureSprite = "GFX_deportation_track" position = { 0 0 } }
+		guiButtonType = { name = "left" quadTextureSprite = "GFX_deportation_arrow_left" position = { 0 0 } }
+		guiButtonType = { name = "right" quadTextureSprite = "GFX_deportation_arrow_right" position = { 280 0 } }
+	}
+	scrollbarType = {
+		name = "movement_mil_slider_native"
+		extends = "deportation_campaign_window_native"
+		size = { 300 20 }
+		position = { x = 130 y = 124 }
+		maxValue = 9
+		stepSize = 1
+		horizontal = 1
+		slider = "slider"
+		track = "track"
+		leftbutton = "left"
+		rightbutton = "right"
+		guiButtonType = { name = "slider" quadTextureSprite = "GFX_deportation_slider" position = { 0 0 } }
+		guiButtonType = { name = "track" quadTextureSprite = "GFX_deportation_track" position = { 0 0 } }
+		guiButtonType = { name = "left" quadTextureSprite = "GFX_deportation_arrow_left" position = { 0 0 } }
+		guiButtonType = { name = "right" quadTextureSprite = "GFX_deportation_arrow_right" position = { 280 0 } }
+	}
+	scrollbarType = {
+		name = "movement_culture_slider_native"
+		extends = "deportation_campaign_window_native"
+		size = { 300 20 }
+		position = { x = 130 y = 146 }
+		maxValue = 4096
+		stepSize = 1
+		horizontal = 1
+		slider = "slider"
+		track = "track"
+		leftbutton = "left"
+		rightbutton = "right"
+		guiButtonType = { name = "slider" quadTextureSprite = "GFX_deportation_slider" position = { 0 0 } }
+		guiButtonType = { name = "track" quadTextureSprite = "GFX_deportation_track" position = { 0 0 } }
+		guiButtonType = { name = "left" quadTextureSprite = "GFX_deportation_arrow_left" position = { 0 0 } }
+		guiButtonType = { name = "right" quadTextureSprite = "GFX_deportation_arrow_right" position = { 280 0 } }
+	}
+	scrollbarType = {
+		name = "movement_religion_slider_native"
+		extends = "deportation_campaign_window_native"
+		size = { 300 20 }
+		position = { x = 130 y = 168 }
+		maxValue = 256
+		stepSize = 1
 		horizontal = 1
 		slider = "slider"
 		track = "track"

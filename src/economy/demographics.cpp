@@ -9,6 +9,9 @@
 #include "ve_scalar_extensions.hpp"
 #include "container_types.hpp"
 #include <limits>
+#include <queue>
+#include <algorithm>
+#include <cmath>
 
 // #define CHECK_LLVM_RESULTS
 
@@ -3840,19 +3843,20 @@ dcon::pop_id find_or_make_pop(sys::state& state, dcon::province_id loc, dcon::cu
 }
 } // namespace impl
 
-bool transfer_pop_people(sys::state& state, dcon::pop_id source, dcon::province_id destination, int32_t amount) {
-	if(!dcon::is_valid_index(source) || !dcon::is_valid_index(destination) || amount <= 0)
+namespace impl {
+bool erase_pop_people(sys::state& state, dcon::pop_id source, int32_t amount) {
+	if(!dcon::is_valid_index(source) || uint32_t(source.index()) >= state.world.pop_size() || amount <= 0)
 		return false;
-	if(uint32_t(source.index()) >= state.world.pop_size() || uint32_t(destination.index()) >= state.world.province_size())
+	auto cur = state.world.pop_get_size(source);
+	if(cur < float(amount))
 		return false;
-	auto source_location = state.world.pop_get_province_from_pop_location(source);
-	if(!source_location || source_location == destination || state.world.pop_get_size(source) < float(amount))
-		return false;
+	state.world.pop_set_size(source, cur - float(amount));
+	return true;
+}
 
-	auto culture = state.world.pop_get_culture(source);
-	auto religion = state.world.pop_get_religion(source);
-	auto pop_type = state.world.pop_get_poptype(source);
-	auto source_literacy = pop_demographics::get_literacy(state, source);
+bool add_pop_people(sys::state& state, dcon::province_id destination, dcon::culture_id culture, dcon::religion_id religion, dcon::pop_type_id pop_type, float lit, int32_t amount) {
+	if(!dcon::is_valid_index(destination) || uint32_t(destination.index()) >= state.world.province_size() || amount <= 0)
+		return false;
 	dcon::pop_id target;
 	for(auto location : state.world.province_get_pop_location(destination)) {
 		auto candidate = location.get_pop();
@@ -3872,29 +3876,449 @@ bool transfer_pop_people(sys::state& state, dcon::pop_id source, dcon::province_
 		created.set_is_primary_or_accepted_culture(owner && (state.world.nation_get_primary_culture(owner) == culture || state.world.nation_get_accepted_cultures(owner, culture)));
 		target = created.id;
 	}
-
 	auto old_target_size = state.world.pop_get_size(target);
 	auto moved = float(amount);
-	state.world.pop_set_size(source, state.world.pop_get_size(source) - moved);
 	state.world.pop_set_size(target, old_target_size + moved);
 	pop_demographics::set_literacy(state, target,
-		old_target_size > 0.0f ? (pop_demographics::get_literacy(state, target) * old_target_size + source_literacy * moved) / (old_target_size + moved) : source_literacy);
+		old_target_size > 0.0f ? (pop_demographics::get_literacy(state, target) * old_target_size + lit * moved) / (old_target_size + moved) : lit);
 	auto destination_owner = state.world.province_get_nation_from_province_ownership(destination);
 	state.world.pop_set_is_primary_or_accepted_culture(target, destination_owner &&
 		(state.world.nation_get_primary_culture(destination_owner) == culture || state.world.nation_get_accepted_cultures(destination_owner, culture)));
 	return true;
 }
 
+static void add_or_refresh_deportation_effect(sys::state& state, dcon::province_id province, dcon::culture_id culture, uint8_t kind, float daily_militancy, float daily_consciousness, int32_t days) {
+	float cap = (kind == 1) ? sys::deportation_balance::local_militancy_cap_per_day : sys::deportation_balance::deported_effect_cap_per_day;
+	float clamped_mil = std::min(daily_militancy, cap);
+	float clamped_con = std::min(daily_consciousness, cap);
+	for(auto& eff : state.deportation_effects) {
+		if(eff.province == province && eff.culture == culture && eff.kind == kind) {
+			eff.days_left = int16_t(std::max<int32_t>(eff.days_left, days));
+			eff.daily_militancy = std::max(eff.daily_militancy, clamped_mil);
+			eff.daily_consciousness = std::max(eff.daily_consciousness, clamped_con);
+			return;
+		}
+	}
+	sys::deportation_timed_effect eff;
+	eff.province = province;
+	eff.culture = culture;
+	eff.kind = kind;
+	eff.days_left = int16_t(days);
+	eff.daily_militancy = clamped_mil;
+	eff.daily_consciousness = clamped_con;
+	state.deportation_effects.push_back(eff);
+}
+
+static void add_deportation_support_penalty(sys::state& state, dcon::nation_id nation, dcon::political_party_id party, dcon::culture_id culture) {
+	if(!nation || !party || !culture)
+		return;
+	for(auto& p : state.deportation_support_penalties) {
+		if(p.nation == nation && p.party == party && p.culture == culture) {
+			p.penalty = std::min(sys::deportation_balance::ruling_party_penalty_cap, p.penalty + sys::deportation_balance::ruling_party_penalty_per_action);
+			p.days_left = int16_t(sys::deportation_balance::ruling_party_penalty_days);
+			return;
+		}
+	}
+	sys::deportation_support_penalty p;
+	p.nation = nation;
+	p.party = party;
+	p.culture = culture;
+	p.days_left = int16_t(sys::deportation_balance::ruling_party_penalty_days);
+	p.penalty = sys::deportation_balance::ruling_party_penalty_per_action;
+	state.deportation_support_penalties.push_back(p);
+}
+
+static void apply_one_time_consciousness(sys::state& state, dcon::province_id province, dcon::culture_id culture, float amount) {
+	if(!dcon::is_valid_index(province) || uint32_t(province.index()) >= state.world.province_size())
+		return;
+	for(auto pl : state.world.province_get_pop_location(province)) {
+		auto pop = pl.get_pop();
+		if(pop.get_culture() == culture) {
+			auto cur = pop_demographics::get_consciousness(state, pop.id);
+			pop_demographics::set_consciousness(state, pop.id, std::clamp(cur + amount, 0.0f, 10.0f));
+		}
+	}
+}
+
+static void return_transport_to_origin_or_capital(sys::state& state, sys::deportation_transport const& t) {
+	if(t.people <= 0)
+		return;
+	if(dcon::is_valid_index(t.source) && uint32_t(t.source.index()) < state.world.province_size()) {
+		auto src_owner = state.world.province_get_nation_from_province_ownership(t.source);
+		if(movement_control_in_domain(state, t.owner, src_owner)) {
+			add_pop_people(state, t.source, t.culture, t.religion, t.pop_type, t.literacy, t.people);
+			return;
+		}
+	}
+	auto cap = state.world.nation_get_capital(t.owner);
+	if(cap && dcon::is_valid_index(cap.id) && uint32_t(cap.id.index()) < state.world.province_size()) {
+		add_pop_people(state, cap.id, t.culture, t.religion, t.pop_type, t.literacy, t.people);
+		return;
+	}
+	for(auto p : state.world.nation_get_province_ownership(t.owner)) {
+		add_pop_people(state, p.get_province(), t.culture, t.religion, t.pop_type, t.literacy, t.people);
+		return;
+	}
+}
+} // namespace impl
+
+bool is_rebel_organization_member(sys::state const& state, dcon::pop_id pop) {
+	return bool(state.world.pop_get_rebel_faction_from_pop_rebellion_membership(pop));
+}
+
+bool is_nationalist_organization_member(sys::state const& state, dcon::pop_id pop) {
+	if(auto m = state.world.pop_get_movement_from_pop_movement_membership(pop)) {
+		if(state.world.movement_get_associated_independence(m))
+			return true;
+	}
+	if(auto rf = state.world.pop_get_rebel_faction_from_pop_rebellion_membership(pop)) {
+		auto type = state.world.rebel_faction_get_type(rf);
+		if(type) {
+			if(state.world.rebel_type_get_independence(type) == uint8_t(culture::rebel_independence::pan_nationalist)
+				|| state.world.rebel_type_get_defection(type) == uint8_t(culture::rebel_defection::pan_nationalist)) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+bool deportation_matches_filters(sys::state const& state, sys::deportation_campaign const& c, dcon::pop_id pop) {
+	if(state.world.pop_get_culture(pop) != c.culture)
+		return false;
+	if(c.pop_type && state.world.pop_get_poptype(pop) != c.pop_type)
+		return false;
+	if(c.religion && state.world.pop_get_religion(pop) != c.religion)
+		return false;
+	if(c.min_militancy > 0 && pop_demographics::get_militancy(state, pop) <= float(c.min_militancy))
+		return false;
+	if(c.only_nationalist_members || c.only_rebel_members) {
+		bool ok = (c.only_nationalist_members && is_nationalist_organization_member(state, pop))
+			|| (c.only_rebel_members && is_rebel_organization_member(state, pop));
+		if(!ok)
+			return false;
+	}
+	return true;
+}
+
+sys::province_movement_control const* find_movement_control(sys::state const& state, dcon::province_id p) {
+	if(!p || !dcon::is_valid_index(p))
+		return nullptr;
+	auto idx = size_t(p.index());
+	if(idx >= state.province_movement_controls.size())
+		return nullptr;
+	auto const& c = state.province_movement_controls[idx];
+	if(c.policy == uint8_t(sys::movement_policy::none))
+		return nullptr;
+	return &c;
+}
+
+bool movement_control_in_domain(sys::state const& state, dcon::nation_id authority, dcon::nation_id owner) {
+	if(!owner || !authority)
+		return false;
+	if(owner == authority)
+		return true;
+	auto subject = state.world.nation_get_overlord_as_subject(owner);
+	return subject && state.world.overlord_get_ruler(subject) == authority;
+}
+
+bool is_movement_control_exempt(sys::state const& state, sys::province_movement_control const& c, dcon::pop_id pop) {
+	if(c.exempt_militancy > 0 && pop_demographics::get_militancy(state, pop) > float(c.exempt_militancy))
+		return true;
+	if(c.exempt_culture && state.world.pop_get_culture(pop) == c.exempt_culture)
+		return true;
+	if(c.exempt_religion && state.world.pop_get_religion(pop) == c.exempt_religion)
+		return true;
+	if(c.exempt_nationalist && is_nationalist_organization_member(state, pop))
+		return true;
+	if(c.exempt_rebel && is_rebel_organization_member(state, pop))
+		return true;
+	return false;
+}
+
+float movement_exit_factor(sys::state const& state, dcon::pop_id pop, dcon::province_id origin) {
+	auto const* c = find_movement_control(state, origin);
+	if(!c)
+		return 1.0f;
+	auto policy = sys::movement_policy(c->policy);
+	if(policy == sys::movement_policy::lockdown)
+		return 0.0f;
+	if(policy == sys::movement_policy::quarantine)
+		return is_movement_control_exempt(state, *c, pop) ? 1.0f : 0.0f;
+	if(policy == sys::movement_policy::curfew)
+		return is_movement_control_exempt(state, *c, pop) ? 1.0f : sys::movement_control_balance::curfew_nonexempt_exit_factor;
+	return 1.0f;
+}
+
+bool movement_entry_blocked(sys::state const& state, dcon::province_id destination) {
+	auto const* c = find_movement_control(state, destination);
+	if(!c)
+		return false;
+	auto policy = sys::movement_policy(c->policy);
+	return policy == sys::movement_policy::quarantine || policy == sys::movement_policy::lockdown;
+}
+
+float province_bureaucrat_share(sys::state const& state, dcon::province_id province) {
+	if(!dcon::is_valid_index(province) || uint32_t(province.index()) >= state.world.province_size())
+		return 0.0f;
+	float total_pop = 0.0f;
+	float bur = 0.0f;
+	auto bur_type = state.culture_definitions.bureaucrat;
+	for(auto pl : state.world.province_get_pop_location(province)) {
+		auto pop = pl.get_pop();
+		auto sz = pop.get_size();
+		total_pop += sz;
+		if(pop.get_poptype() == bur_type)
+			bur += sz;
+	}
+	return total_pop > 0.0f ? (bur / total_pop) : 0.0f;
+}
+
+std::vector<dcon::rebel_faction_id> rebel_factions_in_province(sys::state const& state, dcon::province_id province) {
+	std::vector<dcon::rebel_faction_id> out;
+	if(!dcon::is_valid_index(province) || uint32_t(province.index()) >= state.world.province_size())
+		return out;
+	for(auto pl : state.world.province_get_pop_location(province)) {
+		if(auto rf = state.world.pop_get_rebel_faction_from_pop_rebellion_membership(pl.get_pop().id)) {
+			if(std::find(out.begin(), out.end(), rf) == out.end())
+				out.push_back(rf);
+		}
+	}
+	std::sort(out.begin(), out.end(), [](auto a, auto b) { return a.index() < b.index(); });
+	return out;
+}
+
+sys::crime_control_entry& ensure_crime_control(sys::state& state, dcon::province_id p) {
+	for(auto& e : state.crime_controls) {
+		if(e.province == p)
+			return e;
+	}
+	sys::crime_control_entry e;
+	e.province = p;
+	state.crime_controls.push_back(e);
+	return state.crime_controls.back();
+}
+
+sys::crime_control_entry const* find_crime_control(sys::state const& state, dcon::province_id p) {
+	for(auto const& e : state.crime_controls) {
+		if(e.province == p)
+			return &e;
+	}
+	return nullptr;
+}
+
+sys::rebel_operation_cooldown* find_rebel_cooldown(sys::state& state, dcon::province_id p, dcon::rebel_faction_id r, uint8_t kind) {
+	for(auto& e : state.rebel_operation_cooldowns) {
+		if(e.province == p && e.rebel == r && e.kind == kind)
+			return &e;
+	}
+	return nullptr;
+}
+
+sys::rebel_operation_cooldown const* find_rebel_cooldown(sys::state const& state, dcon::province_id p, dcon::rebel_faction_id r, uint8_t kind) {
+	for(auto const& e : state.rebel_operation_cooldowns) {
+		if(e.province == p && e.rebel == r && e.kind == kind)
+			return &e;
+	}
+	return nullptr;
+}
+
+sys::rebel_operation_cooldown& ensure_rebel_cooldown(sys::state& state, dcon::province_id p, dcon::rebel_faction_id r, uint8_t kind) {
+	if(auto* existing = find_rebel_cooldown(state, p, r, kind))
+		return *existing;
+	sys::rebel_operation_cooldown e;
+	e.province = p;
+	e.rebel = r;
+	e.kind = kind;
+	state.rebel_operation_cooldowns.push_back(e);
+	return state.rebel_operation_cooldowns.back();
+}
+
+int32_t deportation_route_edges(sys::state const& state, dcon::province_id source, dcon::province_id destination) {
+	if(source == destination)
+		return 0;
+	auto psize = state.world.province_size();
+	if(!dcon::is_valid_index(source) || !dcon::is_valid_index(destination)
+		|| uint32_t(source.index()) >= psize || uint32_t(destination.index()) >= psize)
+		return -1;
+	std::vector<int32_t> dist(psize, -1);
+	std::queue<dcon::province_id> q;
+	dist[source.index()] = 0;
+	q.push(source);
+	while(!q.empty()) {
+		auto cur = q.front();
+		q.pop();
+		auto d = dist[cur.index()];
+		for(auto adj : state.world.province_get_province_adjacency(cur)) {
+			auto a = adj.get_connected_provinces(0);
+			auto b = adj.get_connected_provinces(1);
+			auto next = (a == cur) ? b.id : a.id;
+			if(!dcon::is_valid_index(next) || uint32_t(next.index()) >= psize)
+				continue;
+			if(dist[next.index()] == -1) {
+				if(next == destination)
+					return d + 1;
+				dist[next.index()] = d + 1;
+				q.push(next);
+			}
+		}
+	}
+	return dist[destination.index()];
+}
+
+int32_t deportation_transport_days(sys::state const& state, dcon::province_id source, dcon::province_id destination) {
+	int32_t edges = deportation_route_edges(state, source, destination);
+	if(edges < 0)
+		edges = sys::deportation_balance::transport_unreachable_edges;
+	int32_t base = 2 + (edges + 1) / 2;
+	int32_t rail_source = state.world.province_get_building_level(source, uint8_t(economy::province_building_type::railroad));
+	int32_t rail_dest = state.world.province_get_building_level(destination, uint8_t(economy::province_building_type::railroad));
+	int32_t rail_bonus = std::min(6, rail_source + rail_dest);
+	int32_t days = base - rail_bonus / 2;
+	return std::clamp(days, sys::deportation_balance::transport_min_days, sys::deportation_balance::transport_max_days);
+}
+
+float deportation_mortality_rate(sys::state const& state, dcon::province_id source, dcon::province_id destination, int32_t total_days) {
+	int32_t r = state.world.province_get_building_level(source, uint8_t(economy::province_building_type::railroad))
+		+ state.world.province_get_building_level(destination, uint8_t(economy::province_building_type::railroad));
+	float infra_factor = std::max(0.4f, 1.0f - 0.1f * float(r));
+	float rate = sys::deportation_balance::mortality_base_per_day * float(total_days) * infra_factor;
+	return std::clamp(rate, 0.0f, sys::deportation_balance::mortality_cap);
+}
+
+deportation_estimate estimate_deportation_campaign(sys::state const& state, sys::deportation_campaign const& campaign) {
+	deportation_estimate e;
+	e.has_campaign = true;
+	e.has_culture = bool(campaign.culture);
+	e.has_sources = !campaign.source_provinces.empty();
+	e.has_destinations = !campaign.destination_provinces.empty();
+	e.remaining_people = campaign.remaining_people;
+	e.people_dispatched = campaign.people_dispatched;
+	e.people_arrived = campaign.people_arrived;
+	e.people_lost = campaign.people_lost;
+	e.admin_fee_pending = !campaign.admin_fee_paid;
+	e.admin_fee = campaign.admin_fee_paid ? 0.0f : sys::deportation_balance::admin_fee_per_campaign;
+	e.ruling_party_penalty = sys::deportation_balance::ruling_party_penalty_per_action;
+	e.condemnation_events_remaining = campaign.remaining_people / 10000;
+
+	for(auto const& t : state.deportation_transports) {
+		if(t.owner == campaign.owner && t.source_state == campaign.source_state)
+			e.in_transit_people += t.people;
+	}
+
+	float total_source_pop = 0.0f;
+	int64_t eligible_total = 0;
+	std::vector<dcon::province_id> valid_sources;
+	for(auto province : campaign.source_provinces) {
+		if(!dcon::is_valid_index(province) || uint32_t(province.index()) >= state.world.province_size()
+			|| state.world.province_get_state_from_abstract_state_membership(province) != campaign.source_state
+			|| !movement_control_in_domain(state, campaign.owner, state.world.province_get_nation_from_province_ownership(province)))
+			continue;
+		bool any_eligible_in_prov = false;
+		bool any_unblocked_in_prov = false;
+		for(auto pl : state.world.province_get_pop_location(province)) {
+			auto pop = pl.get_pop();
+			total_source_pop += pop.get_size();
+			if(!deportation_matches_filters(state, campaign, pop.id))
+				continue;
+			auto avail_raw = int32_t(std::max(0.0f, std::floor(pop.get_size())));
+			if(avail_raw <= 0)
+				continue;
+			any_eligible_in_prov = true;
+			float factor = movement_exit_factor(state, pop.id, province);
+			auto avail = int32_t(std::floor(float(avail_raw) * factor));
+			if(avail > 0) {
+				any_unblocked_in_prov = true;
+				eligible_total += avail;
+			}
+		}
+		if(any_eligible_in_prov && !any_unblocked_in_prov)
+			++e.movement_blocked_sources;
+		valid_sources.push_back(province);
+	}
+	e.eligible_people = int32_t(std::min<int64_t>(eligible_total, std::numeric_limits<int32_t>::max()));
+	e.has_valid_pops = e.eligible_people > 0;
+
+	std::vector<dcon::province_id> valid_dests;
+	for(auto province : campaign.destination_provinces) {
+		if(!dcon::is_valid_index(province) || uint32_t(province.index()) >= state.world.province_size())
+			continue;
+		if(!movement_control_in_domain(state, campaign.owner, state.world.province_get_nation_from_province_ownership(province)))
+			continue;
+		if(movement_entry_blocked(state, province)) {
+			++e.movement_blocked_destinations;
+			e.has_entry_blocked_destinations = true;
+			continue;
+		}
+		valid_dests.push_back(province);
+	}
+
+	auto max_daily = std::max(1, campaign.remaining_people / 10);
+	e.daily_people = int32_t(std::min<int64_t>({ campaign.daily_rate, max_daily, campaign.remaining_people, e.eligible_people }));
+	e.daily_money = float(e.daily_people) * sys::deportation_balance::money_per_person;
+	e.total_money = float(campaign.remaining_people) * sys::deportation_balance::money_per_person;
+	e.total_infamy = float(campaign.remaining_people) / 10000.0f * sys::deportation_balance::infamy_per_10000;
+
+	auto treasury = state.world.nation_get_stockpiles(campaign.owner, economy::money);
+	e.has_funds_today = treasury >= e.admin_fee + e.daily_money;
+	e.has_funds_for_total = treasury >= e.admin_fee + e.total_money;
+
+	if(total_source_pop > 0.0f) {
+		auto to_move = std::min(campaign.remaining_people, e.eligible_people);
+		e.workforce_loss_percent = 100.0f * float(to_move) / total_source_pop;
+	}
+
+	if(!valid_sources.empty() && !valid_dests.empty()) {
+		int32_t min_d = std::numeric_limits<int32_t>::max();
+		int32_t max_d = 0;
+		double sum_rate = 0.0;
+		int32_t count = 0;
+		for(auto s : valid_sources) {
+			for(auto d : valid_dests) {
+				if(s == d)
+					continue;
+				int32_t days = deportation_transport_days(state, s, d);
+				min_d = std::min(min_d, days);
+				max_d = std::max(max_d, days);
+				sum_rate += deportation_mortality_rate(state, s, d, days);
+				++count;
+			}
+		}
+		if(count > 0) {
+			e.transport_days_min = min_d;
+			e.transport_days_max = max_d;
+			float avg_rate = float(sum_rate / double(count));
+			e.expected_deaths_daily = float(e.daily_people) * avg_rate;
+			e.expected_deaths_total = float(campaign.remaining_people) * avg_rate;
+		}
+	}
+
+	e.source_consciousness_total = sys::deportation_balance::source_consciousness_per_day * float(sys::deportation_balance::social_effect_days);
+	e.source_militancy_total = sys::deportation_balance::source_militancy_per_day * float(sys::deportation_balance::social_effect_days);
+	e.destination_militancy_total = sys::deportation_balance::destination_militancy_per_day * float(sys::deportation_balance::social_effect_days);
+	e.local_militancy_daily = sys::deportation_balance::destination_local_militancy_per_day;
+	return e;
+}
+
+bool transfer_pop_people(sys::state& state, dcon::pop_id source, dcon::province_id destination, int32_t amount) {
+	if(!dcon::is_valid_index(source) || !dcon::is_valid_index(destination) || amount <= 0)
+		return false;
+	if(uint32_t(source.index()) >= state.world.pop_size() || uint32_t(destination.index()) >= state.world.province_size())
+		return false;
+	auto source_location = state.world.pop_get_province_from_pop_location(source);
+	if(!source_location || source_location == destination || state.world.pop_get_size(source) < float(amount))
+		return false;
+	auto culture = state.world.pop_get_culture(source);
+	auto religion = state.world.pop_get_religion(source);
+	auto pop_type = state.world.pop_get_poptype(source);
+	auto source_literacy = pop_demographics::get_literacy(state, source);
+	if(!impl::erase_pop_people(state, source, amount))
+		return false;
+	return impl::add_pop_people(state, destination, culture, religion, pop_type, source_literacy, amount);
+}
+
 void run_deportation_campaigns(sys::state& state) {
 	struct source_group { dcon::pop_id pop; dcon::province_id province; int32_t available; int32_t quota; };
-	auto in_domain = [&](dcon::nation_id player, dcon::nation_id owner) {
-		if(!owner)
-			return false;
-		if(owner == player)
-			return true;
-		auto subject = state.world.nation_get_overlord_as_subject(owner);
-		return subject && state.world.overlord_get_ruler(subject) == player;
-	};
 
 	for(auto& campaign : state.deportation_campaigns) {
 		if(!campaign.active || !campaign.owner || campaign.remaining_people <= 0 || campaign.daily_rate <= 0 || !campaign.culture
@@ -3906,17 +4330,14 @@ void run_deportation_campaigns(sys::state& state) {
 		for(auto province : campaign.source_provinces) {
 			if(!dcon::is_valid_index(province) || uint32_t(province.index()) >= state.world.province_size()
 					|| state.world.province_get_state_from_abstract_state_membership(province) != campaign.source_state
-					|| !in_domain(campaign.owner, state.world.province_get_nation_from_province_ownership(province)))
+					|| !movement_control_in_domain(state, campaign.owner, state.world.province_get_nation_from_province_ownership(province)))
 				continue;
 			for(auto pop_location : state.world.province_get_pop_location(province)) {
 				auto pop = pop_location.get_pop();
-				if(pop.get_culture() != campaign.culture)
+				if(!deportation_matches_filters(state, campaign, pop.id))
 					continue;
-				if(campaign.pop_type && pop.get_poptype() != campaign.pop_type)
-					continue;
-				if(campaign.religion && pop.get_religion() != campaign.religion)
-					continue;
-				auto available = int32_t(std::max(0.0f, std::floor(pop.get_size())));
+				auto avail_raw = std::max(0.0f, std::floor(pop.get_size()));
+				auto available = int32_t(std::floor(avail_raw * movement_exit_factor(state, pop.id, province)));
 				if(available <= 0)
 					continue;
 				sources.push_back({ pop.id, province, available, 0 });
@@ -3932,10 +4353,12 @@ void run_deportation_campaigns(sys::state& state) {
 			if(!dcon::is_valid_index(province) || uint32_t(province.index()) >= state.world.province_size())
 				continue;
 			auto owner = state.world.province_get_nation_from_province_ownership(province);
-			if(!in_domain(campaign.owner, owner))
+			if(!movement_control_in_domain(state, campaign.owner, owner))
 				continue;
 			if(auto directed = impl::get_direct_migration_destination(state, owner))
 				province = directed;
+			if(movement_entry_blocked(state, province))
+				continue;
 			if(std::find(destinations.begin(), destinations.end(), province) == destinations.end())
 				destinations.push_back(province);
 		}
@@ -3946,6 +4369,20 @@ void run_deportation_campaigns(sys::state& state) {
 		auto daily_total = int32_t(std::min<int64_t>({ campaign.daily_rate, max_daily, campaign.remaining_people, available_total }));
 		if(daily_total <= 0)
 			continue;
+
+		float admin = campaign.admin_fee_paid ? 0.0f : sys::deportation_balance::admin_fee_per_campaign;
+		float treasury = state.world.nation_get_stockpiles(campaign.owner, economy::money);
+		if(treasury < admin) {
+			campaign.stalled_no_funds = true;
+			continue;
+		}
+		int32_t affordable = int32_t(std::floor((treasury - admin) / sys::deportation_balance::money_per_person));
+		if(affordable <= 0) {
+			campaign.stalled_no_funds = true;
+			continue;
+		}
+		daily_total = std::min(daily_total, affordable);
+
 		int32_t allocated = 0;
 		for(auto& source : sources) {
 			source.quota = int32_t((int64_t(daily_total) * source.available) / available_total);
@@ -3960,6 +4397,7 @@ void run_deportation_campaigns(sys::state& state) {
 			}
 		}
 		int32_t moved_total = 0;
+		std::vector<dcon::province_id> used_sources;
 		std::vector<int32_t> destination_totals(destinations.size(), 0);
 		for(auto const& source : sources) {
 			int32_t left = source.quota;
@@ -3985,24 +4423,228 @@ void run_deportation_campaigns(sys::state& state) {
 				auto remainder = batch % int32_t(lowest_count);
 				for(size_t i = 0; i < lowest_count; ++i) {
 					auto amount = each + (int32_t(i) < remainder ? 1 : 0);
-					if(amount > 0 && transfer_pop_people(state, source.pop, destinations[eligible[i]], amount)) {
-						destination_totals[eligible[i]] += amount;
-						auto dest_idx = size_t(destinations[eligible[i]].index());
-						if(state.deportation_received_by_province.size() <= dest_idx)
-							state.deportation_received_by_province.resize(dest_idx + 1, 0);
-						state.deportation_received_by_province[dest_idx] += amount;
-						left -= amount;
-						moved_total += amount;
+					if(amount > 0) {
+						auto culture = state.world.pop_get_culture(source.pop);
+						auto religion = state.world.pop_get_religion(source.pop);
+						auto pop_type = state.world.pop_get_poptype(source.pop);
+						auto lit = pop_demographics::get_literacy(state, source.pop);
+						if(impl::erase_pop_people(state, source.pop, amount)) {
+							auto dest = destinations[eligible[i]];
+							int32_t days = deportation_transport_days(state, source.province, dest);
+							sys::deportation_transport t;
+							t.owner = campaign.owner;
+							t.source_state = campaign.source_state;
+							t.source = source.province;
+							t.destination = dest;
+							t.culture = culture;
+							t.pop_type = pop_type;
+							t.religion = religion;
+							t.literacy = lit;
+							t.people = amount;
+							t.total_days = days;
+							t.days_remaining = days;
+							t.waiting_days = 0;
+							state.deportation_transports.push_back(t);
+
+							destination_totals[eligible[i]] += amount;
+							left -= amount;
+							moved_total += amount;
+							if(std::find(used_sources.begin(), used_sources.end(), source.province) == used_sources.end())
+								used_sources.push_back(source.province);
+						}
 					}
 				}
 				if(left == remaining_before)
 					break;
 			}
 		}
-		campaign.remaining_people -= moved_total;
-		campaign.total_people = campaign.remaining_people;
-		if(campaign.remaining_people <= 0) campaign.active = false;
+		if(moved_total > 0) {
+			state.world.nation_set_stockpiles(campaign.owner, economy::money, std::max(0.0f, treasury - admin - float(moved_total) * sys::deportation_balance::money_per_person));
+			if(!campaign.admin_fee_paid)
+				campaign.admin_fee_paid = true;
+			state.world.nation_set_infamy(campaign.owner, state.world.nation_get_infamy(campaign.owner) + float(moved_total) / 10000.0f * sys::deportation_balance::infamy_per_10000);
+			campaign.people_dispatched += moved_total;
+			campaign.remaining_people -= moved_total;
+			campaign.stalled_no_funds = false;
+
+			for(auto prov : used_sources) {
+				impl::add_or_refresh_deportation_effect(state, prov, campaign.culture, 0,
+					sys::deportation_balance::source_militancy_per_day,
+					sys::deportation_balance::source_consciousness_per_day,
+					sys::deportation_balance::social_effect_days);
+			}
+			if(!campaign.support_penalty_applied) {
+				auto ruling = state.world.nation_get_ruling_party(campaign.owner);
+				if(ruling)
+					impl::add_deportation_support_penalty(state, campaign.owner, ruling, campaign.culture);
+				campaign.support_penalty_applied = true;
+			}
+			int32_t new_level = campaign.people_dispatched / 10000;
+			while(campaign.condemnation_level < new_level) {
+				++campaign.condemnation_level;
+				for(auto n : state.world.in_nation) {
+					if(n.id == campaign.owner)
+						continue;
+					if(state.world.nation_get_primary_culture(n.id) != campaign.culture)
+						continue;
+					nations::adjust_relationship(state, campaign.owner, n.id, -sys::deportation_balance::relation_penalty_per_10000);
+				}
+			}
+			if(campaign.remaining_people <= 0)
+				campaign.active = false;
+		}
 	}
+}
+
+void update_deportation_transports(sys::state& state) {
+	std::vector<bool> erase_flags(state.deportation_transports.size(), false);
+	for(size_t i = 0; i < state.deportation_transports.size(); ++i) {
+		auto& t = state.deportation_transports[i];
+		if(t.days_remaining > 0)
+			--t.days_remaining;
+		if(t.days_remaining > 0)
+			continue;
+
+		if(movement_entry_blocked(state, t.destination)) {
+			if(++t.waiting_days < sys::movement_control_balance::entry_wait_max_days)
+				continue;
+			impl::return_transport_to_origin_or_capital(state, t);
+			erase_flags[i] = true;
+			continue;
+		}
+
+		auto owner = state.world.province_get_nation_from_province_ownership(t.destination);
+		if(!dcon::is_valid_index(t.destination) || uint32_t(t.destination.index()) >= state.world.province_size()
+			|| !movement_control_in_domain(state, t.owner, owner)) {
+			impl::return_transport_to_origin_or_capital(state, t);
+			erase_flags[i] = true;
+			continue;
+		}
+
+		int32_t deaths = int32_t(std::floor(float(t.people) * deportation_mortality_rate(state, t.source, t.destination, t.total_days)));
+		deaths = std::clamp(deaths, 0, t.people);
+		int32_t arrived = t.people - deaths;
+
+		if(arrived > 0) {
+			impl::add_pop_people(state, t.destination, t.culture, t.religion, t.pop_type, t.literacy, arrived);
+			auto dest_idx = size_t(t.destination.index());
+			if(state.deportation_received_by_province.size() <= dest_idx)
+				state.deportation_received_by_province.resize(dest_idx + 1, 0);
+			state.deportation_received_by_province[dest_idx] += arrived;
+
+			impl::add_or_refresh_deportation_effect(state, t.destination, t.culture, 0,
+				sys::deportation_balance::destination_militancy_per_day, 0.0f,
+				sys::deportation_balance::social_effect_days);
+
+			bool accepted = owner && (state.world.nation_get_primary_culture(owner) == t.culture
+				|| state.world.nation_get_accepted_cultures(owner, t.culture));
+			if(!accepted) {
+				impl::add_or_refresh_deportation_effect(state, t.destination, t.culture, 1,
+					sys::deportation_balance::destination_local_militancy_per_day, 0.0f,
+					sys::deportation_balance::social_effect_days);
+			}
+		}
+
+		for(auto& c : state.deportation_campaigns) {
+			if(c.owner == t.owner && c.source_state == t.source_state) {
+				c.people_lost += deaths;
+				c.people_arrived += arrived;
+				break;
+			}
+		}
+
+		if(deaths > 0) {
+			state.world.nation_set_infamy(t.owner, state.world.nation_get_infamy(t.owner) + float(deaths) * 2.0f / 10000.0f);
+			auto src_owner = state.world.province_get_nation_from_province_ownership(t.source);
+			if(movement_control_in_domain(state, t.owner, src_owner))
+				impl::apply_one_time_consciousness(state, t.source, t.culture, 0.5f);
+		}
+
+		erase_flags[i] = true;
+	}
+
+	size_t write = 0;
+	for(size_t i = 0; i < state.deportation_transports.size(); ++i) {
+		if(!erase_flags[i]) {
+			if(write != i)
+				state.deportation_transports[write] = state.deportation_transports[i];
+			++write;
+		}
+	}
+	state.deportation_transports.resize(write);
+}
+
+void update_deportation_effects(sys::state& state) {
+	for(auto& eff : state.deportation_effects) {
+		if(eff.days_left <= 0)
+			continue;
+		if(dcon::is_valid_index(eff.province) && uint32_t(eff.province.index()) < state.world.province_size()) {
+			for(auto pl : state.world.province_get_pop_location(eff.province)) {
+				auto pop = pl.get_pop();
+				bool matches = (eff.kind == 0) ? (pop.get_culture() == eff.culture) : (pop.get_culture() != eff.culture);
+				if(!matches)
+					continue;
+				if(eff.daily_militancy != 0.0f) {
+					auto mil = pop_demographics::get_militancy(state, pop.id);
+					pop_demographics::set_militancy(state, pop.id, std::clamp(mil + eff.daily_militancy, 0.0f, 10.0f));
+				}
+				if(eff.daily_consciousness != 0.0f) {
+					auto con = pop_demographics::get_consciousness(state, pop.id);
+					pop_demographics::set_consciousness(state, pop.id, std::clamp(con + eff.daily_consciousness, 0.0f, 10.0f));
+				}
+			}
+		}
+		--eff.days_left;
+	}
+	state.deportation_effects.erase(
+		std::remove_if(state.deportation_effects.begin(), state.deportation_effects.end(), [](auto const& e) { return e.days_left <= 0; }),
+		state.deportation_effects.end());
+}
+
+void update_deportation_support_penalties(sys::state& state) {
+	for(auto& p : state.deportation_support_penalties) {
+		if(p.days_left > 0)
+			--p.days_left;
+	}
+	state.deportation_support_penalties.erase(
+		std::remove_if(state.deportation_support_penalties.begin(), state.deportation_support_penalties.end(), [](auto const& p) { return p.days_left <= 0; }),
+		state.deportation_support_penalties.end());
+}
+
+void update_movement_controls(sys::state& state) {
+	for(size_t i = 0; i < state.province_movement_controls.size(); ++i) {
+		auto& c = state.province_movement_controls[i];
+		if(c.policy == uint8_t(sys::movement_policy::none))
+			continue;
+		dcon::province_id pid{ dcon::province_id::value_base_t(i) };
+		auto owner = state.world.province_get_nation_from_province_ownership(pid);
+		if(!owner || !movement_control_in_domain(state, c.authority, owner))
+			c = sys::province_movement_control{};
+	}
+}
+
+void update_public_safety(sys::state& state) {
+	for(auto& c : state.crime_controls) {
+		if(c.operation_bonus_days > 0)
+			--c.operation_bonus_days;
+		if(c.operation_cooldown_days > 0)
+			--c.operation_cooldown_days;
+	}
+	state.crime_controls.erase(
+		std::remove_if(state.crime_controls.begin(), state.crime_controls.end(), [](auto const& c) {
+			return c.admin_level == 0 && c.operation_bonus_days == 0 && c.operation_cooldown_days == 0;
+		}),
+		state.crime_controls.end());
+
+	for(auto& r : state.rebel_operation_cooldowns) {
+		if(r.cooldown_days > 0)
+			--r.cooldown_days;
+	}
+	state.rebel_operation_cooldowns.erase(
+		std::remove_if(state.rebel_operation_cooldowns.begin(), state.rebel_operation_cooldowns.end(), [](auto const& r) {
+			return r.cooldown_days == 0;
+		}),
+		state.rebel_operation_cooldowns.end());
 }
 
 void apply_type_changes(sys::state& state, uint32_t offset, uint32_t divisions, promotion_buffer& pbuf) {
@@ -4045,15 +4687,17 @@ void apply_internal_migration(sys::state& state, uint32_t offset, uint32_t divis
 	execute_staggered_blocks(offset, divisions, std::min(state.world.pop_size(), pbuf.size), [&](auto ids) {
 		ve::apply(
 				[&](dcon::pop_id p) {
-					if(pbuf.amounts.get(p) > 0.0f && pbuf.destinations.get(p)) {
+					auto origin = state.world.pop_get_province_from_pop_location(p);
+					auto destination = pbuf.destinations.get(p);
+					float amount = pbuf.amounts.get(p) * movement_exit_factor(state, p, origin);
+					if(amount > 0.0f && destination && !movement_entry_blocked(state, destination)) {
 						assert(state.world.pop_get_poptype(p));
-						auto target_pop = impl::find_or_make_pop(state, pbuf.destinations.get(p), state.world.pop_get_culture(p),
+						auto target_pop = impl::find_or_make_pop(state, destination, state.world.pop_get_culture(p),
 								state.world.pop_get_religion(p), state.world.pop_get_poptype(p), pop_demographics::get_literacy(state, p));
-						state.world.pop_get_size(p) -= pbuf.amounts.get(p);
-						state.world.pop_get_size(target_pop) += pbuf.amounts.get(p);
-						state.world.province_get_daily_net_migration(state.world.pop_get_province_from_pop_location(p)) -=
-								pbuf.amounts.get(p);
-						state.world.province_get_daily_net_migration(pbuf.destinations.get(p)) += pbuf.amounts.get(p);
+						state.world.pop_get_size(p) -= amount;
+						state.world.pop_get_size(target_pop) += amount;
+						state.world.province_get_daily_net_migration(origin) -= amount;
+						state.world.province_get_daily_net_migration(destination) += amount;
 					}
 				},
 				ids);
@@ -4064,15 +4708,17 @@ void apply_colonial_migration(sys::state& state, uint32_t offset, uint32_t divis
 	execute_staggered_blocks(offset, divisions, std::min(state.world.pop_size(), pbuf.size), [&](auto ids) {
 		ve::apply(
 				[&](dcon::pop_id p) {
-					if(pbuf.amounts.get(p) > 0.0f && pbuf.destinations.get(p)) {
+					auto origin = state.world.pop_get_province_from_pop_location(p);
+					auto destination = pbuf.destinations.get(p);
+					float amount = pbuf.amounts.get(p) * movement_exit_factor(state, p, origin);
+					if(amount > 0.0f && destination && !movement_entry_blocked(state, destination)) {
 						assert(state.world.pop_get_poptype(p));
-						auto target_pop = impl::find_or_make_pop(state, pbuf.destinations.get(p), state.world.pop_get_culture(p),
+						auto target_pop = impl::find_or_make_pop(state, destination, state.world.pop_get_culture(p),
 								state.world.pop_get_religion(p), state.world.pop_get_poptype(p), pop_demographics::get_literacy(state, p));
-						state.world.pop_get_size(p) -= pbuf.amounts.get(p);
-						state.world.pop_get_size(target_pop) += pbuf.amounts.get(p);
-						state.world.province_get_daily_net_migration(state.world.pop_get_province_from_pop_location(p)) -=
-								pbuf.amounts.get(p);
-						state.world.province_get_daily_net_migration(pbuf.destinations.get(p)) += pbuf.amounts.get(p);
+						state.world.pop_get_size(p) -= amount;
+						state.world.pop_get_size(target_pop) += amount;
+						state.world.province_get_daily_net_migration(origin) -= amount;
+						state.world.province_get_daily_net_migration(destination) += amount;
 					}
 				},
 				ids);
@@ -4083,17 +4729,19 @@ void apply_immigration(sys::state& state, uint32_t offset, uint32_t divisions, m
 	execute_staggered_blocks(offset, divisions, std::min(state.world.pop_size(), pbuf.size), [&](auto ids) {
 		ve::apply(
 				[&](dcon::pop_id p) {
-					auto amount = pbuf.amounts.get(p);
-					if(amount > 0.0f && pbuf.destinations.get(p)) {
+					auto origin = state.world.pop_get_province_from_pop_location(p);
+					auto destination = pbuf.destinations.get(p);
+					auto amount = pbuf.amounts.get(p) * movement_exit_factor(state, p, origin);
+					if(amount > 0.0f && destination && !movement_entry_blocked(state, destination)) {
 						assert(state.world.pop_get_poptype(p));
-						auto target_pop = impl::find_or_make_pop(state, pbuf.destinations.get(p), state.world.pop_get_culture(p),
+						auto target_pop = impl::find_or_make_pop(state, destination, state.world.pop_get_culture(p),
 								state.world.pop_get_religion(p), state.world.pop_get_poptype(p), pop_demographics::get_literacy(state, p));
 
 						state.world.pop_get_size(p) -= amount;
 						state.world.pop_get_size(target_pop) += amount;
-						state.world.province_get_daily_net_immigration(state.world.pop_get_province_from_pop_location(p)) -= amount;
-						state.world.province_get_daily_net_immigration(pbuf.destinations.get(p)) += amount;
-						state.world.province_set_last_immigration(pbuf.destinations.get(p), state.current_date);
+						state.world.province_get_daily_net_immigration(origin) -= amount;
+						state.world.province_get_daily_net_immigration(destination) += amount;
+						state.world.province_set_last_immigration(destination, state.current_date);
 					}
 				},
 				ids);

@@ -4031,6 +4031,11 @@ void state::single_game_tick() {
 		demographics::apply_immigration(*this, o, days_in_month, imbuf);
 	}
 	demographics::run_deportation_campaigns(*this);
+	demographics::update_deportation_transports(*this);
+	demographics::update_deportation_effects(*this);
+	demographics::update_deportation_support_penalties(*this);
+	demographics::update_movement_controls(*this);
+	demographics::update_public_safety(*this);
 
 	demographics::remove_size_zero_pops(*this);
 

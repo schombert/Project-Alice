@@ -699,6 +699,16 @@ void daily_party_loyalty_update(sys::state& state) {
 	});
 }
 
+static float deportation_support_multiplier(sys::state const& state, dcon::nation_id nat, dcon::political_party_id party, dcon::culture_id culture) {
+	float total = 0.0f;
+	for(auto const& p : state.deportation_support_penalties) {
+		if(p.nation == nat && p.party == party && p.culture == culture && p.days_left > 0)
+			total += p.penalty;
+	}
+	total = std::min(total, sys::deportation_balance::ruling_party_penalty_cap);
+	return 1.0f - total;
+}
+
 float party_total_support(sys::state& state, dcon::pop_id pop, dcon::political_party_id par_id, dcon::nation_id nat_id, dcon::province_id prov_id) {
 	auto n = dcon::fatten(state.world, nat_id);
 	auto p = dcon::fatten(state.world, prov_id);
@@ -718,7 +728,8 @@ float party_total_support(sys::state& state, dcon::pop_id pop, dcon::political_p
 			issue_support += pop_demographics::get_demo(state, pop, pop_demographics::to_key(state, party_pos));
 		}
 		auto ideology_support = pop_demographics::get_demo(state, pop, pop_demographics::to_key(state, pid));
-		return base_support * (issue_support * (1.0f - ideological_share) + ideology_support * ideological_share);
+		return base_support * (issue_support * (1.0f - ideological_share) + ideology_support * ideological_share)
+			* deportation_support_multiplier(state, nat_id, par_id, state.world.pop_get_culture(pop));
 	} else {
 		return 0.f;
 	}
@@ -821,7 +832,8 @@ void update_elections(sys::state& state) {
 									issue_support += pop_demographics::get_demo(state, pop.get_pop(), pop_demographics::to_key(state, party_pos));
 								}
 								auto ideology_support = pop_demographics::get_demo(state, pop.get_pop(), pop_demographics::to_key(state, pid));
-								auto total_support = base_support * (issue_support * (1.0f - ideological_share) + ideology_support * ideological_share);
+								auto total_support = base_support * (issue_support * (1.0f - ideological_share) + ideology_support * ideological_share)
+									* deportation_support_multiplier(state, n.id, par.par, pop.get_pop().get_culture());
 
 								province_total += total_support;
 								par.vote += total_support;

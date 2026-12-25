@@ -1340,3 +1340,74 @@ DEPORTATION_SOURCES_LIST;Source provinces
 DEPORTATION_DESTS_LIST;Destination provinces
 DEPORTATION_NONE;None
 DEPORTATION_PENDING_TAG;pending
+
+DEPORTATION_TAB_DEPORTATIONS;Deportations
+DEPORTATION_TAB_MOVEMENT;Movement Control
+DEPORTATION_TAB_CRIME;Crime Control
+DEPORTATION_MIN_MIL_LABEL;Min. MIL
+DEPORTATION_MIN_MIL_TOOLTIP;MIL > threshold; threshold 0 disables the filter.
+DEPORTATION_ONLY_NATIONALIST;Nationalist only
+DEPORTATION_ONLY_REBEL;Rebel only
+DEPORTATION_ONLY_ORGS_TOOLTIP;Checking both means nationalist OR rebel. Nationalist members belong to an independence movement or a pan-nationalist rebel faction.
+DEPORTATION_COST_HEADER;Deportation cost and impact forecast:
+DEPORTATION_COST_MONEY_DAILY;Daily cost: $x$ £
+DEPORTATION_COST_MONEY_TOTAL;Total cost (incl. admin fee): $x$ £
+DEPORTATION_COST_ADMIN;Admin fee: $x$ £
+DEPORTATION_COST_INFAMY_TOTAL;Total infamy: $x$
+DEPORTATION_COST_CONSCIOUSNESS;Consciousness (origin): +0.02/day for 60 days
+DEPORTATION_COST_MILITANCY_SOURCE;Militancy (origin): +0.02/day for 60 days
+DEPORTATION_COST_MILITANCY_DEST;Militancy (destination): +0.02/day for 60 days (+0.01 local if unaccepted)
+DEPORTATION_COST_RULING_PARTY;Ruling party penalty: -5% for 365 days (cap -50%)
+DEPORTATION_COST_TRANSPORT_DAYS;Transport time: $x$-$y$ days
+DEPORTATION_COST_MORTALITY;Expected transport deaths: $x$
+DEPORTATION_COST_WORKFORCE;Share of origin population: $x$%
+DEPORTATION_COST_CONDEMNATION;Future condemnations: +$x$ (-10 relations per 10,000 people)
+DEPORTATION_COST_IN_TRANSIT;In transit: $x$ people
+DEPORTATION_COST_NO_FUNDS;Insufficient funds to dispatch transport.
+DEPORTATION_COST_NO_ADMIN_FUNDS;Insufficient funds for admin fee (5,000 £).
+DEPORTATION_COST_NO_DEST;No destination provinces selected.
+DEPORTATION_COST_NO_POPS;No eligible POPs found.
+DEPORTATION_COST_NO_CAMPAIGN;No active campaign for this state.
+MOVEMENT_POLICY_NONE;None
+MOVEMENT_POLICY_CURFEW;Curfew
+MOVEMENT_POLICY_QUARANTINE;Quarantine
+MOVEMENT_POLICY_LOCKDOWN;Lockdown
+MOVEMENT_POLICY_NONE_TOOLTIP;Entry: yes. Exit: 100%. No controls.
+MOVEMENT_POLICY_CURFEW_TOOLTIP;Entry: yes. Non-exempt exit: 50%. Exempt exit: 100%.
+MOVEMENT_POLICY_QUARANTINE_TOOLTIP;Entry: no. Non-exempt exit: 0%. Exempt exit: 100%.
+MOVEMENT_POLICY_LOCKDOWN_TOOLTIP;Entry: no. Exit: 0% (even exempt).
+MOVEMENT_STATUS_NONE;No movement controls active.
+MOVEMENT_STATUS_CURFEW;Curfew: entry allowed, exit 50% for non-exempt POPs.
+MOVEMENT_STATUS_QUARANTINE;Quarantine: entry blocked, only exempt POPs may exit.
+MOVEMENT_STATUS_LOCKDOWN;Lockdown: all entry and exit blocked.
+MOVEMENT_EXEMPT_MIL_LABEL;Exempt MIL
+MOVEMENT_EXEMPT_CULTURE_LABEL;Exempt culture
+MOVEMENT_EXEMPT_RELIGION_LABEL;Exempt religion
+MOVEMENT_EXEMPT_NATIONALIST;Exempt nationalist
+MOVEMENT_EXEMPT_REBEL;Exempt rebel
+MOVEMENT_ANY;Any
+MOVEMENT_CLEAR;Clear control
+MOVEMENT_NOT_DOMAIN;MOVEMENT_NOT_DOMAIN: Province outside your domain.
+CRIME_CURRENT_LABEL;Crime:
+CRIME_NONE;None
+CRIME_FIGHTING_LABEL;Crime fighting:
+CRIME_ADMIN_SHARE_LABEL;Bureaucrat share:
+CRIME_ADMIN_LEVEL_LABEL;Admin level:
+CRIME_INVEST;Invest
+CRIME_INVEST_TOOLTIP;Next level cost: $x$ £ (+2 pp crime-fighting)
+CRIME_OPERATION;Operation (100k £)
+CRIME_OPERATION_TOOLTIP;Clears crime and grants +15 pp for 180 days (180d cooldown, requires 2% bureaucrats).
+CRIME_OPERATION_NO_ADMIN;Requires at least 2% bureaucrats in the province.
+CRIME_OPERATION_COOLDOWN;Operation cooldown: $x$ days.
+CRIME_REBEL_HEADER;Rebel Organizations
+CRIME_REBEL_NONE;No organizations in province
+CRIME_REBEL_ORG;Org:
+CRIME_REBEL_MEMBERS;Members:
+CRIME_REBEL_INFILTRATION;Infiltrate (50k £)
+CRIME_REBEL_ARRESTS;Arrests (100k £)
+CRIME_REBEL_OP_TOOLTIP;Requires 2% bureaucrats in province. Infiltration: 50k £, 180d CD. Arrests: 100k £, 365d CD.
+CRIME_NOT_DOMAIN;CRIME_NOT_DOMAIN: Province outside your domain.
+COMMON_NO_FUNDS;Insufficient funds.
+COMMON_COOLDOWN_DAYS;Cooldown: $x$ days.
+COMMON_REBEL_HELD;Province held by rebels.
+COMMON_MAX_LEVEL;Maximum level reached.

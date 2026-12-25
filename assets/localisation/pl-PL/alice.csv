@@ -1247,3 +1247,74 @@ DEPORTATION_SOURCES_LIST;Prowincje źródłowe
 DEPORTATION_DESTS_LIST;Prowincje docelowe
 DEPORTATION_NONE;Brak
 DEPORTATION_PENDING_TAG;oczekujące
+
+DEPORTATION_TAB_DEPORTATIONS;Deportacje
+DEPORTATION_TAB_MOVEMENT;Kontrola ruchu
+DEPORTATION_TAB_CRIME;Przestepczosc
+DEPORTATION_MIN_MIL_LABEL;Min. MIL
+DEPORTATION_MIN_MIL_TOOLTIP;MIL > prog; prog 0 wylacza filtr.
+DEPORTATION_ONLY_NATIONALIST;Tylko nacjonalistyczni
+DEPORTATION_ONLY_REBEL;Tylko rebelianccy
+DEPORTATION_ONLY_ORGS_TOOLTIP;Zaznaczenie obu opcji oznacza nacjonalistyczna LUB rebeliancka. Czlonkiem organizacji nacjonalistycznej jest POP w ruchu niepodleglosciowym lub w pan-nacjonalistycznej frakcji rebelianckiej.
+DEPORTATION_COST_HEADER;Prognoza kosztow i skutkow deportacji:
+DEPORTATION_COST_MONEY_DAILY;Koszt dzienny: $x$ £
+DEPORTATION_COST_MONEY_TOTAL;Koszt laczny (z oplata adm.): $x$ £
+DEPORTATION_COST_ADMIN;Oplata organizacyjna: $x$ £
+DEPORTATION_COST_INFAMY_TOTAL;Infamia laczna: $x$
+DEPORTATION_COST_CONSCIOUSNESS;Swiadomosc (zrodlo): +0.02/dzien przez 60 dni
+DEPORTATION_COST_MILITANCY_SOURCE;Militancja (zrodlo): +0.02/dzien przez 60 dni
+DEPORTATION_COST_MILITANCY_DEST;Militancja (cel): +0.02/dzien przez 60 dni (+0.01 lokalnie dla nieakceptowanych)
+DEPORTATION_COST_RULING_PARTY;Kara poparcia partii rzadzacej: -5% przez 365 dni (maks. -50%)
+DEPORTATION_COST_TRANSPORT_DAYS;Czas transportu: $x$-$y$ dni
+DEPORTATION_COST_MORTALITY;Prognozowane zgony w transporcie: $x$
+DEPORTATION_COST_WORKFORCE;Udzial w populacji zrodla: $x$%
+DEPORTATION_COST_CONDEMNATION;Kolejne potepienia: +$x$ (relacje -10 za kazde 10 000 osob)
+DEPORTATION_COST_IN_TRANSIT;W transporcie: $x$ osob
+DEPORTATION_COST_NO_FUNDS;Brak srodkow na wyslanie transportu.
+DEPORTATION_COST_NO_ADMIN_FUNDS;Brak srodkow na oplate organizacyjna (5000 £).
+DEPORTATION_COST_NO_DEST;Brak prowincji docelowych.
+DEPORTATION_COST_NO_POPS;Brak kwalifikujacych sie POP-ow.
+DEPORTATION_COST_NO_CAMPAIGN;Brak aktywnej kampanii dla tego regionu.
+MOVEMENT_POLICY_NONE;Brak
+MOVEMENT_POLICY_CURFEW;Godz. policyjne
+MOVEMENT_POLICY_QUARANTINE;Kwarantanna
+MOVEMENT_POLICY_LOCKDOWN;Lockdown
+MOVEMENT_POLICY_NONE_TOOLTIP;Wjazd: tak. Wyjazd: 100%. Brak kontroli.
+MOVEMENT_POLICY_CURFEW_TOOLTIP;Wjazd: tak. Wyjazd zwykly: 50%. Wyjazd wyjatku: 100%.
+MOVEMENT_POLICY_QUARANTINE_TOOLTIP;Wjazd: nie. Wyjazd zwykly: 0%. Wyjazd wyjatku: 100%.
+MOVEMENT_POLICY_LOCKDOWN_TOOLTIP;Wjazd: nie. Wyjazd: 0% (nawet wyjatki).
+MOVEMENT_STATUS_NONE;Brak kontroli ruchu.
+MOVEMENT_STATUS_CURFEW;Godziny policyjne: wjazd dozwolony, wyjazd 50% dla niewyjatkow.
+MOVEMENT_STATUS_QUARANTINE;Kwarantanna: wjazd zablokowany, wyjazd tylko dla wyjatkow.
+MOVEMENT_STATUS_LOCKDOWN;Lockdown: calkowita blokada wjazdu i wyjazdu.
+MOVEMENT_EXEMPT_MIL_LABEL;Wyjatek MIL
+MOVEMENT_EXEMPT_CULTURE_LABEL;Wyjatek kultura
+MOVEMENT_EXEMPT_RELIGION_LABEL;Wyjatek religia
+MOVEMENT_EXEMPT_NATIONALIST;Wyjatek nacjonal.
+MOVEMENT_EXEMPT_REBEL;Wyjatek rebel.
+MOVEMENT_ANY;Dowolna
+MOVEMENT_CLEAR;Wyczysc kontrole
+MOVEMENT_NOT_DOMAIN;MOVEMENT_NOT_DOMAIN: Prowincja poza Twoja domena.
+CRIME_CURRENT_LABEL;Przestepczosc:
+CRIME_NONE;Brak
+CRIME_FIGHTING_LABEL;Skutecznosc zwalczania:
+CRIME_ADMIN_SHARE_LABEL;Udzial urzednikow:
+CRIME_ADMIN_LEVEL_LABEL;Poziom administracji:
+CRIME_INVEST;Inwestuj
+CRIME_INVEST_TOOLTIP;Koszt nastepnego poziomu: $x$ £ (+2 p.p. crime-fighting)
+CRIME_OPERATION;Operacja (100k £)
+CRIME_OPERATION_TOOLTIP;Usuwa przestepczosc i daje +15 p.p. na 180 dni (cooldown 180 dni, wymog 2% urzednikow).
+CRIME_OPERATION_NO_ADMIN;Wymagane co najmniej 2% urzednikow w prowincji.
+CRIME_OPERATION_COOLDOWN;Cooldown operacji: $x$ dni.
+CRIME_REBEL_HEADER;Organizacje rebelianckie
+CRIME_REBEL_NONE;Brak organizacji w prowincji
+CRIME_REBEL_ORG;Org:
+CRIME_REBEL_MEMBERS;Czlonkowie:
+CRIME_REBEL_INFILTRATION;Infiltracja (50k £)
+CRIME_REBEL_ARRESTS;Aresztowania (100k £)
+CRIME_REBEL_OP_TOOLTIP;Wymagane 2% urzednikow w prowincji. Infiltracja: 50k £, CD 180d. Aresztowania: 100k £, CD 365d.
+CRIME_NOT_DOMAIN;CRIME_NOT_DOMAIN: Prowincja poza Twoja domena.
+COMMON_NO_FUNDS;Brak wystarczajacych srodkow.
+COMMON_COOLDOWN_DAYS;Cooldown: $x$ dni.
+COMMON_REBEL_HELD;Prowincja pod kontrola rebeliantow.
+COMMON_MAX_LEVEL;Osiagnieto maksymalny poziom.

@@ -304,6 +304,75 @@ void remove_small_pops(sys::state& state);
 // and destination ownership checks belong to the synchronized command caller.
 bool transfer_pop_people(sys::state& state, dcon::pop_id source, dcon::province_id destination, int32_t amount);
 void run_deportation_campaigns(sys::state& state);
+void update_deportation_transports(sys::state& state);
+void update_deportation_effects(sys::state& state);
+void update_deportation_support_penalties(sys::state& state);
+void update_movement_controls(sys::state& state);
+void update_public_safety(sys::state& state);
+
+bool is_nationalist_organization_member(sys::state const& state, dcon::pop_id pop);
+bool is_rebel_organization_member(sys::state const& state, dcon::pop_id pop);
+bool deportation_matches_filters(sys::state const& state, sys::deportation_campaign const& c, dcon::pop_id pop);
+
+sys::province_movement_control const* find_movement_control(sys::state const& state, dcon::province_id p);
+bool movement_control_in_domain(sys::state const& state, dcon::nation_id authority, dcon::nation_id owner);
+bool is_movement_control_exempt(sys::state const& state, sys::province_movement_control const& c, dcon::pop_id pop);
+float movement_exit_factor(sys::state const& state, dcon::pop_id pop, dcon::province_id origin);
+bool movement_entry_blocked(sys::state const& state, dcon::province_id destination);
+
+float province_bureaucrat_share(sys::state const& state, dcon::province_id province);
+std::vector<dcon::rebel_faction_id> rebel_factions_in_province(sys::state const& state, dcon::province_id province);
+sys::crime_control_entry& ensure_crime_control(sys::state& state, dcon::province_id p);
+sys::crime_control_entry const* find_crime_control(sys::state const& state, dcon::province_id p);
+sys::rebel_operation_cooldown* find_rebel_cooldown(sys::state& state, dcon::province_id p, dcon::rebel_faction_id r, uint8_t kind);
+sys::rebel_operation_cooldown const* find_rebel_cooldown(sys::state const& state, dcon::province_id p, dcon::rebel_faction_id r, uint8_t kind);
+sys::rebel_operation_cooldown& ensure_rebel_cooldown(sys::state& state, dcon::province_id p, dcon::rebel_faction_id r, uint8_t kind);
+
+struct deportation_estimate {
+	bool has_campaign = false;
+	bool has_culture = false;
+	bool has_sources = false;
+	bool has_destinations = false;
+	bool has_valid_pops = false;
+	bool has_funds_today = false;
+	bool has_funds_for_total = false;
+	bool admin_fee_pending = false;
+
+	int32_t remaining_people = 0;
+	int32_t daily_people = 0;
+	int32_t eligible_people = 0;
+	int32_t movement_blocked_sources = 0;
+	int32_t movement_blocked_destinations = 0;
+	bool has_entry_blocked_destinations = false;
+
+	int32_t in_transit_people = 0;
+	int32_t people_dispatched = 0;
+	int32_t people_arrived = 0;
+	int32_t people_lost = 0;
+
+	float daily_money = 0.0f;
+	float total_money = 0.0f;
+	float admin_fee = 0.0f;
+	float total_infamy = 0.0f;
+	float expected_deaths_total = 0.0f;
+	float expected_deaths_daily = 0.0f;
+	float workforce_loss_percent = 0.0f;
+
+	int32_t transport_days_min = 0;
+	int32_t transport_days_max = 0;
+
+	float source_consciousness_total = 0.0f;
+	float source_militancy_total = 0.0f;
+	float destination_militancy_total = 0.0f;
+	float local_militancy_daily = 0.0f;
+	float ruling_party_penalty = 0.0f;
+	int32_t condemnation_events_remaining = 0;
+};
+
+int32_t deportation_route_edges(sys::state const& state, dcon::province_id source, dcon::province_id destination);
+int32_t deportation_transport_days(sys::state const& state, dcon::province_id source, dcon::province_id destination);
+float deportation_mortality_rate(sys::state const& state, dcon::province_id source, dcon::province_id destination, int32_t total_days);
+deportation_estimate estimate_deportation_campaign(sys::state const& state, sys::deportation_campaign const& campaign);
 
 float get_monthly_pop_increase(sys::state& state, dcon::pop_id);
 int64_t get_monthly_pop_increase(sys::state& state, dcon::nation_id n);

@@ -460,6 +460,63 @@ struct player_data { // currently this data is serialized via memcpy, to make su
 	std::array<float, 32> population_record = { 0.0f }; // current day's value = date.value & 31
 };
 
+struct deportation_balance {
+	static constexpr float money_per_person = 100.0f;
+	static constexpr float infamy_per_10000 = 1.0f;
+
+	static constexpr float source_consciousness_per_day = 0.02f;
+	static constexpr float source_militancy_per_day = 0.02f;
+	static constexpr float destination_militancy_per_day = 0.02f;
+	static constexpr float destination_local_militancy_per_day = 0.01f;
+	static constexpr int32_t social_effect_days = 60;
+
+	static constexpr float ruling_party_penalty_per_action = 0.05f;
+	static constexpr int32_t ruling_party_penalty_days = 365;
+	static constexpr float ruling_party_penalty_cap = 0.50f;
+
+	static constexpr float admin_fee_per_campaign = 5000.0f;
+	static constexpr int32_t transport_min_days = 2;
+	static constexpr int32_t transport_max_days = 30;
+	static constexpr int32_t transport_unreachable_edges = 60;
+
+	static constexpr float mortality_base_per_day = 0.001f;
+	static constexpr float mortality_cap = 0.20f;
+
+	static constexpr float relation_penalty_per_10000 = 10.0f;
+	static constexpr float local_militancy_cap_per_day = 0.05f;
+
+	static constexpr float deported_effect_cap_per_day = 0.10f;
+};
+
+struct movement_control_balance {
+	static constexpr float curfew_nonexempt_exit_factor = 0.5f;
+	static constexpr int32_t entry_wait_max_days = 7;
+};
+
+struct public_safety_balance {
+	static constexpr int32_t admin_level_max = 10;
+	static constexpr float admin_cost_base = 25000.0f;
+	static constexpr float admin_crimefighting_per_level = 0.02f;
+	static constexpr float max_admin_crimefighting_bonus = 0.20f;
+
+	static constexpr float crime_operation_cost = 100000.0f;
+	static constexpr int32_t crime_operation_duration_days = 180;
+	static constexpr int32_t crime_operation_cooldown_days = 180;
+	static constexpr float crime_operation_bonus = 0.15f;
+
+	static constexpr float bureaucrat_share_required = 0.02f;
+
+	static constexpr float rebel_infiltration_cost = 50000.0f;
+	static constexpr int32_t rebel_infiltration_cooldown_days = 180;
+	static constexpr float rebel_infiltration_org_reduction = 0.20f;
+	static constexpr float rebel_infiltration_mil_reduction = 0.25f;
+
+	static constexpr float rebel_arrests_cost = 100000.0f;
+	static constexpr int32_t rebel_arrests_cooldown_days = 365;
+	static constexpr float rebel_arrests_org_reduction = 0.35f;
+	static constexpr float rebel_arrests_member_fraction = 0.10f;
+};
+
 struct deportation_campaign {
 	dcon::nation_id owner;
 	dcon::state_definition_id source_state;
@@ -472,6 +529,79 @@ struct deportation_campaign {
 	int32_t daily_rate = 0;
 	int32_t remaining_people = 0;
 	bool active = false;
+	int32_t people_dispatched = 0;
+	int32_t people_arrived = 0;
+	int32_t people_lost = 0;
+	int32_t condemnation_level = 0;
+	bool admin_fee_paid = false;
+	bool support_penalty_applied = false;
+	bool stalled_no_funds = false;
+	uint8_t min_militancy = 0;
+	bool only_nationalist_members = false;
+	bool only_rebel_members = false;
+};
+
+struct deportation_transport {
+	dcon::nation_id owner;
+	dcon::state_definition_id source_state;
+	dcon::province_id source;
+	dcon::province_id destination;
+	dcon::culture_id culture;
+	dcon::pop_type_id pop_type;
+	dcon::religion_id religion;
+	float literacy = 0.0f;
+	int32_t people = 0;
+	int32_t total_days = 0;
+	int32_t days_remaining = 0;
+	int16_t waiting_days = 0;
+};
+
+struct deportation_timed_effect {
+	dcon::province_id province;
+	dcon::culture_id culture;
+	uint8_t kind = 0;
+	int16_t days_left = 0;
+	float daily_militancy = 0.0f;
+	float daily_consciousness = 0.0f;
+};
+
+struct deportation_support_penalty {
+	dcon::nation_id nation;
+	dcon::political_party_id party;
+	dcon::culture_id culture;
+	int16_t days_left = 0;
+	float penalty = 0.0f;
+};
+
+enum class movement_policy : uint8_t {
+	none = 0,
+	curfew = 1,
+	quarantine = 2,
+	lockdown = 3
+};
+
+struct province_movement_control {
+	dcon::nation_id authority;
+	uint8_t policy = 0;
+	uint8_t exempt_militancy = 0;
+	dcon::culture_id exempt_culture;
+	dcon::religion_id exempt_religion;
+	bool exempt_nationalist = false;
+	bool exempt_rebel = false;
+};
+
+struct crime_control_entry {
+	dcon::province_id province;
+	uint8_t admin_level = 0;
+	int16_t operation_bonus_days = 0;
+	int16_t operation_cooldown_days = 0;
+};
+
+struct rebel_operation_cooldown {
+	dcon::province_id province;
+	dcon::rebel_faction_id rebel;
+	uint8_t kind = 0;
+	int16_t cooldown_days = 0;
 };
 
 struct province_transfer_selection {
@@ -604,6 +734,13 @@ struct alignas(64) state {
 	std::vector<dcon::province_id> direct_migration_in_province;
 	std::vector<deportation_campaign> deportation_campaigns;
 	std::vector<int32_t> deportation_received_by_province; // total deported people received per destination province
+	std::vector<deportation_transport> deportation_transports;
+	std::vector<deportation_timed_effect> deportation_effects;
+	std::vector<deportation_support_penalty> deportation_support_penalties;
+	std::vector<province_movement_control> province_movement_controls;
+	std::vector<crime_control_entry> crime_controls;
+	std::vector<rebel_operation_cooldown> rebel_operation_cooldowns;
+	dcon::rebel_faction_id public_safety_rebel_ui;
 	std::vector<province_transfer_selection> province_transfer_selections; // transient selection, synchronized by commands
 	uint8_t deportation_culture_category = 0; // client-local GUI choice: primary, accepted, non-accepted
 	dcon::state_definition_id deportation_source_state_ui; // active source state for campaign controls
