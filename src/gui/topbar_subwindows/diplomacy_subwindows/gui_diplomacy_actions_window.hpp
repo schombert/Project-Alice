@@ -31,6 +31,8 @@ enum class diplomacy_action : uint8_t {
 	add_wargoal,
 	state_transfer,
 	crisis_add_wargoal,
+	ask_free_trade_agreement,
+	embargo,
 };
 
 enum class gp_choice_actions {
@@ -1156,6 +1158,10 @@ class diplomacy_action_dialog_title_text : public generic_settable_element<simpl
 			return "give_unit_commandtitle";
 		case diplomacy_action::cancel_command_units:
 			return "cancel_unit_commandtitle";
+		case diplomacy_action::ask_free_trade_agreement:
+			return "ask_free_trade_agreement";
+		case diplomacy_action::embargo:
+			return "issue_embargo";
 		case diplomacy_action::make_peace:
 			return "make_peacetitle";
 		default:
@@ -1207,6 +1213,10 @@ class diplomacy_action_dialog_description_text : public generic_settable_element
 			return "give_unit_command_desc";
 		case diplomacy_action::cancel_command_units:
 			return "cancel_unit_command_desc";
+		case diplomacy_action::ask_free_trade_agreement:
+			return "free_trade_desc";
+		case diplomacy_action::embargo:
+			return "embargo_desc";
 		case diplomacy_action::make_peace:
 			return "make_peace_desc";
 		default:
@@ -1360,6 +1370,10 @@ public:
 		case diplomacy_action::crisis_add_wargoal:
 			break;
 		case diplomacy_action::state_transfer:
+			break;
+		case diplomacy_action::ask_free_trade_agreement:
+			break;
+		case diplomacy_action::embargo:
 			break;
 		}
 		if(parent) {
@@ -1886,6 +1900,79 @@ public:
 		text::add_line_with_condition(state, contents, "state_transfer_explain_4", !state.world.overlord_get_ruler(state.world.nation_get_overlord_as_subject(target)));
 		text::add_line_with_condition(state, contents, "state_transfer_explain_5", !(state.world.nation_get_is_at_war(source) || state.world.nation_get_is_at_war(target)));
 		text::add_line_with_condition(state, contents, "state_transfer_explain_6", state.world.nation_get_owned_state_count(source) > 1);
+	}
+};
+
+class diplomacy_action_command_units_button : public button_element_base {
+public:
+	void on_create(sys::state& state) noexcept override {
+		base_data.data.button.txt = state.lookup_key("give_unit_commandtitle");
+		button_element_base::on_create(state);
+	}
+
+	void on_update(sys::state& state) noexcept override {
+		set_button_text(state, text::produce_simple_string(state, "give_unit_commandtitle"));
+		disabled = true; // Etap 1A: inactive stub
+	}
+
+	void button_action(sys::state& state) noexcept override {
+		// TODO: Etap 1B
+	}
+
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		text::add_line(state, contents, "give_unit_command_desc");
+	}
+};
+
+class diplomacy_action_ask_free_trade_agreement : public button_element_base {
+public:
+	void on_create(sys::state& state) noexcept override {
+		base_data.data.button.txt = state.lookup_key("ask_free_trade_agreement");
+		button_element_base::on_create(state);
+	}
+
+	void on_update(sys::state& state) noexcept override {
+		disabled = true; // Etap 1A: inactive stub
+	}
+
+	void button_action(sys::state& state) noexcept override {
+		// TODO: Etap 2B
+	}
+
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		text::add_line(state, contents, "free_trade_desc");
+	}
+};
+
+class diplomacy_action_embargo : public button_element_base {
+public:
+	void on_create(sys::state& state) noexcept override {
+		base_data.data.button.txt = state.lookup_key("issue_embargo");
+		button_element_base::on_create(state);
+	}
+
+	void on_update(sys::state& state) noexcept override {
+		disabled = true; // Etap 1A: inactive stub
+	}
+
+	void button_action(sys::state& state) noexcept override {
+		// TODO: Etap 2B
+	}
+
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		text::add_line(state, contents, "embargo_desc");
 	}
 };
 

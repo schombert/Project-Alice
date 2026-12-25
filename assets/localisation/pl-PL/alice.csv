@@ -1318,3 +1318,25 @@ COMMON_NO_FUNDS;Brak wystarczajacych srodkow.
 COMMON_COOLDOWN_DAYS;Cooldown: $x$ dni.
 COMMON_REBEL_HELD;Prowincja pod kontrola rebeliantow.
 COMMON_MAX_LEVEL;Osiagnieto maksymalny poziom.
+give_unit_commandtitle;Przejmij jednostki
+cancel_unit_commandtitle;Anuluj kontrolę jednostek
+give_unit_command_desc;Przejmij bezpośrednie dowództwo nad wszystkimi armiami i flotami tego poddanego.
+cancel_unit_command_desc;Zwróć bezpośrednie dowództwo nad wszystkimi armiami i flotami temu poddanemu.
+alice_command_units_condition_1;Cel jest naszym bezpośrednim poddanym
+alice_command_units_condition_3;W trybie wieloosobowym cel nie jest sterowany przez gracza
+unit_upgrade_button;Zmień typ jednostki
+unit_upgrade_desc;Zmienia wybrane jednostki na inny typ. Po zmianie siła jednostki spada do 1%
+unit_upgrade_explain_1;Wybrano tylko jednostki lądowe albo tylko morskie
+unit_upgrade_explain_2;Typ jednostki jest odblokowany
+unit_upgrade_explain_3;Małe statki nie mogą zostać ulepszone do dużych
+unit_upgrade_explain_4;Armia nie wycofuje się, nie walczy ani nie jest na statkach transportowych
+unit_upgrade_explain_5;Flota nie wycofuje się, nie walczy ani nie transportuje armii
+unit_upgrade_explain_6;Flota stoi w porcie o wystarczającym poziomie bazy morskiej
+unit_give_back_control_tooltip;Zwróć kontrolę nad tą jednostką jej właścicielowi
+unit_take_control_tooltip;Przejmij kontrolę nad tą jednostką od swojego poddanego
+ask_free_trade_agreement;Umowa handlowa
+revoke_trade_rights;Cofnij prawa handlowe
+free_trade_desc;Zaproponuj wzajemną umowę o wolnym handlu na $x$ lat.
+issue_embargo;Nałóż embargo
+lift_embargo;Znieś embargo
+embargo_desc;Zablokuj handel między naszym rynkiem a państwem docelowym.

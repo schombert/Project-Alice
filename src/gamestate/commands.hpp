@@ -116,6 +116,12 @@ enum class command_type : uint8_t {
 	start_deportation_campaign = 129,
 	configure_movement_control = 130,
 	perform_public_safety_action = 131,
+	command_units = 132,
+	cancel_command_units = 133,
+	set_unit_control = 134,
+	change_unit_type = 135,
+	ask_for_free_trade_agreement = 136,
+	switch_embargo_status = 137,
 
 	// network
 	notify_player_ban = 106,
@@ -287,6 +293,31 @@ struct message_data {
 struct state_transfer_data {
 	dcon::nation_id target;
 	dcon::state_definition_id state;
+};
+
+struct command_units_data {
+	dcon::nation_id target;
+};
+
+struct unit_control_data {
+	dcon::army_id army;
+	dcon::navy_id navy;
+	bool take_control;
+	dcon::nation_id target_owner;
+};
+
+struct change_unit_type_data {
+	dcon::unit_type_id new_type;
+	dcon::regiment_id regs[10];
+	dcon::ship_id ships[10];
+};
+
+struct free_trade_agreement_data {
+	dcon::nation_id target;
+};
+
+struct embargo_data {
+	dcon::nation_id target;
 };
 
 struct pop_transfer_data {
@@ -591,6 +622,11 @@ struct payload {
 		cheat_invention_data_t cheat_invention_data;
 		movement_control_command_data movement_control;
 		public_safety_command_data public_safety;
+		command_units_data command_units;
+		unit_control_data unit_control;
+		change_unit_type_data change_unit_type;
+		free_trade_agreement_data free_trade_agreement;
+		embargo_data embargo;
 		dtype() { }
 	} data;
 	dcon::nation_id source;
@@ -961,6 +997,38 @@ bool can_release_subject(sys::state& state, dcon::nation_id source, dcon::nation
 
 void state_transfer(sys::state& state, dcon::nation_id asker, dcon::nation_id target, dcon::state_definition_id sid);
 bool can_state_transfer(sys::state& state, dcon::nation_id asker, dcon::nation_id target, dcon::state_definition_id sid);
+
+// TODO: Etap 1B
+bool can_command_units(sys::state& state, dcon::nation_id asker, dcon::nation_id target);
+void command_units(sys::state& state, dcon::nation_id asker, dcon::nation_id target);
+void execute_command_units(sys::state& state, dcon::nation_id asker, dcon::nation_id target);
+
+bool can_cancel_command_units(sys::state& state, dcon::nation_id asker, dcon::nation_id target);
+void cancel_command_units(sys::state& state, dcon::nation_id asker, dcon::nation_id target);
+void execute_cancel_command_units(sys::state& state, dcon::nation_id asker, dcon::nation_id target);
+
+bool can_set_unit_control(sys::state& state, dcon::nation_id source, dcon::army_id army, dcon::navy_id navy, bool take_control);
+void set_unit_control(sys::state& state, dcon::nation_id source, dcon::army_id army, dcon::navy_id navy, bool take_control);
+void execute_set_unit_control(sys::state& state, dcon::nation_id source, dcon::army_id army, dcon::navy_id navy, bool take_control);
+
+bool can_change_unit_type(sys::state& state, dcon::nation_id source, dcon::unit_type_id new_type,
+		std::array<dcon::regiment_id, num_packed_units> const& regs,
+		std::array<dcon::ship_id, num_packed_units> const& ships);
+void change_unit_type(sys::state& state, dcon::nation_id source, dcon::unit_type_id new_type,
+		std::array<dcon::regiment_id, num_packed_units> const& regs,
+		std::array<dcon::ship_id, num_packed_units> const& ships);
+void execute_change_unit_type(sys::state& state, dcon::nation_id source, dcon::unit_type_id new_type,
+		std::array<dcon::regiment_id, num_packed_units> const& regs,
+		std::array<dcon::ship_id, num_packed_units> const& ships);
+
+// TODO: Etap 2B
+bool can_ask_free_trade_agreement(sys::state& state, dcon::nation_id asker, dcon::nation_id target);
+void ask_free_trade_agreement(sys::state& state, dcon::nation_id asker, dcon::nation_id target);
+void execute_ask_free_trade_agreement(sys::state& state, dcon::nation_id asker, dcon::nation_id target);
+
+bool can_embargo(sys::state& state, dcon::nation_id asker, dcon::nation_id target);
+void embargo(sys::state& state, dcon::nation_id asker, dcon::nation_id target);
+void execute_embargo(sys::state& state, dcon::nation_id asker, dcon::nation_id target);
 
 void advance_tick(sys::state& state, dcon::nation_id source);
 void notify_player_ban(sys::state& state, dcon::nation_id source, dcon::nation_id target);

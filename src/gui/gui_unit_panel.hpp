@@ -11,7 +11,55 @@
 
 namespace ui {
 
-enum class unitpanel_action : uint8_t { close, reorg, split, disband, changeleader, temp };
+enum class unitpanel_action : uint8_t { close, reorg, split, disband, changeleader, temp, upgrade, take_control, give_back_control };
+
+class unit_selection_unit_upgrade_button : public button_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		disabled = true; // Etap 1A: inactive stub
+	}
+	void button_action(sys::state& state) noexcept override {
+		// TODO: Etap 1B
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		text::add_line(state, contents, "unit_upgrade_button");
+	}
+};
+
+class unit_selection_give_back_control_button : public button_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		disabled = true; // Etap 1A: inactive stub
+	}
+	void button_action(sys::state& state) noexcept override {
+		// TODO: Etap 1B
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		text::add_line(state, contents, "unit_give_back_control_tooltip");
+	}
+};
+
+class unit_selection_take_control_button : public button_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		disabled = true; // Etap 1A: inactive stub
+	}
+	void button_action(sys::state& state) noexcept override {
+		// TODO: Etap 1B
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		text::add_line(state, contents, "unit_take_control_tooltip");
+	}
+};
 
 class unit_selection_close_button : public button_element_base {
 public:
@@ -660,6 +708,12 @@ public:
 			return make_element_by_type<image_element_base>(state, id);
 		} else if(name == "leader_photo") {
 			return make_element_by_type<unit_selection_leader_image<T>>(state, id);
+		} else if(name == "unit_upgrade_button") {
+			return make_element_by_type<unit_selection_unit_upgrade_button>(state, id);
+		} else if(name == "unit_give_back_control_button") {
+			return make_element_by_type<unit_selection_give_back_control_button>(state, id);
+		} else if(name == "unit_take_control_button") {
+			return make_element_by_type<unit_selection_take_control_button>(state, id);
 		} else {
 			return nullptr;
 		}
@@ -682,6 +736,15 @@ public:
 				break;
 			} case unitpanel_action::changeleader: {
 				
+				break;
+			} case unitpanel_action::upgrade: {
+				// TODO: Etap 1B
+				break;
+			} case unitpanel_action::take_control: {
+				// TODO: Etap 1B
+				break;
+			} case unitpanel_action::give_back_control: {
+				// TODO: Etap 1B
 				break;
 			} default: {
 				break;

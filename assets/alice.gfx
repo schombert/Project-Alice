@@ -589,4 +589,16 @@ spriteTypes = {
 	spriteType = { name = "GFX_province_transfer_recipient" texturefile = "assets\\province_transfer_recipient.png" }
 	spriteType = { name = "GFX_province_transfer_clear" texturefile = "assets\\province_transfer_clear.png" }
 	spriteType = { name = "GFX_state_transfer_do_transfer_native" texturefile = "assets\\state_transfer_do_transfer.png" }
+	spriteType = {
+		name = "GFX_unit_upgrade_button"
+		texturefile = "assets\\unit_upgrade_button.dds"
+	}
+	spriteType = {
+		name = "GFX_mil_units_arrow_back"
+		texturefile = "assets\\icons\\mil_units_arrow_back.tga"
+	}
+	spriteType = {
+		name = "GFX_mil_units_arrow_forward"
+		texturefile = "assets\\icons\\mil_units_arrow_forward.tga"
+	}
 }

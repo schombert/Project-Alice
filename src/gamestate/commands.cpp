@@ -6069,6 +6069,26 @@ bool can_perform_command(sys::state& state, payload& c) {
 	case command_type::state_transfer:
 		return can_state_transfer(state, c.source, c.data.state_transfer.target, c.data.state_transfer.state);
 
+	case command_type::command_units:
+		return can_command_units(state, c.source, c.data.command_units.target);
+	case command_type::cancel_command_units:
+		return can_cancel_command_units(state, c.source, c.data.command_units.target);
+	case command_type::set_unit_control:
+		return can_set_unit_control(state, c.source, c.data.unit_control.army, c.data.unit_control.navy, c.data.unit_control.take_control);
+	case command_type::change_unit_type: {
+		std::array<dcon::regiment_id, num_packed_units> regs{};
+		std::array<dcon::ship_id, num_packed_units> ships{};
+		for(size_t i = 0; i < num_packed_units; ++i) {
+			regs[i] = c.data.change_unit_type.regs[i];
+			ships[i] = c.data.change_unit_type.ships[i];
+		}
+		return can_change_unit_type(state, c.source, c.data.change_unit_type.new_type, regs, ships);
+	}
+	case command_type::ask_for_free_trade_agreement:
+		return can_ask_free_trade_agreement(state, c.source, c.data.free_trade_agreement.target);
+	case command_type::switch_embargo_status:
+		return can_embargo(state, c.source, c.data.embargo.target);
+
 	case command_type::enable_debt:
 		return true;
 
@@ -6455,6 +6475,31 @@ void execute_command(sys::state& state, payload& c) {
 	case command_type::state_transfer:
 		execute_state_transfer(state, c.source, c.data.state_transfer.target, c.data.state_transfer.state);
 		break;
+	case command_type::command_units:
+		execute_command_units(state, c.source, c.data.command_units.target);
+		break;
+	case command_type::cancel_command_units:
+		execute_cancel_command_units(state, c.source, c.data.command_units.target);
+		break;
+	case command_type::set_unit_control:
+		execute_set_unit_control(state, c.source, c.data.unit_control.army, c.data.unit_control.navy, c.data.unit_control.take_control);
+		break;
+	case command_type::change_unit_type: {
+		std::array<dcon::regiment_id, num_packed_units> regs{};
+		std::array<dcon::ship_id, num_packed_units> ships{};
+		for(size_t i = 0; i < num_packed_units; ++i) {
+			regs[i] = c.data.change_unit_type.regs[i];
+			ships[i] = c.data.change_unit_type.ships[i];
+		}
+		execute_change_unit_type(state, c.source, c.data.change_unit_type.new_type, regs, ships);
+		break;
+	}
+	case command_type::ask_for_free_trade_agreement:
+		execute_ask_free_trade_agreement(state, c.source, c.data.free_trade_agreement.target);
+		break;
+	case command_type::switch_embargo_status:
+		execute_embargo(state, c.source, c.data.embargo.target);
+		break;
 	case command_type::release_subject:
 		execute_release_subject(state, c.source, c.data.diplo_action.target);
 		break;
@@ -6530,6 +6575,62 @@ void execute_command(sys::state& state, payload& c) {
 		execute_console_command(state);
 		break;
 	}
+}
+
+// TODO: Etap 1B
+bool can_command_units(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
+	return false;
+}
+void command_units(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
+}
+void execute_command_units(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
+}
+
+bool can_cancel_command_units(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
+	return false;
+}
+void cancel_command_units(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
+}
+void execute_cancel_command_units(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
+}
+
+bool can_set_unit_control(sys::state& state, dcon::nation_id source, dcon::army_id army, dcon::navy_id navy, bool take_control) {
+	return false;
+}
+void set_unit_control(sys::state& state, dcon::nation_id source, dcon::army_id army, dcon::navy_id navy, bool take_control) {
+}
+void execute_set_unit_control(sys::state& state, dcon::nation_id source, dcon::army_id army, dcon::navy_id navy, bool take_control) {
+}
+
+bool can_change_unit_type(sys::state& state, dcon::nation_id source, dcon::unit_type_id new_type,
+		std::array<dcon::regiment_id, num_packed_units> const& regs,
+		std::array<dcon::ship_id, num_packed_units> const& ships) {
+	return false;
+}
+void change_unit_type(sys::state& state, dcon::nation_id source, dcon::unit_type_id new_type,
+		std::array<dcon::regiment_id, num_packed_units> const& regs,
+		std::array<dcon::ship_id, num_packed_units> const& ships) {
+}
+void execute_change_unit_type(sys::state& state, dcon::nation_id source, dcon::unit_type_id new_type,
+		std::array<dcon::regiment_id, num_packed_units> const& regs,
+		std::array<dcon::ship_id, num_packed_units> const& ships) {
+}
+
+// TODO: Etap 2B
+bool can_ask_free_trade_agreement(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
+	return false;
+}
+void ask_free_trade_agreement(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
+}
+void execute_ask_free_trade_agreement(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
+}
+
+bool can_embargo(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
+	return false;
+}
+void embargo(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
+}
+void execute_embargo(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
 }
 
 void execute_pending_commands(sys::state& state) {

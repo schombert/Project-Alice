@@ -5632,5 +5632,23 @@ guiTypes = {
 		guiButtonType = { name = "left" quadTextureSprite = "GFX_deportation_arrow_left" position = { 0 0 } }
 		guiButtonType = { name = "right" quadTextureSprite = "GFX_deportation_arrow_right" position = { 280 0 } }
 	}
+	guiButtonType = {
+		name = "unit_upgrade_button"
+		position = { x = 193 y = 6 }
+		quadTextureSprite = "GFX_unit_upgrade_button"
+		extends = "unitpanel"
+	}
+	guiButtonType = {
+		name = "unit_give_back_control_button"
+		position = { x = 143 y = 6 }
+		quadTextureSprite = "GFX_mil_units_arrow_back"
+		extends = "unitpanel"
+	}
+	guiButtonType = {
+		name = "unit_take_control_button"
+		position = { x = 168 y = 6 }
+		quadTextureSprite = "GFX_mil_units_arrow_forward"
+		extends = "unitpanel"
+	}
     
 }

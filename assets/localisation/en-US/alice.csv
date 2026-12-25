@@ -1411,3 +1411,25 @@ COMMON_NO_FUNDS;Insufficient funds.
 COMMON_COOLDOWN_DAYS;Cooldown: $x$ days.
 COMMON_REBEL_HELD;Province held by rebels.
 COMMON_MAX_LEVEL;Maximum level reached.
+give_unit_commandtitle;Control units
+cancel_unit_commandtitle;Cancel control units
+give_unit_command_desc;Take direct military command over all armies and navies of this subject.
+cancel_unit_command_desc;Return direct military command over all armies and navies back to this subject.
+alice_command_units_condition_1;Target is our direct subject
+alice_command_units_condition_3;In multiplayer, target is not player-controlled
+unit_upgrade_button;Change unit type
+unit_upgrade_desc;Changes units to different type. After swap, unit strength is reduced to 1%
+unit_upgrade_explain_1;Either land or sea units are selected
+unit_upgrade_explain_2;Unit type is unlocked
+unit_upgrade_explain_3;Small ships cannot be converted to big ones
+unit_upgrade_explain_4;Army is not retreating, in battle, or on transport ships
+unit_upgrade_explain_5;Navy is not retreating, in battle, or transports armies
+unit_upgrade_explain_6;Navy is docked in a naval base of sufficient level
+unit_give_back_control_tooltip;Return control of this unit to its owner
+unit_take_control_tooltip;Take control of this unit from your subject
+ask_free_trade_agreement;Trade agreement
+revoke_trade_rights;Revoke trade rights
+free_trade_desc;Propose a mutual free trade agreement lasting $x$ years.
+issue_embargo;Issue Embargo
+lift_embargo;Lift Embargo
+embargo_desc;Block trade between our market and the target nation.
