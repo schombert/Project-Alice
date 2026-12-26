@@ -1336,7 +1336,25 @@ unit_give_back_control_tooltip;Zwróć kontrolę nad tą jednostką jej właści
 unit_take_control_tooltip;Przejmij kontrolę nad tą jednostką od swojego poddanego
 ask_free_trade_agreement;Umowa handlowa
 revoke_trade_rights;Cofnij prawa handlowe
-free_trade_desc;Zaproponuj wzajemną umowę o wolnym handlu na $x$ lat.
+free_trade_desc;Jeśli druga strona się zgodzi, oba państwa zniosą wszystkie cła między swoimi rynkami oraz rynkami swoich poddanych i stref wpływów na $x$ lat. Umowy nie można zerwać w czasie jej obowiązywania.
+free_trade_explain_1;Nie jesteśmy państwem zależnym
+free_trade_explain_2;Cel nie jest państwem zależnym od innego kraju
+free_trade_explain_3;Nie jesteśmy w strefie wpływów
+free_trade_explain_4;Cel nie jest w strefie wpływów innego państwa
+free_trade_explain_5;Nie nałożyliśmy na nich embarga
+free_trade_explain_6;Oni nie nałożyli na nas embarga
+free_trade_explain_7;Jesteśmy z nimi w pokoju
+free_trade_explain_8;Mamy co najmniej $x$ punktów dyplomatycznych
+free_trade_explain_9;Docelowe AI nie jest naszym rywalem
+free_trade_explain_10;Nie jesteśmy rywalem docelowego AI
+free_trade_explain_11;Docelowe AI zgadza się na umowę handlową
 issue_embargo;Nałóż embargo
 lift_embargo;Znieś embargo
-embargo_desc;Zablokuj handel między naszym rynkiem a państwem docelowym.
+embargo_desc;Embargo blokuje cały handel między naszym rynkiem a rynkiem państwa docelowego (wraz z jego poddanymi i strefami wpływów). Embargo jest automatycznie nakładane na wrogów podczas wojny. Nałożenie embarga kosztuje punkty dyplomatyczne, zniesienie jest darmowe.
+embargo_explain_1;Ani my, ani cel nie jesteśmy państwami zależnymi
+embargo_explain_2;Nie mamy z nimi aktywnej umowy handlowej
+embargo_explain_3;Oni nie mają z nami aktywnej umowy handlowej
+embargo_explain_4;Nie jesteśmy w strefie wpływów
+embargo_explain_5;Cel nie jest w naszej strefie wpływów
+embargo_explain_6;Jesteśmy z nimi w pokoju
+embargo_explain_7;Mamy co najmniej $x$ punktów dyplomatycznych

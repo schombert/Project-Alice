@@ -2065,6 +2065,112 @@ public:
 	}
 };
 
+class diplomacy_actions_list;
+
+class diplomacy_actions_scrollbar : public autoscaling_scrollbar {
+public:
+	void on_value_change(sys::state& state, int32_t v) noexcept override;
+};
+
+class diplomacy_actions_list : public container_base {
+public:
+	struct button_entry {
+		element_base* button = nullptr;
+		int32_t row = 0;
+	};
+
+	std::vector<button_entry> entries;
+	diplomacy_actions_scrollbar* scrollbar = nullptr;
+	xy_pair origin{};
+	xy_pair cell_size{};
+	int32_t total_rows = 0;
+	int32_t visible_rows = 0;
+	int32_t scroll_row = 0;
+
+	void on_create(sys::state& state) noexcept override {
+		auto ptr = make_element_by_type<diplomacy_actions_scrollbar>(state, "standardlistbox_slider");
+		if(ptr) {
+			scrollbar = static_cast<diplomacy_actions_scrollbar*>(ptr.get());
+			add_child_to_front(std::move(ptr));
+			scrollbar->scale_to_parent();
+			scrollbar->set_visible(state, false);
+		}
+	}
+
+	void add_button(sys::state& state, std::unique_ptr<element_base> button, xy_pair offset) noexcept {
+		int32_t col = cell_size.x ? (offset.x - origin.x) / cell_size.x : 0;
+		int32_t row = cell_size.y ? (offset.y - origin.y) / cell_size.y : 0;
+		button->base_data.position = { int16_t(col * cell_size.x), int16_t(row * cell_size.y) };
+		entries.push_back(button_entry{ button.get(), row });
+		total_rows = std::max(total_rows, row + 1);
+		add_child_to_back(std::move(button));
+	}
+
+	void update_layout(sys::state& state) noexcept {
+		int32_t content_off_screen = std::max(0, total_rows - visible_rows);
+		if(content_off_screen <= 0) {
+			if(scrollbar)
+				scrollbar->set_visible(state, false);
+			scroll_row = 0;
+		} else if(scrollbar) {
+			scrollbar->change_settings(state, mutable_scrollbar_settings{ 0, content_off_screen, 0, 0, false });
+			scrollbar->set_visible(state, true);
+			scroll_row = std::clamp(scrollbar->raw_value(), 0, content_off_screen);
+		} else {
+			scroll_row = std::clamp(scroll_row, 0, content_off_screen);
+		}
+		for(auto& e : entries) {
+			bool visible = e.row >= scroll_row && e.row < scroll_row + visible_rows;
+			e.button->set_visible(state, visible);
+			if(visible)
+				e.button->base_data.position.y = int16_t((e.row - scroll_row) * cell_size.y);
+		}
+	}
+
+	void on_update(sys::state& state) noexcept override {
+		update_layout(state);
+	}
+
+	message_result test_mouse(sys::state& state, int32_t x, int32_t y, mouse_probe_type type) noexcept override {
+		if(type == mouse_probe_type::scroll && total_rows > visible_rows)
+			return message_result::consumed;
+		return container_base::test_mouse(state, x, y, type);
+	}
+
+	message_result on_scroll(sys::state& state, int32_t x, int32_t y, float amount, sys::key_modifiers mods) noexcept override {
+		int32_t content_off_screen = std::max(0, total_rows - visible_rows);
+		if(content_off_screen <= 0)
+			return message_result::unseen;
+		int32_t new_val = scroll_row;
+		if(amount < 0)
+			new_val++;
+		else if(amount > 0)
+			new_val--;
+		new_val = std::clamp(new_val, 0, content_off_screen);
+		if(scrollbar) {
+			if(new_val != scrollbar->raw_value()) {
+				scrollbar->update_raw_value(state, new_val);
+				update_layout(state);
+			}
+		} else if(new_val != scroll_row) {
+			scroll_row = new_val;
+			update_layout(state);
+		}
+		state.ui_state.last_tooltip = nullptr;
+		return message_result::consumed;
+	}
+
+	void on_scrollbar_change(sys::state& state, int32_t v) noexcept {
+		update_layout(state);
+		state.ui_state.last_tooltip = nullptr;
+	}
+};
+
+inline void diplomacy_actions_scrollbar::on_value_change(sys::state& state, int32_t v) noexcept {
+	if(parent)
+		static_cast<diplomacy_actions_list*>(parent)->on_scrollbar_change(state, v);
+}
+
 class crisis_tab_button : public checkbox_button {
 public:
 	bool is_active(sys::state& state) noexcept final {
@@ -2108,6 +2214,7 @@ private:
 
 	std::vector<diplomacy_greatpower_info*> gp_infos{};
 	std::vector<element_base*> action_buttons{};
+	diplomacy_actions_list* actions_list = nullptr;
 
 	dcon::nation_id facts_nation_id{};
 
@@ -2119,7 +2226,11 @@ private:
 		auto ptr = make_element_by_type<T>(state, state.ui_state.defs_by_name.find(state.lookup_key("diplomacy_option"))->second.definition);
 		ptr->base_data.position = offset;
 		action_buttons.push_back(ptr.get());
-		add_child_to_front(std::move(ptr));
+		if(actions_list) {
+			actions_list->add_button(state, std::move(ptr), offset);
+		} else {
+			add_child_to_front(std::move(ptr));
+		}
 	}
 
 public:
@@ -2149,6 +2260,19 @@ public:
 		xy_pair options_base_offset =
 				state.ui_defs.gui[state.ui_state.defs_by_name.find(state.lookup_key("diplomacy_actions_pos"))->second.definition].position;
 		xy_pair options_size = state.ui_defs.gui[state.ui_state.defs_by_name.find(state.lookup_key("diplomacy_option"))->second.definition].size;
+		{
+			auto list_ptr = std::make_unique<diplomacy_actions_list>();
+			list_ptr->origin = options_base_offset;
+			list_ptr->cell_size = options_size;
+			int32_t available_height = std::max<int32_t>(options_size.y, int32_t(base_data.size.y) - int32_t(options_base_offset.y) - 6);
+			list_ptr->visible_rows = std::max<int32_t>(1, available_height / std::max<int32_t>(1, options_size.y));
+			list_ptr->base_data.position = options_base_offset;
+			list_ptr->base_data.size.x = int16_t(options_size.x * 2);
+			list_ptr->base_data.size.y = int16_t(list_ptr->visible_rows * options_size.y);
+			actions_list = list_ptr.get();
+			list_ptr->on_create(state);
+			add_child_to_front(std::move(list_ptr));
+		}
 		xy_pair options_offset = options_base_offset;
 		add_action_button<diplomacy_action_window<diplomacy_action_ally_button>>(state, options_offset);
 		options_offset.y += options_size.y;
@@ -2193,6 +2317,8 @@ public:
 		add_action_button<diplomacy_action_window<diplomacy_action_state_transfer_button>>(state, options_offset);
 		options_offset.y += options_size.y;
 		add_action_button<diplomacy_action_window<diplomacy_action_embargo>>(state, options_offset);
+		if(actions_list)
+			actions_list->update_layout(state);
 
 		auto new_win1 = make_element_by_type<diplomacy_action_dialog_window>(state,
 				state.ui_state.defs_by_name.find(state.lookup_key("defaultdiplomacydialog"))->second.definition);

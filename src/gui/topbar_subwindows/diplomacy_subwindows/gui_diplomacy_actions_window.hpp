@@ -1970,7 +1970,33 @@ public:
 	}
 
 	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
-		text::add_line(state, contents, "free_trade_desc", text::variable_type::x, text::fp_one_place{ 5.0f });
+		auto asker = state.local_player_nation;
+		auto target = retrieve<dcon::nation_id>(state, parent);
+
+		text::add_line(state, contents, "free_trade_desc", text::variable_type::x, text::fp_one_place{ state.defines.alice_free_trade_agreement_years });
+		text::add_line_break_to_layout(state, contents);
+
+		auto asker_ol = state.world.nation_get_overlord_as_subject(asker);
+		auto target_ol = state.world.nation_get_overlord_as_subject(target);
+		auto asker_sphere = state.world.nation_get_in_sphere_of(asker);
+		auto target_sphere = state.world.nation_get_in_sphere_of(target);
+		auto rel_we_embargo = state.world.get_unilateral_relationship_by_unilateral_pair(target, asker);
+		auto rel_they_embargo = state.world.get_unilateral_relationship_by_unilateral_pair(asker, target);
+
+		text::add_line_with_condition(state, contents, "free_trade_explain_1", !state.world.overlord_get_ruler(asker_ol));
+		text::add_line_with_condition(state, contents, "free_trade_explain_2", !(state.world.overlord_get_ruler(target_ol) && state.world.overlord_get_ruler(target_ol) != asker));
+		text::add_line_with_condition(state, contents, "free_trade_explain_3", !asker_sphere);
+		text::add_line_with_condition(state, contents, "free_trade_explain_4", !(target_sphere && target_sphere != asker));
+		text::add_line_with_condition(state, contents, "free_trade_explain_5", !(rel_we_embargo && state.world.unilateral_relationship_get_embargo(rel_we_embargo)));
+		text::add_line_with_condition(state, contents, "free_trade_explain_6", !(rel_they_embargo && state.world.unilateral_relationship_get_embargo(rel_they_embargo)));
+		text::add_line_with_condition(state, contents, "free_trade_explain_7", !military::are_at_war(state, asker, target));
+		text::add_line_with_condition(state, contents, "free_trade_explain_8", state.world.nation_get_diplomatic_points(asker) >= state.defines.askmilaccess_diplomatic_cost,
+			text::variable_type::x, int64_t(state.defines.askmilaccess_diplomatic_cost));
+		if(!state.world.nation_get_is_player_controlled(target)) {
+			text::add_line_with_condition(state, contents, "free_trade_explain_9", state.world.nation_get_ai_rival(target) != asker);
+			text::add_line_with_condition(state, contents, "free_trade_explain_10", state.world.nation_get_ai_rival(asker) != target);
+			text::add_line_with_condition(state, contents, "free_trade_explain_11", ai::ai_will_accept_free_trade(state, target, asker));
+		}
 	}
 };
 
@@ -1999,7 +2025,28 @@ public:
 	}
 
 	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		auto asker = state.local_player_nation;
+		auto target = retrieve<dcon::nation_id>(state, parent);
+
 		text::add_line(state, contents, "embargo_desc");
+		text::add_line_break_to_layout(state, contents);
+
+		auto ol = state.world.nation_get_overlord_as_subject(asker);
+		auto ol2 = state.world.nation_get_overlord_as_subject(target);
+		auto rel_we_embargo = state.world.get_unilateral_relationship_by_unilateral_pair(target, asker);
+		auto rel_they_embargo = state.world.get_unilateral_relationship_by_unilateral_pair(asker, target);
+		bool has_emb = rel_we_embargo && state.world.unilateral_relationship_get_embargo(rel_we_embargo);
+		auto asker_sphere = state.world.nation_get_in_sphere_of(asker);
+		auto target_sphere = state.world.nation_get_in_sphere_of(target);
+
+		text::add_line_with_condition(state, contents, "embargo_explain_1", !(state.world.overlord_get_ruler(ol) || state.world.overlord_get_ruler(ol2)));
+		text::add_line_with_condition(state, contents, "embargo_explain_2", !(rel_we_embargo && state.current_date < state.world.unilateral_relationship_get_no_tariffs_until(rel_we_embargo)));
+		text::add_line_with_condition(state, contents, "embargo_explain_3", !(rel_they_embargo && state.current_date < state.world.unilateral_relationship_get_no_tariffs_until(rel_they_embargo)));
+		text::add_line_with_condition(state, contents, "embargo_explain_4", has_emb || !asker_sphere);
+		text::add_line_with_condition(state, contents, "embargo_explain_5", has_emb || !(target_sphere && target_sphere == asker));
+		text::add_line_with_condition(state, contents, "embargo_explain_6", !military::are_at_war(state, asker, target));
+		text::add_line_with_condition(state, contents, "embargo_explain_7", state.world.nation_get_diplomatic_points(asker) >= state.defines.askmilaccess_diplomatic_cost,
+			text::variable_type::x, int64_t(state.defines.askmilaccess_diplomatic_cost));
 	}
 };
 

@@ -700,6 +700,7 @@
 	LUA_DEFINES_LIST_ELEMENT(alice_persistent_server_unpause, 12.0)                                                          \
 	LUA_DEFINES_LIST_ELEMENT(alice_persistent_server_pause, 20.0)                                                          \
 	LUA_DEFINES_LIST_ELEMENT(alice_expose_webui, 0.0)                                                          \
+	LUA_DEFINES_LIST_ELEMENT(alice_free_trade_agreement_years, 5.0)                                            \
 
 
 

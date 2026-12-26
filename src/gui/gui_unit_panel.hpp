@@ -644,6 +644,16 @@ public:
 	}
 };
 
+inline int16_t unitpanel_top_button_y(sys::state& state) noexcept {
+	// Different mods move the whole title bar down inside the unitpanel window
+	// (e.g. a background drawn at y=26 with the existing buttons at y=32).
+	// Align our additional buttons with the existing top-row buttons.
+	auto it = state.ui_state.defs_by_name.find(state.lookup_key("disbandbutton"));
+	if(it != state.ui_state.defs_by_name.end())
+		return state.ui_defs.gui[it->second.definition].position.y;
+	return 6;
+}
+
 template<class T>
 class unit_selection_panel : public window_element_base {
 	dcon::gfx_object_id disband_gfx{};
@@ -732,12 +742,16 @@ public:
 			return make_element_by_type<unit_selection_leader_image<T>>(state, id);
 		} else if(name == "unit_upgrade_button") {
 			auto ptr = make_element_by_type<unit_selection_unit_upgrade_button>(state, id);
-			move_child_to_front(ptr.get());
+			ptr->base_data.position.y = unitpanel_top_button_y(state);
 			return ptr;
 		} else if(name == "unit_give_back_control_button") {
-			return make_element_by_type<unit_selection_give_back_control_button<T>>(state, id);
+			auto ptr = make_element_by_type<unit_selection_give_back_control_button<T>>(state, id);
+			ptr->base_data.position.y = unitpanel_top_button_y(state);
+			return ptr;
 		} else if(name == "unit_take_control_button") {
-			return make_element_by_type<unit_selection_take_control_button<T>>(state, id);
+			auto ptr = make_element_by_type<unit_selection_take_control_button<T>>(state, id);
+			ptr->base_data.position.y = unitpanel_top_button_y(state);
+			return ptr;
 		} else {
 			return nullptr;
 		}
