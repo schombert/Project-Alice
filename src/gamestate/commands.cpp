@@ -6931,7 +6931,9 @@ bool can_embargo(sys::state& state, dcon::nation_id asker, dcon::nation_id targe
 	auto ol2 = state.world.nation_get_overlord_as_subject(target);
 	if(state.world.overlord_get_ruler(ol) || state.world.overlord_get_ruler(ol2))
 		return false;
-	if(!economy::has_active_embargo(state, asker, target)) {
+	auto existing_emb = state.world.get_unilateral_relationship_by_unilateral_pair(target, asker);
+	bool has_emb = existing_emb && state.world.unilateral_relationship_get_embargo(existing_emb);
+	if(!has_emb) {
 		auto asker_sphere = state.world.nation_get_in_sphere_of(asker);
 		auto target_sphere = state.world.nation_get_in_sphere_of(target);
 		if(target_sphere && target_sphere == asker)

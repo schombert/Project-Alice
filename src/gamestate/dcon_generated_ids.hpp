@@ -1261,6 +1261,39 @@ namespace dcon {
 	DCON_RELEASE_INLINE bool is_valid_index(army_control_id id) { return bool(id); }
 	
 	//
+	// definition of strongly typed index for army_ownership_id
+	//
+	class army_ownership_id {
+		public:
+		using value_base_t = uint16_t;
+		using zero_is_null_t = std::true_type;
+		
+		uint16_t value = 0;
+		
+		constexpr army_ownership_id() noexcept = default;
+		explicit constexpr army_ownership_id(uint16_t v) noexcept : value(v + 1) {}
+		constexpr army_ownership_id(army_ownership_id const& v) noexcept = default;
+		constexpr army_ownership_id(army_ownership_id&& v) noexcept = default;
+		
+		army_ownership_id& operator=(army_ownership_id const& v) noexcept = default;
+		army_ownership_id& operator=(army_ownership_id&& v) noexcept = default;
+		constexpr bool operator==(army_ownership_id v) const noexcept { return value == v.value; }
+		constexpr bool operator!=(army_ownership_id v) const noexcept { return value != v.value; }
+		explicit constexpr operator bool() const noexcept { return value != uint16_t(0); }
+		constexpr DCON_RELEASE_INLINE int32_t index() const noexcept {
+			return int32_t(value) - 1;
+		}
+	};
+	
+	class army_ownership_id_pair {
+		public:
+		army_ownership_id left;
+		army_ownership_id right;
+	};
+	
+	DCON_RELEASE_INLINE bool is_valid_index(army_ownership_id id) { return bool(id); }
+	
+	//
 	// definition of strongly typed index for army_rebel_control_id
 	//
 	class army_rebel_control_id {
@@ -1424,6 +1457,39 @@ namespace dcon {
 	};
 	
 	DCON_RELEASE_INLINE bool is_valid_index(navy_control_id id) { return bool(id); }
+	
+	//
+	// definition of strongly typed index for navy_ownership_id
+	//
+	class navy_ownership_id {
+		public:
+		using value_base_t = uint16_t;
+		using zero_is_null_t = std::true_type;
+		
+		uint16_t value = 0;
+		
+		constexpr navy_ownership_id() noexcept = default;
+		explicit constexpr navy_ownership_id(uint16_t v) noexcept : value(v + 1) {}
+		constexpr navy_ownership_id(navy_ownership_id const& v) noexcept = default;
+		constexpr navy_ownership_id(navy_ownership_id&& v) noexcept = default;
+		
+		navy_ownership_id& operator=(navy_ownership_id const& v) noexcept = default;
+		navy_ownership_id& operator=(navy_ownership_id&& v) noexcept = default;
+		constexpr bool operator==(navy_ownership_id v) const noexcept { return value == v.value; }
+		constexpr bool operator!=(navy_ownership_id v) const noexcept { return value != v.value; }
+		explicit constexpr operator bool() const noexcept { return value != uint16_t(0); }
+		constexpr DCON_RELEASE_INLINE int32_t index() const noexcept {
+			return int32_t(value) - 1;
+		}
+	};
+	
+	class navy_ownership_id_pair {
+		public:
+		navy_ownership_id left;
+		navy_ownership_id right;
+	};
+	
+	DCON_RELEASE_INLINE bool is_valid_index(navy_ownership_id id) { return bool(id); }
 	
 	//
 	// definition of strongly typed index for navy_location_id
@@ -4585,6 +4651,11 @@ namespace ve {
 	};
 	
 	template<>
+	struct value_to_vector_type_s<dcon::army_ownership_id> {
+		using type = ::ve::tagged_vector<dcon::army_ownership_id>;
+	};
+	
+	template<>
 	struct value_to_vector_type_s<dcon::army_rebel_control_id> {
 		using type = ::ve::tagged_vector<dcon::army_rebel_control_id>;
 	};
@@ -4607,6 +4678,11 @@ namespace ve {
 	template<>
 	struct value_to_vector_type_s<dcon::navy_control_id> {
 		using type = ::ve::tagged_vector<dcon::navy_control_id>;
+	};
+	
+	template<>
+	struct value_to_vector_type_s<dcon::navy_ownership_id> {
+		using type = ::ve::tagged_vector<dcon::navy_ownership_id>;
 	};
 	
 	template<>
