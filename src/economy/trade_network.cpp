@@ -68,7 +68,7 @@ float local_base_trade_distance(sys::state const& state, dcon::state_instance_id
 	return local_base_distance * 1.25f;
 }
 
-float get_local_average_population(sys::state const& state, dcon::state_instance_id origin, dcon::province_id sampled_province, float baseline_population, float base_distance) {
+float get_local_expected_score(sys::state const& state, dcon::state_instance_id origin, dcon::province_id sampled_province, float baseline_population, float base_distance) {
 	auto local_score = baseline_population;
 	//auto local_count = 1.f;
 	state.world.for_each_state_instance([&](auto sid) {
@@ -336,7 +336,7 @@ void generate_sea_trade_routes(sys::state& state) {
 		data.connected_coastal_region = state.world.province_get_connected_coast_id(data.coast);
 
 		data.local_distance_to_nearby_port = local_base_trade_distance(state, data.state_instance, data.coast, data.score);
-		data.local_average_score = get_local_average_population(state, data.state_instance, data.coast, data.score, data.local_distance_to_nearby_port);
+		data.local_average_score = get_local_expected_score(state, data.state_instance, data.coast, data.score, data.local_distance_to_nearby_port);
 
 		candidates.push_back(data);
 	});

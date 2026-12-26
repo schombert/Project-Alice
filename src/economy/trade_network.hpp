@@ -41,7 +41,7 @@ trade_candidate_information process_trade_partner_candidate(
 );
 
 float local_base_trade_distance(sys::state const& state, dcon::state_instance_id origin, dcon::province_id sampled_province, float baseline_population);
-float get_local_average_population(sys::state const& state, dcon::state_instance_id origin, dcon::province_id sampled_province, float baseline_population, float base_distance);
+float get_local_expected_score(sys::state const& state, dcon::state_instance_id origin, dcon::province_id sampled_province, float baseline_population, float base_distance);
 float sea_trade_route_distance(sys::state const& state, dcon::province_id a, dcon::province_id b);
 float get_state_base_score(sys::state const& state, dcon::state_instance_id s);
 

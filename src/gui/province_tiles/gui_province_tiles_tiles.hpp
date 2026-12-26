@@ -271,7 +271,7 @@ public:
 		auto coast = province::state_get_coastal_capital(state, sid);
 		auto origin_score = trade_network::get_state_base_score(state, sid);
 		auto base_distance = trade_network::local_base_trade_distance(state, sid, coast, origin_score);
-		auto base_score = trade_network::get_local_average_population(state, sid, coast, origin_score, base_distance);
+		auto base_score = trade_network::get_local_expected_score(state, sid, coast, origin_score, base_distance);
 		text::add_line(state, contents, "trade_route_base_distance", text::variable_type::val, text::prettify_float(base_distance));
 		text::add_line(state, contents, "trade_route_local_average_score", text::variable_type::val, text::prettify_float(base_score));
 
@@ -293,7 +293,7 @@ public:
 			data.connected_coastal_region = state.world.province_get_connected_coast_id(data.coast);
 
 			data.local_distance_to_nearby_port = trade_network::local_base_trade_distance(state, data.state_instance, data.coast, data.score);
-			data.local_average_score = trade_network::get_local_average_population(state, data.state_instance, data.coast, data.score, data.local_distance_to_nearby_port);
+			data.local_average_score = trade_network::get_local_expected_score(state, data.state_instance, data.coast, data.score, data.local_distance_to_nearby_port);
 
 			candidates.push_back(data);
 
