@@ -95,7 +95,7 @@ if (Test-Path "$BuildDir\CMakeCache.txt") {
     }
 }
 
-cmake --preset $Preset -G $Generator
+cmake --preset $Preset -G $Generator -DFETCHCONTENT_UPDATES_DISCONNECTED=ON
 
 if ($LASTEXITCODE -ne 0) {
     throw "Konfiguracja CMake nie powiodła się."
