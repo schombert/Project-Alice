@@ -764,26 +764,54 @@ struct alignas(64) state {
 	static constexpr size_t const_max_selected_units = 128;
 	std::vector<dcon::army_id> selected_armies;
 	std::vector<dcon::navy_id> selected_navies;
-	std::vector<dcon::regiment_id> selected_regiments;
-	std::vector<dcon::ship_id> selected_ships;
+	// Fixed-size vectors (resized to const_max_selected_units) holding the selected regiments/ships.
+	// Unused slots are default (null) ids. Use the helpers below to modify them.
+	std::vector<dcon::regiment_id> selected_regiments = std::vector<dcon::regiment_id>(const_max_selected_units);
+	std::vector<dcon::ship_id> selected_ships = std::vector<dcon::ship_id>(const_max_selected_units);
 
 	void selected_regiments_add(dcon::regiment_id r) {
-		if(selected_regiments.size() < const_max_selected_units
-			&& std::find(selected_regiments.begin(), selected_regiments.end(), r) == selected_regiments.end()) {
-			selected_regiments.push_back(r);
+		if(!r)
+			return;
+		if(selected_regiments.size() < const_max_selected_units)
+			selected_regiments.resize(const_max_selected_units);
+		for(size_t i = 0; i < selected_regiments.size(); ++i) {
+			if(selected_regiments[i] == r) {
+				selected_regiments[i] = dcon::regiment_id{};
+				break;
+			}
+			if(!selected_regiments[i]) {
+				selected_regiments[i] = r;
+				break;
+			}
 		}
+		game_state_updated.store(true, std::memory_order_release);
 	}
 	void selected_regiments_clear() {
-		selected_regiments.clear();
+		for(auto& r : selected_regiments)
+			r = dcon::regiment_id{};
+		game_state_updated.store(true, std::memory_order_release);
 	}
 	void selected_ships_add(dcon::ship_id s) {
-		if(selected_ships.size() < const_max_selected_units
-			&& std::find(selected_ships.begin(), selected_ships.end(), s) == selected_ships.end()) {
-			selected_ships.push_back(s);
+		if(!s)
+			return;
+		if(selected_ships.size() < const_max_selected_units)
+			selected_ships.resize(const_max_selected_units);
+		for(size_t i = 0; i < selected_ships.size(); ++i) {
+			if(selected_ships[i] == s) {
+				selected_ships[i] = dcon::ship_id{};
+				break;
+			}
+			if(!selected_ships[i]) {
+				selected_ships[i] = s;
+				break;
+			}
 		}
+		game_state_updated.store(true, std::memory_order_release);
 	}
 	void selected_ships_clear() {
-		selected_ships.clear();
+		for(auto& s : selected_ships)
+			s = dcon::ship_id{};
+		game_state_updated.store(true, std::memory_order_release);
 	}
 	dcon::commodity_id selected_trade_good;
 	std::mutex ugly_ui_game_interaction_hack;
