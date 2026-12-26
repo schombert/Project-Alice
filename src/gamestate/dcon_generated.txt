@@ -1866,6 +1866,11 @@ object {
 		tag{ save }
 	}
 	property {
+		name{ advanced_province_building_private_expansion_rate }
+		type{ array{int32_t}{float} }
+		tag{ save }
+	}
+	property {
 		name{ advanced_province_building_private_output }
 		type{ array{int32_t}{float} }
 		tag{ save }

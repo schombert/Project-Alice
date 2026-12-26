@@ -2218,5 +2218,8 @@ refund_explanation;Ratio of desired goods and services which was actually purcha
 expected_import_price;Expected import price
 expected_export_price;Expected export price
 trade_volume_speed_multiplier;Speed mulltiplier
-short_range_trade_candidate;$text$. Approx. score: $val$. Score: $value$
-long_range_trade_candidate;$text$. Approx. Score: $val$. Score: $value$
+short_range_trade_candidate;?Y$text$?W. Approx. score: ?Y$val$?W. Score: ?Y$value$?W
+long_range_trade_candidate;?Y$text$?W. Approx. Score: ?Y$val$?W. Score: ?Y$value$?W
+civilian_port_expansion_rate;Target port expansion rate: ?Y$val$?W
+city_size;City size: ?Y$val$?W
+city_expansion_rate;Target city expansion rate: ?Y$val$?W

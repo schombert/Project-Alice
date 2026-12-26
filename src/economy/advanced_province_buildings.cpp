@@ -153,8 +153,97 @@ void initialize_size_of_dcon_arrays(sys::state& state) {
 	state.world.province_resize_advanced_province_building_private_size(list::total);
 	state.world.province_resize_advanced_province_building_private_savings(list::total);
 	state.world.province_resize_advanced_province_building_private_output(list::total);
+	state.world.province_resize_advanced_province_building_private_expansion_rate(list::total);
 	state.world.province_resize_advanced_province_building_max_national_size(list::total);
 	state.world.province_resize_advanced_province_building_max_private_size(list::total);
+}
+
+void update_private_construction_rate(
+	sys::state& state,
+	dcon::market_id mid,
+	dcon::province_id pid,
+	int32_t id,
+	float local_efficiency,
+	float build_time,
+	float max_expansion_rate_mult,
+	float max_expansion_rate_add
+) {
+	constexpr float five_years = 365.f * 5.f;
+
+	auto& def = definitions[id];
+	auto& costs = state.economy_definitions.building_definitions[(size_t)(def.associated_building)].cost;
+	auto output_cost = state.world.province_get_service_price(pid, def.output);
+	auto budget = std::max(0.f, state.world.province_get_advanced_province_building_private_savings(pid, id));
+	auto labor_cost_per_constructed_unit =
+		state.world.province_get_labor_price(pid, economy::labor_constants::construction_labor)
+		* economy::labor_constants::labor_per_construction_unit;
+
+	auto material_cost_per_constructed_unit = 0.f;
+	auto worst_material_availabity = state.world.province_get_labor_expected_probability_to_buy(pid, economy::labor_constants::construction_labor);
+	for(size_t i = 0; i < economy::commodity_set::set_size; i++) {
+		auto cid = costs.commodity_type[i];
+		if(!cid) {
+			break;
+		}
+		auto amount = costs.commodity_amounts[i] / build_time;
+		material_cost_per_constructed_unit += amount * state.world.market_get_price(mid, cid);
+		worst_material_availabity = std::min(worst_material_availabity, state.world.market_get_expected_probability_to_buy(mid, cid));
+	}
+
+	auto wage = state.world.province_get_labor_price(pid, def.throughput_labour_type);
+	if(!def.requires_labor) {
+		wage = 0.f;
+	}
+
+	auto expected_profit_per_size = local_efficiency * output_cost * def.output_amount;
+	auto expected_maintenance = def.maintenance_rate * (material_cost_per_constructed_unit + labor_cost_per_constructed_unit);
+
+	auto expected_days_to_payoff = (material_cost_per_constructed_unit + labor_cost_per_constructed_unit) / (expected_profit_per_size - wage);
+	if(expected_profit_per_size <= wage) {
+		expected_days_to_payoff = five_years * 100.f;
+	}
+
+	auto max_size = state.world.province_get_advanced_province_building_max_private_size(pid, id);
+	auto size = state.world.province_get_advanced_province_building_private_size(pid, id);
+	auto max_expansion_speed = max_size * max_expansion_rate_mult + max_expansion_rate_add;
+
+	auto rent_success_chance = state.world.province_get_service_expected_probability_to_sell(pid, id);
+	auto old_construction_rate = state.world.province_get_advanced_province_building_private_expansion_rate(pid, id);
+	auto payoff_score = (five_years - expected_days_to_payoff) / five_years;
+	auto construction_rate_change
+		= payoff_score * (payoff_score > 0.f ? (size / max_size * rent_success_chance * worst_material_availabity) : 1.f);
+	auto next_construction_rate = std::min(max_expansion_speed, std::min(budget / material_cost_per_constructed_unit, std::max(0.f, old_construction_rate + construction_rate_change)));
+	state.world.province_set_advanced_province_building_private_expansion_rate(pid, id, next_construction_rate);
+
+	/*
+	Register demand both on construction materials and construction labor
+	*/
+	auto total_cost = 0.f;
+	for(size_t i = 0; i < economy::commodity_set::set_size; i++) {
+		auto cid = costs.commodity_type[i];
+		if(!cid) {
+			break;
+		}
+		auto amount = costs.commodity_amounts[i] / build_time;
+		economy::register_demand(state, mid, cid, amount * next_construction_rate);
+		total_cost += amount * next_construction_rate * state.world.market_get_price(mid, cid);
+	}
+	auto labor_demand = state.world.province_get_labor_demand(pid, economy::labor_constants::construction_labor);
+	assert(labor_demand + next_construction_rate * economy::labor_constants::labor_per_construction_unit >= 0.f);
+	state.world.province_set_labor_demand(
+		pid,
+		economy::labor_constants::construction_labor,
+		labor_demand
+		+ next_construction_rate * economy::labor_constants::labor_per_construction_unit
+	);
+	total_cost += next_construction_rate * economy::labor_constants::labor_per_construction_unit * state.world.province_get_labor_price(pid, economy::labor_constants::construction_labor);
+
+	state.world.province_set_advanced_province_building_private_savings(
+		pid,
+		id,
+		state.world.province_get_advanced_province_building_private_savings(pid, id)
+		- total_cost
+	);
 }
 
 void update_consumption(sys::state& state) {
@@ -176,95 +265,30 @@ void update_consumption(sys::state& state) {
 		});
 	}
 
-	// construction of cities
+	// construction of cities and ports
 	/*
-
-	Cities are special as instead of using labor to produce services, they require labor for construction and maintenance.
+	Cities are special as instead of using labor to produce services, they require labor for construction.
+	Maintenance is emulated as constant decay of property.
 	Construction requires skilled labor.
 	Used property requires maintenance and would decay if unmaintained.
 	But construction of new housing is quite expensive and takes time.
 	So construction of a city will happen only when it will pay off in a few years
 	We should also add subsidies to construction of housing, so players could interact with the system
-
 	*/
 
 	{
 		auto id = list::local_cities_and_towns;
 		auto& def = definitions[id];
 		auto& costs = state.economy_definitions.building_definitions[(size_t)(def.associated_building)].cost;
-		auto build_time = 10000.f; // state.economy_definitions.building_definitions[(size_t)(def.associated_building)].time;
+		auto build_time = 10000.f;
 
 		province::for_each_market_province_parallel_over_market(state, [&](dcon::market_id mid, dcon::state_instance_id sid, dcon::province_id pid) {
-			auto output_cost = state.world.province_get_service_price(pid, def.output);
-
-			auto labor_cost_per_constructed_unit =
-				state.world.province_get_labor_price(pid, economy::labor_constants::construction_labor)
-				* economy::labor_constants::labor_per_construction_unit;
-
-			auto material_cost_per_constructed_unit = 0.f;
-			for(size_t i = 0; i < economy::commodity_set::set_size; i++) {
-				auto cid = costs.commodity_type[i];
-				if(!cid) {
-					break;
-				}
-				auto amount = costs.commodity_amounts[i] / build_time;
-				material_cost_per_constructed_unit += amount * state.world.market_get_price(mid, cid);
-			}
-			
-			auto expected_profit_per_size = output_cost * def.output_amount;
-			auto expected_maintenance = def.maintenance_rate * (material_cost_per_constructed_unit + labor_cost_per_constructed_unit);
-
-			auto expected_days_to_payoff = (material_cost_per_constructed_unit + labor_cost_per_constructed_unit) / (expected_profit_per_size - expected_maintenance);
-
-			auto max_size = state.world.province_get_advanced_province_building_max_private_size(pid, id);
-			auto size = state.world.province_get_advanced_province_building_private_size(pid, id);
-			auto max_expansion_speed = max_size * max_city_expansion_rate + max_city_expansion_speed;
-
-			auto lots_of_empty_housing = size < max_size * 0.8f;
-
-			auto demand_scale = 0.f;
-
-			auto budget = std::max(0.f, state.world.province_get_advanced_province_building_private_savings(pid, id));
-			auto max_demand_scale = budget / material_cost_per_constructed_unit;
-
-			if((expected_profit_per_size - expected_maintenance > 0) && expected_days_to_payoff > 0.f && expected_days_to_payoff < 365.f * 5.f && !lots_of_empty_housing) {
-				/*
-				If new housing could pay off in a few months, we construct it as fast as possible.
-				If new housing could pay off only in 5 years, we stop construction
-				Also used property requires maintenance
-				*/
-				demand_scale = max_expansion_speed * a_few_months / (a_few_months + expected_days_to_payoff);
-			}
-
-			/*
-			We don't want to expand faster than local labor allows us
-			*/
-			auto sat = state.world.province_get_labor_actual_probability_to_buy(pid, economy::labor_constants::construction_labor);
-			demand_scale = std::min(max_demand_scale, demand_scale * std::max(0.f, sat - 0.8f) * 5.f);
-
-			/*
-			Register demand both on construction materials and construction labor
-			*/
-			for(size_t i = 0; i < economy::commodity_set::set_size; i++) {
-				auto cid = costs.commodity_type[i];
-				if(!cid) {
-					break;
-				}
-				auto amount =  costs.commodity_amounts[i] / build_time;
-				economy::register_demand(state, mid, cid, amount * demand_scale);
-			}
-			auto labor_demand = state.world.province_get_labor_demand(pid, economy::labor_constants::construction_labor);
-			assert(labor_demand + demand_scale * economy::labor_constants::labor_per_construction_unit >= 0.f);
-			state.world.province_set_labor_demand(
-				pid,
-				economy::labor_constants::construction_labor,
-				labor_demand
-				+ demand_scale * economy::labor_constants::labor_per_construction_unit
+			update_private_construction_rate(
+				state, mid, pid, id,
+				1.f, build_time, max_city_expansion_rate, max_city_expansion_speed
 			);
 		});
 	}
-
-	//private construction demand of ports
 	{
 		auto id = list::civilian_ports;
 		auto& def = definitions[id];
@@ -273,37 +297,59 @@ void update_consumption(sys::state& state) {
 
 		province::for_each_market_province_parallel_over_market(state, [&](dcon::market_id mid, dcon::state_instance_id sid, dcon::province_id pid) {
 			if(!state.world.province_get_is_coast(pid)) return;
-			auto output_cost = state.world.province_get_service_price(pid, def.output);
-			auto input_cost = state.world.province_get_labor_price(pid, def.throughput_labour_type);
-			auto expected_profit_per_size = output_cost * def.output_amount - input_cost;
-			auto max_size = state.world.province_get_advanced_province_building_max_private_size(pid, id);
-			auto size = state.world.province_get_advanced_province_building_private_size(pid, id);
-			if(expected_profit_per_size > 0.f && size > 0.8f * max_size) {
-				// calculate costs:
-				auto cost = 0.f;
-				for(size_t i = 0; i < economy::commodity_set::set_size; i++) {
-					auto cid = costs.commodity_type[i];
-					if(!cid) {
-						break;
-					}
-					auto amount = max_port_expansion_speed * costs.commodity_amounts[i] / build_time;
-					cost += amount * state.world.market_get_price(mid, cid);
-				}
-				assert(cost != 0.f);
-				auto scale = std::min(1.f, expected_profit_per_size * 0.1f / cost);
 
-				// if ports are profitable and size is close to max size, register demand on commodities
-				for(size_t i = 0; i < economy::commodity_set::set_size; i++) {
-					auto cid = costs.commodity_type[i];
-					if(!cid) {
-						break;
-					}
-					auto amount = max_port_expansion_speed * costs.commodity_amounts[i] / build_time;
-					economy::register_demand(state, mid, cid, amount * scale);
-				}
-			}
+			auto owner = state.world.province_get_nation_from_province_ownership(pid);
+			auto max_size = state.world.province_get_advanced_province_building_max_private_size(pid, id);
+			auto efficiency = ports_efficiency(state, owner, max_size);
+
+			update_private_construction_rate(
+				state, mid, pid, id,
+				efficiency, build_time, max_city_expansion_rate * 0.1f, max_port_expansion_speed
+			);
 		});
 	}
+}
+
+void refund_construction(
+	sys::state& state,
+	dcon::market_id mid,
+	dcon::province_id pid,
+	int32_t id,
+	float build_time
+) {
+	auto& def = definitions[id];
+	auto& costs = state.economy_definitions.building_definitions[(size_t)(def.associated_building)].cost;
+	auto max_size = state.world.province_get_advanced_province_building_max_private_size(pid, id);
+	auto size = state.world.province_get_advanced_province_building_private_size(pid, id);
+	auto construction_rate = state.world.province_get_advanced_province_building_private_expansion_rate(pid, id);
+
+	/*
+	Compute refund
+	*/
+	auto refund = 0.f;
+	auto labor_sat = state.world.province_get_labor_actual_probability_to_buy(pid, economy::labor_constants::construction_labor);
+	refund +=
+		economy::labor_constants::labor_per_construction_unit
+		* state.world.province_get_labor_price(pid, economy::labor_constants::construction_labor)
+		* construction_rate
+		* (1.f - labor_sat);
+	float actually_bought = labor_sat;
+	for(size_t i = 0; i < economy::commodity_set::set_size; i++) {
+		auto cid = costs.commodity_type[i];
+		if(!cid) {
+			break;
+		}
+		auto sat = state.world.market_get_actual_probability_to_buy(mid, cid);
+		actually_bought = std::min(actually_bought, sat);
+		auto amount = costs.commodity_amounts[i] / build_time;
+		refund += amount * state.world.market_get_price(mid, cid) * construction_rate * (1.f - sat);
+	}
+	float size_increase = actually_bought * construction_rate - def.maintenance_rate * size;
+	state.world.province_set_advanced_province_building_max_private_size(
+		pid, id, max_size + size_increase
+	);
+	auto current_money = state.world.province_get_advanced_province_building_private_savings(pid, id);
+	state.world.province_set_advanced_province_building_private_savings(pid, id, current_money + refund);
 }
 
 void update_profit_and_refund(sys::state& state) {
@@ -350,157 +396,18 @@ void update_profit_and_refund(sys::state& state) {
 			state.world.province_set_advanced_province_building_private_savings(pid, i, current_money + profit);
 		}
 
-		// expand ports
+		// pay refund and
+		// expand ports and cities and whatever else would be added to be 
 		if(state.world.province_get_is_coast(pid)) {
 			auto id = list::civilian_ports;
 			auto& def = definitions[id];
-			auto& costs = state.economy_definitions.building_definitions[(size_t)(def.associated_building)].cost;
 			auto build_time = state.economy_definitions.building_definitions[(size_t)(def.associated_building)].time;
-			auto output_cost = state.world.province_get_service_price(pid, def.output);
-			auto input_cost = state.world.province_get_labor_price(pid, def.throughput_labour_type);
-			auto max_size = state.world.province_get_advanced_province_building_max_private_size(pid, id);
-			auto efficiency = ports_efficiency(state, owner, max_size);
-			auto expected_profit_per_size = output_cost * def.output_amount * efficiency - input_cost;
-			auto size = state.world.province_get_advanced_province_building_private_size(pid, id);
-			if(expected_profit_per_size > 0.f && size > 0.8f * max_size) {
-				// calculate costs:
-				auto total_cost = 0.f;
-				for(size_t i = 0; i < economy::commodity_set::set_size; i++) {
-					auto cid = costs.commodity_type[i];
-					if(!cid) {
-						break;
-					}
-					auto amount = max_port_expansion_speed * costs.commodity_amounts[i] / build_time;
-					total_cost += amount * state.world.market_get_price(mid, cid);
-				}
-				assert(total_cost != 0.f);
-				auto scale = std::min(1.f, expected_profit_per_size * 0.1f / total_cost);
-
-				auto expansion_scale = 1.f;
-				auto cost = 0.f;
-				// figure out how much we were able to buy
-				for(size_t i = 0; i < economy::commodity_set::set_size; i++) {
-					auto cid = costs.commodity_type[i];
-					if(!cid) {
-						break;
-					}
-					auto probability = state.world.market_get_actual_probability_to_buy(mid, cid);
-					// we promised to buy - we spend money and throw away excess items
-					// otherwise we generated demand and then haven't fulfilled our promise
-					cost += max_port_expansion_speed * costs.commodity_amounts[i] / build_time * scale * state.world.market_get_price(mid, cid) * probability;
-					if(probability < expansion_scale) {
-						expansion_scale = probability;
-					}
-				}
-
-				auto current_money = state.world.province_get_advanced_province_building_private_savings(pid, id);
-				state.world.province_set_advanced_province_building_private_savings(pid, id, current_money - cost);
-
-				auto current_max_size = state.world.province_get_advanced_province_building_max_private_size(pid, id);
-				state.world.province_set_advanced_province_building_max_private_size(
-					pid, id, std::max(0.1f, current_max_size * ports_decay_speed + expansion_scale * max_port_expansion_speed)
-				);
-			} else {
-				auto current_max_size = state.world.province_get_advanced_province_building_max_private_size(pid, id);
-				state.world.province_set_advanced_province_building_max_private_size(
-					pid, id, std::max(0.1f, current_max_size * ports_decay_speed)
-				);
-			}
+			refund_construction(state, mid, pid, id, build_time);
 		}
-
-		// expand or shrink cities
 		{
 			auto id = list::local_cities_and_towns;
-			auto& def = definitions[id];
-			auto& costs = state.economy_definitions.building_definitions[(size_t)(def.associated_building)].cost;
-			auto build_time = state.economy_definitions.building_definitions[(size_t)(def.associated_building)].time;
-
-			auto output_cost = state.world.province_get_service_price(pid, def.output);
-
-			auto labor_cost_per_constructed_unit =
-				state.world.province_get_labor_price(pid, economy::labor_constants::construction_labor)
-				* economy::labor_constants::labor_per_construction_unit;
-
-			auto material_cost_per_constructed_unit = 0.f;
-			for(size_t i = 0; i < economy::commodity_set::set_size; i++) {
-				auto cid = costs.commodity_type[i];
-				if(!cid) {
-					break;
-				}
-				auto amount = costs.commodity_amounts[i] / build_time;
-				material_cost_per_constructed_unit += amount * state.world.market_get_price(mid, cid);
-			}
-			
-			auto expected_profit_per_size = output_cost * def.output_amount;
-			auto expected_maintenance = def.maintenance_rate * (material_cost_per_constructed_unit + labor_cost_per_constructed_unit);
-
-			auto expected_days_to_payoff = (material_cost_per_constructed_unit + labor_cost_per_constructed_unit) / (expected_profit_per_size - expected_maintenance);
-
-			auto max_size = state.world.province_get_advanced_province_building_max_private_size(pid, id);
-			auto size = state.world.province_get_advanced_province_building_private_size(pid, id);
-			auto max_expansion_speed = max_size * max_city_expansion_rate + max_city_expansion_speed;
-
-			auto lots_of_empty_housing = size < max_size * 0.8f || state.world.province_get_service_expected_probability_to_sell(pid, id) < 0.8f;
-
-			auto construction_scale = 0.f;
-
-			auto budget = std::max(0.f, state.world.province_get_advanced_province_building_private_savings(pid, id));
-			auto max_demand_scale = budget / material_cost_per_constructed_unit;
-
-			if(
-				(expected_profit_per_size - expected_maintenance > 0.f)
-				&& expected_days_to_payoff > 0.f
-				&& expected_days_to_payoff < 365.f * 5.f
-				&& !lots_of_empty_housing
-			) {
-				/*
-				If new housing could pay off in a few months, we construct it as fast as possible.
-				If new housing could pay off only in 5 years, we stop construction.
-				*/
-				construction_scale = max_expansion_speed * a_few_months / (a_few_months + expected_days_to_payoff);
-			}
-
-			/*
-			Used property requires maintenance
-			*/
-
-			auto labor_sat = state.world.province_get_labor_actual_probability_to_buy(pid, economy::labor_constants::construction_labor);
-			auto labor_expected_sat = state.world.province_get_labor_expected_probability_to_buy(pid, economy::labor_constants::construction_labor);
-			auto demand_scale = std::min(max_demand_scale, construction_scale * std::max(0.f, labor_expected_sat - 0.8f) * 5.f);
-
-			/*
-			Find out how much we were able to buy.
-			*/
-			float actually_bought = labor_sat;
-			float spendings = 0.f;
-			for(size_t i = 0; i < economy::commodity_set::set_size; i++) {
-				auto cid = costs.commodity_type[i];
-				if(!cid) {
-					break;
-				}
-				auto sat = state.world.market_get_actual_probability_to_buy(mid, cid);
-				actually_bought = std::min(actually_bought, sat);
-				auto amount =  costs.commodity_amounts[i] / build_time;
-				spendings += amount * state.world.market_get_price(mid, cid) * demand_scale * sat;
-			}
-
-			spendings +=
-				economy::labor_constants::labor_per_construction_unit
-				* state.world.province_get_labor_price(pid, economy::labor_constants::construction_labor)
-				* demand_scale
-				* labor_sat;
-
-			/*
-			Finally, we can advance construction and decay 
-			*/
-
-			float size_increase = actually_bought * construction_scale - def.maintenance_rate * size;
-			state.world.province_set_advanced_province_building_max_private_size(
-				pid, id, max_size + size_increase
-			);
-
-			auto current_money = state.world.province_get_advanced_province_building_private_savings(pid, id);
-			state.world.province_set_advanced_province_building_private_savings(pid, id, current_money - spendings);
+			auto build_time = 10'000.f; //state.economy_definitions.building_definitions[(size_t)(def.associated_building)].time;
+			refund_construction(state, mid, pid, id, build_time);
 		}
 	});
 }
