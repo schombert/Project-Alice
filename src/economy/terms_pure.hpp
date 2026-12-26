@@ -252,19 +252,8 @@ struct value_t {
 		color = text::text_color::light_grey;
 		is_constant = true;
 	}
-	constexpr value_t(int in_data) {
-		data = float(in_data);
-		description = "term_const";
-		color = text::text_color::light_grey;
-		is_constant = true;
-	}
 	constexpr value_t(float in_data, std::string desc, text::text_color in_color) {
 		data = in_data;
-		description = desc;
-		color = in_color;
-	}
-	constexpr value_t(int in_data, std::string desc, text::text_color in_color) {
-		data = float(in_data);
 		description = desc;
 		color = in_color;
 	}

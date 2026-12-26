@@ -5027,10 +5027,6 @@ object{
 		type{ float }
 	}
 	property {
-		name{ port_services_weighted_price }
-		type{ float }
-	}
-	property {
 		name{ port_services_demand }
 		type{ float }
 	}
@@ -5275,18 +5271,13 @@ object{
 		type{ float }
 		tag{ save }
 	}
-
-	property{
-		name{ max_throughput }
-		type{ float }
-		tag{ save }
-	}
 	
 	property {
 		name{ local_consumption_weights }
 		type{ array{int32_t}{float} }
 		tag{ save }
 	}
+
 	property {
 		name{ demand_per_consumption_category }
 		type{ array{consumption_category_id}{float} }

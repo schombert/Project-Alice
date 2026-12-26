@@ -11,6 +11,7 @@
 #include "nations_templates.hpp"
 #include "logistics_templates.hpp"
 #include "logistics_constants.hpp"
+#include "price.hpp"
 
 namespace economy {
 
@@ -1135,8 +1136,14 @@ void populate_province_building_construction_private_demand(
 		auto probability_to_buy = state.world.market_get_expected_probability_to_buy(details.market, cid);
 		auto confidence_factor = std::min(1.f, std::max(0.f, 0.1f + price_confidence * probability_to_buy));
 		if(current >= required) continue;
+
+		auto can_buy =
+			state.world.nation_get_private_investment(details.owner)
+			/ (state.world.market_get_price(details.market, cid) + economy::price_properties::commodity::min);
+		auto demand_reduction = std::max(0.f, std::min(1.f, can_buy / required - 1.f)) * confidence_factor;
+
 		auto& cur_demand = state.world.market_get_private_construction_demand(details.market, cid);
-		state.world.market_set_private_construction_demand(details.market, cid, cur_demand + required / details.construction_time * confidence_factor);
+		state.world.market_set_private_construction_demand(details.market, cid, cur_demand + required / details.construction_time * demand_reduction);
 	}
 }
 
@@ -1162,8 +1169,14 @@ void populate_state_construction_private_demand(
 		auto probability_to_buy = state.world.market_get_expected_probability_to_buy(details.market, cid);
 		auto confidence_factor = std::min(1.f, std::max(0.f, 0.1f + price_confidence * probability_to_buy));
 		if(current >= required) continue;
+
+		auto can_buy =
+			state.world.nation_get_private_investment(details.owner)
+			/ (state.world.market_get_price(details.market, cid) + economy::price_properties::commodity::min);
+		auto demand_reduction = std::max(0.f, std::min(1.f, can_buy / required - 1.f)) * confidence_factor;
+
 		auto& cur_demand = state.world.market_get_private_construction_demand(details.market, cid);
-		state.world.market_set_private_construction_demand(details.market, cid, cur_demand + required / details.construction_time * confidence_factor);
+		state.world.market_set_private_construction_demand(details.market, cid, cur_demand + required / details.construction_time * demand_reduction);
 	}
 }
 
@@ -1318,10 +1331,10 @@ void resolve_constructions(sys::state& state) {
 					if(building_type == province_building_type::naval_base) {
 						auto civilian = (uint8_t)(advanced_province_buildings::list::civilian_ports);
 						auto local_civilian_port = state.world.province_get_advanced_province_building_max_private_size(location, civilian);
-						state.world.province_set_advanced_province_building_max_private_size(location, civilian, local_civilian_port + 5000.f);
+						state.world.province_set_advanced_province_building_max_private_size(location, civilian, local_civilian_port + 500.f);
 
 						auto town_size = state.world.province_get_advanced_province_building_max_private_size(location, advanced_province_buildings::list::local_cities_and_towns);
-						state.world.province_set_advanced_province_building_max_private_size(location, advanced_province_buildings::list::local_cities_and_towns, town_size + 5000.f);
+						state.world.province_set_advanced_province_building_max_private_size(location, advanced_province_buildings::list::local_cities_and_towns, town_size + 1500.f);
 					}
 					else if(building_type == province_building_type::railroad) {
 						auto town_size = state.world.province_get_advanced_province_building_max_private_size(location, advanced_province_buildings::list::local_cities_and_towns);

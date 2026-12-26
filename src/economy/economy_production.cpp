@@ -302,7 +302,7 @@ inputs_data get_inputs_data(sys::state const& state, dcon::market_id markets, SE
 		if(!cid) break;
 		auto amount = inputs.commodity_amounts[j];
 		auto price = state.world.market_get_price(markets, cid);
-		auto confidence = std::max(0.01f, state.world.market_get_price_confidence(markets, cid));
+		auto confidence = std::max(0.75f, state.world.market_get_price_confidence(markets, cid));
 		auto sell_probs = state.world.market_get_actual_probability_to_buy(markets, cid);
 		auto sell_probs_expected = state.world.market_get_expected_probability_to_buy(markets, cid);
 		input_total = input_total + amount * price;
@@ -2189,8 +2189,8 @@ void update_employment(sys::state& state, bool ignore_reality, float presim_empl
 			},
 			{ unqualified_throughput_multiplier, 1.f },
 			{
-				2.f * wage_no_education * (1.f + capitalists_greed) / (0.01f + state.world.province_get_labor_expected_probability_to_buy(pid, labor::no_education)),
-				2.f * wage_basic_education * (1.f + capitalists_greed) / (0.01f + state.world.province_get_labor_expected_probability_to_buy(pid, labor::basic_education))
+				wage_no_education * (1.f + capitalists_greed) / (0.01f + state.world.province_get_labor_expected_probability_to_buy(pid, labor::no_education)),
+				wage_basic_education * (1.f + capitalists_greed) / (0.01f + state.world.province_get_labor_expected_probability_to_buy(pid, labor::basic_education))
 			}
 		};
 
@@ -2199,18 +2199,18 @@ void update_employment(sys::state& state, bool ignore_reality, float presim_empl
 
 		auto size = state.world.factory_get_size(facids);
 
-		auto sold_expectation = ve::apply([&](dcon::market_id market, dcon::commodity_id cid) {
+		auto sold_expectation = ve::max(ve::fp_vector {0.75f}, ve::apply([&](dcon::market_id market, dcon::commodity_id cid) {
 			return state.world.market_get_expected_probability_to_sell(market, cid);
-		}, mid, output);
+		}, mid, output));
 
 		auto profit_per_worker =
 			output_per_worker
-			* price_output * sold_expectation * min_expected_input;
+			* price_output * sold_expectation;// * min_expected_input;
 			//* (sales_optimism + (1.f - sales_optimism) )
 			//* (purchase_optimism + (1.f - purchase_optimism) * min_expected_input);
 
 		if(ignore_reality) {
-			profit_per_worker = output_per_worker * (1.f + presim_employment_mult);
+			profit_per_worker = output_per_worker * price_output;
 			sold_expectation = 1.f;
 			min_expected_input = 1.f;
 		}
@@ -3172,12 +3172,13 @@ detailed_explanation explain_everything(sys::state const& state, dcon::factory_i
 	auto priority = state.world.nation_get_production_directive(n, production_directives::to_key(state, result.output));
 	auto priority_local = state.world.state_instance_get_production_directive(s, production_directives::to_key(state, result.output));
 	auto subsidy = (priority_local || priority ? state.world.nation_get_subsidy_token_price(n) / result.output_base_amount : 0.f);
-	auto confindence = state.world.market_get_price_confidence(m, result.output);
+	auto confindence = std::max(0.75f, state.world.market_get_price_confidence(m, result.output));
 	auto expected_profit_per_employment_unit =
 		result.output_amount_per_employment_unit_ignore_inputs
 		* (result.output_price * confindence + subsidy)
-		* (sales_optimism + (1.f - sales_optimism) * sold_expectation)
-		* (purchase_optimism + (1.f - purchase_optimism) * primary_inputs_data.min_expected);
+		* sold_expectation;
+		//* (sales_optimism + (1.f - sales_optimism));
+		//* (purchase_optimism + (1.f - purchase_optimism) * primary_inputs_data.min_expected);
 
 	result.revenue_from_subsidies = subsidy * result.output_actual_amount;
 

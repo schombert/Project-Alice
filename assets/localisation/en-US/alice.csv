@@ -1904,7 +1904,7 @@ urban_size;Urban size
 civilian_port;Civilian port
 civilian_port_size;Size: ?Y$val$?!
 trade_route_base_distance;Base trade distance: ?Y$val$?! km. Used to estimate if two states should be connected with a trade route.
-trade_route_local_average_population;Local average population per state: ?Y$val$?! male adults. Used to estimate local importance of the port.
+trade_route_local_average_score;Local average port size per state: ?Y$val$?!. Used to estimate local importance of the port.
 private_education_owners;Private educators ?Y$val$?!
 port_owners;Local port ?Y$val$?!
 housing_owners;Landlords ?Y$val$?!
@@ -1915,7 +1915,10 @@ private_education_demand_1;Education public demand ?Y$val$?!
 private_education_demand_2;Education private demand ?Y$val$?!
 private_education_size_public;Education public size ?Y$val$?!
 private_education_size_private;Education private size ?Y$val$?!
-port_price;Local port price ?Y$val$?!
+port_price;Local port capacity price (10000x) ?Y$val$?!
+port_price_market;Local port capacity weighted price (10000x) ?Y$val$?!
+port_supply;Local port capacity supply ?Y$val$?!
+port_demand;Local port capacity demand ?Y$val$?!
 housing_price;Housing price ?Y$val$?!
 housing_supply;Housing supply ?Y$val$?!
 housing_demand;Housing demand ?Y$val$?!
@@ -2215,3 +2218,5 @@ refund_explanation;Ratio of desired goods and services which was actually purcha
 expected_import_price;Expected import price
 expected_export_price;Expected export price
 trade_volume_speed_multiplier;Speed mulltiplier
+short_range_trade_candidate;$text$. Approx. score: $val$. Score: $value$
+long_range_trade_candidate;$text$. Approx. Score: $val$. Score: $value$

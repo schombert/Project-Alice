@@ -115,13 +115,9 @@ constexpr float max_city_expansion_rate= 1.f / 365.f;
 constexpr float max_city_expansion_speed = 1000.f / 365.f;
 constexpr float ports_decay_speed = 0.99999f;
 
-// it uses speed and other stuff because currently we don't have merchant fleets and transportation is done by port workers instead of sailors
-float ports_efficiency(sys::state& state, dcon::nation_id n, float size) {
-	auto base_id = state.military_definitions.base_naval_unit;
-	auto& base_stats = state.world.nation_get_unit_stats(n, base_id);
-	auto speed = std::max(1.f, 10.f + base_stats.maximum_speed);
-	auto nmod = std::max(0.1f, state.world.nation_get_modifier_values(n, sys::national_mod_offsets::supply_range) + 1.0f);
-	return speed / 10.f * nmod * (1.f + size / 10000.f);
+// we have merchants fleets which properly account for speed and different ship types now, so we can put this function to well-deserved rest
+constexpr inline float ports_efficiency(sys::state& state, dcon::nation_id n, float size) {
+	return 1.f;
 }
 
 // TODO: move definitions to assets
@@ -243,7 +239,7 @@ void update_consumption(sys::state& state) {
 			/*
 			We don't want to expand faster than local labor allows us
 			*/
-			auto sat = state.world.province_get_labor_expected_probability_to_buy(pid, economy::labor_constants::construction_labor);
+			auto sat = state.world.province_get_labor_actual_probability_to_buy(pid, economy::labor_constants::construction_labor);
 			demand_scale = std::min(max_demand_scale, demand_scale * std::max(0.f, sat - 0.8f) * 5.f);
 
 			/*
@@ -402,12 +398,12 @@ void update_profit_and_refund(sys::state& state) {
 
 				auto current_max_size = state.world.province_get_advanced_province_building_max_private_size(pid, id);
 				state.world.province_set_advanced_province_building_max_private_size(
-					pid, id, std::max(500.f, current_max_size * ports_decay_speed + expansion_scale * max_port_expansion_speed)
+					pid, id, std::max(0.1f, current_max_size * ports_decay_speed + expansion_scale * max_port_expansion_speed)
 				);
 			} else {
 				auto current_max_size = state.world.province_get_advanced_province_building_max_private_size(pid, id);
 				state.world.province_set_advanced_province_building_max_private_size(
-					pid, id, std::max(500.f, current_max_size * ports_decay_speed)
+					pid, id, std::max(0.1f, current_max_size * ports_decay_speed)
 				);
 			}
 		}
@@ -581,7 +577,7 @@ void update_private_size(sys::state& state) {
 
 		province::for_each_market_province_parallel_over_market(state, [&](dcon::market_id mid, dcon::state_instance_id sid, dcon::province_id pid) {
 			auto owner = state.world.province_get_nation_from_province_ownership(pid);
-			auto cost_of_labor = state.world.province_get_labor_price(pid, def.throughput_labour_type);
+			auto cost_of_labor = state.world.province_get_labor_price(pid, economy::labor_constants::construction_labor);
 			auto material_cost_per_constructed_unit = 0.f;
 			for(size_t i = 0; i < economy::commodity_set::set_size; i++) {
 				auto cid = costs.commodity_type[i];
@@ -664,7 +660,7 @@ void update_production(sys::state& state) {
 
 			auto local_education_efficiency = ve::min(
 				1.f,
-				(state.world.province_get_advanced_province_building_private_size(pids, list::local_cities_and_towns))
+				(state.world.province_get_advanced_province_building_max_private_size(pids, list::local_cities_and_towns))
 				/ (state.world.province_get_demographics(pids, demographics::total) + 1.f)
 			);
 
