@@ -65,7 +65,7 @@ inline constexpr float subsistence_score_life = 30.0f;
 inline constexpr float subsistence_score_total = subsistence_score_life;
 
 // move to defines later
-inline constexpr float payouts_spending_multiplier = 10.f;
+inline constexpr float payouts_spending_multiplier = 0.1f;
 
 inline constexpr float investment_pool_investment_per_day = 0.25f;
 

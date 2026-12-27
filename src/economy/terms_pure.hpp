@@ -222,6 +222,17 @@ struct ite_result {
 	static constexpr bool is_term = true;
 };
 
+template <typename arg_t, typename out_type>
+struct exponent_minus_one {
+	arg_t arg;
+	static constexpr bool is_term = true;
+};
+template <typename arg_t, typename out_type>
+struct exponent_minus_one_result {
+	arg_t arg;
+	out_type data;
+	static constexpr bool is_term = true;
+};
 
 template <typename left_t, typename right_t>
 struct min {
@@ -471,6 +482,10 @@ template <typename condition_t, typename then_t, typename else_t, typename out_t
 struct switch_to_result_struct<ite<condition_t, then_t, else_t, out_type>> {
 	using type = ite_result<switch_to_result<condition_t>, switch_to_result<then_t>, switch_to_result<else_t>, out_type>;
 };
+template <typename arg_t, typename out_type>
+struct switch_to_result_struct<exponent_minus_one<arg_t, out_type>> {
+	using type = exponent_minus_one_result<switch_to_result<arg_t>, out_type>;
+};
 template<typename left_t, typename right_t>
 struct switch_to_result_struct<addition<left_t, right_t>> {
 	using type = addition_result<switch_to_result<left_t>, switch_to_result<right_t>>;
@@ -674,4 +689,19 @@ term::ite<term::ensure_wrapper_t<condition_t>, term::ensure_wrapper_t<left_t>, t
 	auto right = term::ensure_wrapper(Right);
 	return { term::ensure_wrapper(Condition), left,  right };
 }
+
+template <typename arg_t, typename out_t>  requires ((is_term<arg_t>) && (!is_term<out_t>))
+term::exponent_minus_one<term::ensure_wrapper_t<arg_t>, out_t> exponent_minus_one(arg_t arg) {
+	return { term::ensure_wrapper(arg) };
+}
+
+/*
+Truncated tailor series.
+x \in [-1, 1]
+*/
+template<typename VALUE>
+VALUE exp_minus_one(VALUE x) {
+	return (1.f + (1.f / 2.f + 1.f / 6.f * x) * x) * x;
+}
+
 }

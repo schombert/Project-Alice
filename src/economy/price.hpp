@@ -1,19 +1,10 @@
 #pragma once
 #include "adaptive_ve.hpp"
+#include "terms_pure.hpp"
 
 namespace economy {
 namespace price_properties {
-
 namespace common {
-
-/*
-Truncated tailor series.
-x \in [-1, 1]
-*/
-template<typename VALUE>
-VALUE exp_minus_one(VALUE x) {
-	return (1.f + (1.f / 2.f + 1.f / 6.f * x) * x) * x;
-}
 
 template<typename VALUE, float min_price, float speed_multiplier, float additive_smoothing>
 VALUE change(VALUE current_price, VALUE supply, VALUE demand) {
@@ -46,7 +37,7 @@ VALUE change(VALUE current_price, VALUE supply, VALUE demand) {
 	return relative_price_change * (current_price + speed_multiplier);
 	*/
 
-	auto delta = exp_minus_one(probability_to_sell - probability_to_buy);
+	auto delta = adaptive_ve::exp_minus_one(probability_to_sell - probability_to_buy);
 	return current_price * delta * speed_multiplier;
 }
 }

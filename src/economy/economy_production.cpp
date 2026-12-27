@@ -279,7 +279,7 @@ ve_inputs_data get_inputs_data(sys::state const& state, M markets, SET const& in
 		if(!cid) break;
 		auto amount = inputs.commodity_amounts[j];
 		auto price = state.world.market_get_price(markets, cid);
-		auto confidence = ve::max(0.01f, state.world.market_get_price_confidence(markets, cid));
+		auto confidence = ve::max(0.75f, state.world.market_get_price_confidence(markets, cid));
 		auto sell_probs = state.world.market_get_actual_probability_to_buy(markets, cid);
 		auto sell_probs_expected = state.world.market_get_expected_probability_to_buy(markets, cid);
 		input_total = input_total + amount * price;
@@ -2159,8 +2159,7 @@ void update_employment(sys::state& state, bool ignore_reality, float presim_empl
 			auto priority = state.world.nation_get_production_directive(n, production_directives::to_key(state, cid));
 			auto priority_local = state.world.state_instance_get_production_directive(state_instance, production_directives::to_key(state, cid));
 			auto subsidy = (priority_local || priority ? state.world.nation_get_subsidy_token_price(n) / base : 0.f) ;
-			auto confidence = state.world.market_get_price_confidence(market, cid);
-			return state.world.market_get_price(market, cid) * confidence + subsidy;
+			return state.world.market_get_price(market, cid) + subsidy;
 		}, state.world.province_get_nation_from_province_ownership(pid), sid, mid, output, base_output);
 
 		auto supply = ve::apply([&](dcon::market_id market, dcon::commodity_id cid) {
@@ -2367,8 +2366,7 @@ void update_employment(sys::state& state, bool ignore_reality, float presim_empl
 				auto priority_local = state.world.state_instance_get_production_directive(local_states, production_directives::to_key(state, cid));
 				auto subsidy = ve::select(priority_local || priority, state.world.nation_get_subsidy_token_price(nations), 0.f) / base_output;
 
-				auto price_confidence = state.world.market_get_price_confidence(markets, cid);
-				auto expected_price = ve_price(state, markets, cid) * price_confidence + subsidy;
+				auto expected_price = ve_price(state, markets, cid) + subsidy;
 				auto supply = state.world.market_get_aggregated_supply_history(markets, cid);
 				auto demand = state.world.market_get_aggregated_demand_history(markets, cid);
 

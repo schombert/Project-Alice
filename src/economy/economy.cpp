@@ -5828,7 +5828,7 @@ void daily_update(sys::state& state, bool presimulation, float presimulation_sta
 			if(presimulation) {
 				base_confidence_increase = 1.f / 365.f * 3.f;
 			}
-			auto next_confidence = ve::max(ve::fp_vector{0.0001f}, ve::min(ve::fp_vector{ 1.f }, current_confidence * ve::min(price_ratio, 1.f / price_ratio) + base_confidence_increase));
+			auto next_confidence = ve::max(ve::fp_vector{0.0001f}, ve::min(ve::fp_vector{ 1.f }, current_confidence * ve::min(price_ratio, 1.f) + base_confidence_increase));
 #ifndef NDEBUG
 			ve::apply([&](auto value) { assert(std::isfinite(value)); }, next_confidence);
 #endif

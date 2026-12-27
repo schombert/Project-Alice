@@ -2223,3 +2223,4 @@ long_range_trade_candidate;?Y$text$?W. Approx. Score: ?Y$val$?W. Score: ?Y$value
 civilian_port_expansion_rate;Target port expansion rate: ?Y$val$?W
 city_size;City size: ?Y$val$?W
 city_expansion_rate;Target city expansion rate: ?Y$val$?W
+term_exponent_minus_one;Exponent reduced by ?Y1?W

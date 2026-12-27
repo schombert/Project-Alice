@@ -51,6 +51,11 @@ ite_result<switch_to_result<condition_t>, switch_to_result<then_t>, switch_to_re
 	}
 }
 
+template <typename replacement, typename arg_t, typename out_type>
+exponent_minus_one_result<switch_to_result<arg_t>, out_type> compute(sys::state const& state, replacement replace_with, exponent_minus_one<arg_t, out_type>& node) {
+	auto arg = compute(state, replace_with, node.arg);
+	return { arg, adaptive_ve::exp_minus_one(arg.data) };
+}
 
 template <typename replacement, typename left_t, typename right_t>
 BEq_result<switch_to_result<left_t>, switch_to_result<right_t>> compute(sys::state const& state, replacement replace_with, BEq<left_t, right_t>& node) {
@@ -211,6 +216,12 @@ float compute_derivative(sys::state const& state, axis_t axis, ite_result<condit
 		return compute_derivative(state, axis, node.right);
 	}
 }
+
+template <typename axis_t, typename arg_t, typename out_type>
+float compute_derivative(sys::state const& state, axis_t axis, exponent_minus_one_result<arg_t, out_type>& node) {
+	return compute_derivative(state, axis, node.arg) * (node.data + 1.f);
+}
+
 template <typename axis_t, typename left_t, typename right_t>
 float compute_derivative(sys::state const& state, axis_t axis, BEq_result<left_t, right_t>& node) {
 	static_assert(false);
@@ -695,6 +706,14 @@ void evaluate_string(sys::state& state, text::layout_base& dest, text::layout_bo
 	} else {
 		evaluate_string(state, dest, box, indent, assoc, calculation.right);
 	}
+}
+
+template <typename arg_t, typename out_type>
+void evaluate_string(sys::state& state, text::layout_base& dest, text::layout_box& box, std::string indent, bool assoc, exponent_minus_one_result<arg_t, out_type>& calculation) {
+	text::add_to_layout_box(state, dest, box, indent + "-" + text::produce_simple_string(state, "term_exponent_minus_one") + ": ");
+	text::add_to_layout_box(state, dest, box, text::format_float(calculation.data), text::text_color::gold);
+	text::add_line_break_to_layout_box(state, dest, box);
+	evaluate_string(state, dest, box, indent + "|\t\t", false, calculation.left);
 }
 
 template <typename left_t>
