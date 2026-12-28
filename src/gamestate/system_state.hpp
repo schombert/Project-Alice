@@ -159,6 +159,10 @@ struct user_settings_s {
 		message_response::standard_popup,//bankruptcy = 100,
 		message_response::standard_popup,//entered_automatic_alliance = 101,
 		message_response::standard_log,//chat_message = 102,
+		message_response::ignore,//free_trade_agreement_accepted_by_nation = 103,
+		message_response::standard_popup,//free_trade_agreement_accepted_on_nation = 104,
+		message_response::ignore,//free_trade_agreement_declined_by_nation = 105,
+		message_response::standard_popup,//free_trade_agreement_declined_on_nation = 106,
 	};
 	uint8_t interesting_message_settings[int32_t(sys::message_setting_type::count)] = {
 		message_response::standard_log,//revolt = 0,
@@ -264,6 +268,10 @@ struct user_settings_s {
 		message_response::standard_popup,//bankruptcy = 100,
 		message_response::ignore,//entered_automatic_alliance = 101,
 		message_response::standard_log,//chat_message = 102,
+		message_response::ignore,//free_trade_agreement_accepted_by_nation = 103,
+		message_response::ignore,//free_trade_agreement_accepted_on_nation = 104,
+		message_response::ignore,//free_trade_agreement_declined_by_nation = 105,
+		message_response::ignore,//free_trade_agreement_declined_on_nation = 106,
 	};
 	uint8_t other_message_settings[int32_t(sys::message_setting_type::count)] = {
 		message_response::ignore,//revolt = 0,
@@ -369,6 +377,10 @@ struct user_settings_s {
 		message_response::standard_popup,//bankruptcy = 100,
 		message_response::ignore,//entered_automatic_alliance = 101,
 		message_response::standard_log,//chat_message = 102,
+		message_response::ignore,//free_trade_agreement_accepted_by_nation = 103,
+		message_response::ignore,//free_trade_agreement_accepted_on_nation = 104,
+		message_response::ignore,//free_trade_agreement_declined_by_nation = 105,
+		message_response::ignore,//free_trade_agreement_declined_on_nation = 106,
 	};
 	bool fow_enabled = false;
 	map_label_mode map_label = map_label_mode::quadratic;

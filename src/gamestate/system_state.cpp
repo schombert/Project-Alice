@@ -749,6 +749,7 @@ void state::render() { // called to render the frame may (and should) delay retu
 					case message_base_type::crisis_resolution_declined:
 					case message_base_type::mil_access_declined:
 					case message_base_type::peace_rejected:
+					case message_base_type::free_trade_agreement_declined:
 						sound::play_effect(*this, sound::get_decline_sound(*this), user_settings.effects_volume * user_settings.master_volume);
 						break;
 					case message_base_type::alliance_starts:
@@ -756,6 +757,7 @@ void state::render() { // called to render the frame may (and should) delay retu
 					case message_base_type::crisis_join_offer_accepted:
 					case message_base_type::crisis_resolution_accepted:
 					case message_base_type::mil_access_start:
+					case message_base_type::free_trade_agreement_accepted:
 						sound::play_effect(*this, sound::get_accept_sound(*this), user_settings.effects_volume * user_settings.master_volume);
 						break;
 					case message_base_type::chat_message:

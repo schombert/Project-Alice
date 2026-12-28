@@ -327,6 +327,10 @@ enum class message_setting_type : uint8_t {
 	bankruptcy = 100,
 	entered_automatic_alliance = 101,
 	chat_message = 102,
+	free_trade_agreement_accepted_by_nation = 103, // added
+	free_trade_agreement_accepted_on_nation = 104, // added
+	free_trade_agreement_declined_by_nation = 105, // added
+	free_trade_agreement_declined_on_nation = 106, // added
 	count = 128
 };
 
@@ -405,7 +409,9 @@ enum class message_base_type : uint8_t {
 	bankruptcy = 71,
 	entered_automatic_alliance = 72,
 	chat_message = 73,
-	count = 74
+	free_trade_agreement_accepted = 74, // added
+	free_trade_agreement_declined = 75, // added
+	count = 76
 };
 
 struct msg_setting_entry {
@@ -528,6 +534,12 @@ constexpr inline msg_setting_entry message_setting_map[size_t(message_base_type:
 	msg_setting_entry{ message_setting_type::bankruptcy,			message_setting_type::count,				message_setting_type::count }, // bankruptcy = 71,
 	msg_setting_entry{ message_setting_type::entered_automatic_alliance, message_setting_type::count, message_setting_type::count },//entered_automatic_alliance = 72,
 	msg_setting_entry{ message_setting_type::chat_message, message_setting_type::count, message_setting_type::count },//chat_message = 73,
+	msg_setting_entry{ message_setting_type::free_trade_agreement_accepted_by_nation,
+																	message_setting_type::free_trade_agreement_accepted_on_nation,
+																												message_setting_type::count}, //free_trade_agreement_accepted = 74, // added
+	msg_setting_entry{ message_setting_type::free_trade_agreement_declined_by_nation,
+																	message_setting_type::free_trade_agreement_declined_on_nation,
+																												message_setting_type::count}, //free_trade_agreement_declined = 75, // added
 };
 
 namespace  message_response {

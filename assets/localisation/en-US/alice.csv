@@ -1442,6 +1442,9 @@ free_trade_explain_8;We have at least $x$ diplomatic points
 free_trade_explain_9;The target AI is not our rival
 free_trade_explain_10;We are not the target AI's rival
 free_trade_explain_11;The target AI accepts the trade agreement
+free_trade_status_inactive;We have no active trade agreement with $target$
+free_trade_status_until;Trade agreement in effect until ?Y$date$?!
+free_trade_status_pending;Trade agreement offer is awaiting $target$'s response
 issue_embargo;Issue Embargo
 lift_embargo;Lift Embargo
 embargo_desc;Embargo blocks all trade between our market and the target nation's market (including their subjects and spheres of influence). Embargoes are applied automatically to enemies during war. Issuing an embargo costs diplomatic points; lifting it is free.
@@ -1452,3 +1455,7 @@ embargo_explain_4;We are not in a sphere of influence
 embargo_explain_5;The target is not in our sphere of influence
 embargo_explain_6;We are at peace with them
 embargo_explain_7;We have at least $x$ diplomatic points
+embargo_explain_lift_free;Lifting an embargo is free
+embargo_status_active;We are currently embargoing $target$
+embargo_status_inactive;We are not embargoing $target$
+embargo_status_they_active;$target$ is currently embargoing us

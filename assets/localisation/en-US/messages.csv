@@ -82,6 +82,10 @@ msg_access_canceled_a_title;Access Revoked
 msg_access_canceled_a_1;$x$ has revoked military access from $y$.
 msg_access_canceled_b_title;Access Canceled
 msg_access_canceled_b_1;$x$ no longer requires military access to $y$.
+msg_free_trade_accepted_title;Trade Agreement Accepted
+msg_free_trade_accepted_1;$x$ has accepted $y$'s offer of a trade agreement.
+msg_free_trade_declined_title;Trade Agreement Refused
+msg_free_trade_declined_1;$x$ has refused $y$'s offer of a trade agreement.
 msg_wsub_start_title;War Subsidies Start
 msg_wsub_start_1;$x$ has begun subsidizing $y$'s current wars.
 msg_wsub_end_title;War Subsidies End
@@ -344,3 +348,7 @@ amsg_navy_built;The nation built a navy
 amsg_bankruptcy;Nation goes bankrupt
 amsg_entered_automatic_alliance;The nation is automatically allied by another
 amsg_chat_message;The nation sent a message in chat
+amsg_free_trade_agreement_accepted_by_nation;The nation accepts a trade agreement offer
+amsg_free_trade_agreement_accepted_on_nation;A trade agreement offer from this nation is accepted
+amsg_free_trade_agreement_declined_by_nation;The nation declines a trade agreement offer
+amsg_free_trade_agreement_declined_on_nation;A trade agreement offer from this nation is declined

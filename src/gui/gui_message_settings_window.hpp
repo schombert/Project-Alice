@@ -111,6 +111,10 @@ inline std::string get_setting_text_key(int32_t type) {
 		"amsg_bankruptcy", //bankruptcy
 		"amsg_entered_automatic_alliance",//entered_automatic_alliance
 		"amsg_chat_message",//chat_message
+		"amsg_free_trade_agreement_accepted_by_nation",//free_trade_agreement_accepted_by_nation
+		"amsg_free_trade_agreement_accepted_on_nation",//free_trade_agreement_accepted_on_nation
+		"amsg_free_trade_agreement_declined_by_nation",//free_trade_agreement_declined_by_nation
+		"amsg_free_trade_agreement_declined_on_nation",//free_trade_agreement_declined_on_nation
 	};
 	return std::string{key_str[type]};
 }
@@ -274,7 +278,7 @@ protected:
 public:
 	void on_update(sys::state& state) noexcept override {
 		row_contents.clear();
-		for(uint32_t i = 0; i <= 102; ++i)
+		for(uint32_t i = 0; i <= 106; ++i)
 			row_contents.push_back(i);
 		update(state);
 	}

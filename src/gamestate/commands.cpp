@@ -6938,22 +6938,24 @@ void execute_ask_free_trade_agreement(sys::state& state, dcon::nation_id asker, 
 bool can_embargo(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
 	if(!asker || !target || asker == target)
 		return false;
+	auto existing_emb = state.world.get_unilateral_relationship_by_unilateral_pair(target, asker);
+	bool has_emb = existing_emb && state.world.unilateral_relationship_get_embargo(existing_emb);
+	if(has_emb) {
+		// lifting an embargo is always allowed and free
+		return true;
+	}
 	if(state.world.nation_get_is_player_controlled(asker) && state.world.nation_get_diplomatic_points(asker) < state.defines.askmilaccess_diplomatic_cost)
 		return false;
 	auto ol = state.world.nation_get_overlord_as_subject(asker);
 	auto ol2 = state.world.nation_get_overlord_as_subject(target);
 	if(state.world.overlord_get_ruler(ol) || state.world.overlord_get_ruler(ol2))
 		return false;
-	auto existing_emb = state.world.get_unilateral_relationship_by_unilateral_pair(target, asker);
-	bool has_emb = existing_emb && state.world.unilateral_relationship_get_embargo(existing_emb);
-	if(!has_emb) {
-		auto asker_sphere = state.world.nation_get_in_sphere_of(asker);
-		auto target_sphere = state.world.nation_get_in_sphere_of(target);
-		if(target_sphere && target_sphere == asker)
-			return false;
-		if(asker_sphere)
-			return false;
-	}
+	auto asker_sphere = state.world.nation_get_in_sphere_of(asker);
+	auto target_sphere = state.world.nation_get_in_sphere_of(target);
+	if(target_sphere && target_sphere == asker)
+		return false;
+	if(asker_sphere)
+		return false;
 	auto rel_1 = state.world.get_unilateral_relationship_by_unilateral_pair(target, asker);
 	auto rel_2 = state.world.get_unilateral_relationship_by_unilateral_pair(asker, target);
 	if(rel_1 && state.current_date < state.world.unilateral_relationship_get_no_tariffs_until(rel_1))
@@ -6975,17 +6977,18 @@ void embargo(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
 void execute_embargo(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
 	if(!can_embargo(state, asker, target))
 		return;
-	if(state.world.nation_get_is_player_controlled(asker)) {
-		auto& current_diplo = state.world.nation_get_diplomatic_points(asker);
-		state.world.nation_set_diplomatic_points(asker, current_diplo - state.defines.askmilaccess_diplomatic_cost);
-	}
 	auto rel = state.world.get_unilateral_relationship_by_unilateral_pair(target, asker);
 	if(!rel) {
 		rel = state.world.force_create_unilateral_relationship(target, asker);
 	}
 	if(state.world.unilateral_relationship_get_embargo(rel)) {
+		// lifting an embargo is free
 		state.world.unilateral_relationship_set_embargo(rel, false);
 	} else {
+		if(state.world.nation_get_is_player_controlled(asker)) {
+			auto& current_diplo = state.world.nation_get_diplomatic_points(asker);
+			state.world.nation_set_diplomatic_points(asker, current_diplo - state.defines.askmilaccess_diplomatic_cost);
+		}
 		state.world.unilateral_relationship_set_embargo(rel, true);
 	}
 }

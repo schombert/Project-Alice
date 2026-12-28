@@ -1048,7 +1048,7 @@ alice_rf_demands_enforced_trigger;Rebelianci będą egzekwować swoje żądania 
 alice_rf_demands_enforced_effect;Gdy rebelianci wyegzekwują swoje żądania, zastosują następujący efekt:
 alice_rf_siege_won_trigger;Jeśli buntownik wygra oblężenie, sprawdzane są następujące elementy, na przykład w Twojej stolicy $x$:
 alice_rf_siege_won_effect;A jeśli wszystko powyższe było prawdą, obowiązują następujące efekty, na przykład w Twoim kapitale $x$:
-may_month_name;Móc
+may_month_name;maja
 alice_ca_cant_influence;Obecnie nie jesteśmy w stanie zwiększyć ani zmniejszyć opinii innych narodów
 alice_gp_status_regain_expiration;Jeśli nie osiągniemy rangi ?Y$x$?W lub wyższej, utracimy status ?Ywielka moc?W do dnia ?Y$data?W!
 alice_mil_decay_description;Naturalny rozkład ?G-$x$
@@ -1349,6 +1349,9 @@ free_trade_explain_8;Mamy co najmniej $x$ punktów dyplomatycznych
 free_trade_explain_9;Docelowe AI nie jest naszym rywalem
 free_trade_explain_10;Nie jesteśmy rywalem docelowego AI
 free_trade_explain_11;Docelowe AI zgadza się na umowę handlową
+free_trade_status_inactive;Nie mamy aktywnej umowy handlowej z $target$
+free_trade_status_until;Umowa handlowa obowiązuje do ?Y$date$?!
+free_trade_status_pending;Oferta umowy handlowej oczekuje na odpowiedź $target$
 issue_embargo;Nałóż embargo
 lift_embargo;Znieś embargo
 embargo_desc;Embargo blokuje cały handel między naszym rynkiem a rynkiem państwa docelowego (wraz z jego poddanymi i strefami wpływów). Embargo jest automatycznie nakładane na wrogów podczas wojny. Nałożenie embarga kosztuje punkty dyplomatyczne, zniesienie jest darmowe.
@@ -1359,3 +1362,15 @@ embargo_explain_4;Nie jesteśmy w strefie wpływów
 embargo_explain_5;Cel nie jest w naszej strefie wpływów
 embargo_explain_6;Jesteśmy z nimi w pokoju
 embargo_explain_7;Mamy co najmniej $x$ punktów dyplomatycznych
+embargo_explain_lift_free;Zniesienie embarga jest darmowe
+embargo_status_active;Aktualnie nałożyliśmy embargo na $target$
+embargo_status_inactive;Nie nałożyliśmy embarga na $target$
+embargo_status_they_active;$target$ nałożył na nas embargo
+msg_free_trade_accepted_title;Umowa handlowa przyjęta
+msg_free_trade_accepted_1;$x$ przyjął ofertę umowy handlowej od $y$.
+msg_free_trade_declined_title;Umowa handlowa odrzucona
+msg_free_trade_declined_1;$x$ odrzucił ofertę umowy handlowej od $y$.
+amsg_free_trade_agreement_accepted_by_nation;Państwo przyjmuje ofertę umowy handlowej
+amsg_free_trade_agreement_accepted_on_nation;Oferta umowy handlowej od tego państwa zostaje przyjęta
+amsg_free_trade_agreement_declined_by_nation;Państwo odrzuca ofertę umowy handlowej
+amsg_free_trade_agreement_declined_on_nation;Oferta umowy handlowej od tego państwa zostaje odrzucona

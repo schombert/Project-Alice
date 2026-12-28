@@ -131,6 +131,14 @@ void decline(sys::state& state, message const& m) {
 	case type::state_transfer:
 		break;
 	case type::free_trade_agreement:
+		notification::post(state, notification::message{
+			[from = m.from, to = m.to](sys::state& state, text::layout_base& contents) {
+				text::add_line(state, contents, "msg_free_trade_declined_1", text::variable_type::x, to, text::variable_type::y, from);
+			},
+			"msg_free_trade_declined_title",
+			m.to, m.from, dcon::nation_id{},
+			sys::message_base_type::free_trade_agreement_declined
+		});
 		break;
 	}
 }
@@ -440,6 +448,14 @@ void accept(sys::state& state, message const& m) {
 		if(!rel_2)
 			rel_2 = state.world.force_create_unilateral_relationship(m.from, m.to);
 		state.world.unilateral_relationship_set_no_tariffs_until(rel_2, until);
+		notification::post(state, notification::message{
+			[from = m.from, to = m.to](sys::state& state, text::layout_base& contents) {
+				text::add_line(state, contents, "msg_free_trade_accepted_1", text::variable_type::x, to, text::variable_type::y, from);
+			},
+			"msg_free_trade_accepted_title",
+			m.to, m.from, dcon::nation_id{},
+			sys::message_base_type::free_trade_agreement_accepted
+		});
 		break;
 	}
 	}
