@@ -107,7 +107,7 @@ auto need_weight_change(
 	return
 		10.f * adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), 2.f * availability * availability - 1.f)
 		+ cost_life / total_cost
-		- price * base_amount / (cost_life * 10'000.f)
+		- price * base_amount / (cost_life)
 		- 1.5f * total_count * base_amount * price / total_cost;
 }
 

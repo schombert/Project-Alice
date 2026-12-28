@@ -342,7 +342,7 @@ void rebalance_needs_weights(sys::state& state) {
 			local_cost_luxury = local_cost_luxury + base_luxury * price;
 		});
 
-		local_cost_reasonable = ve::min(local_base_wage * 20.f, local_cost_reasonable);
+		local_cost_reasonable = ve::min(local_base_wage * 20.f, local_base_wage + local_cost_reasonable);
 
 		state.world.for_each_commodity([&](dcon::commodity_id c) {
 			auto price = state.world.market_get_price(market, c);
