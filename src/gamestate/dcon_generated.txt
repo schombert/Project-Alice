@@ -2012,6 +2012,12 @@ relationship{
 		index_storage{array}
 		multiple{2}
 	}
+	link{
+        object{ province }
+        name{ blocking_prov }
+        type{ many }{optional}
+        index_storage{ array }
+    }
 	
 	composite_key{
 		name{province_pair}
@@ -2027,11 +2033,6 @@ relationship{
 		name{ distance_km }
 		type{ float }
 		
-	}
-	property{
-		name{ canal_or_blockade_province }
-		type{ dcon::province_id }
-		tag{ save }
 	}
 	property{
 		name{ used_supply_throughput }
@@ -2332,6 +2333,11 @@ object {
 		tag{ save }
 	}
 	property{
+        name{ days_low_supply }
+        type{ uint8_t }
+        tag{ save }
+    }
+	property{
 		name{ experience }
 		type{ float }
 		tag{ save }
@@ -2509,8 +2515,8 @@ object {
 		tag{ save }
 	}
 	property{
-		name{ months_outside_naval_range }
-		type{ uint8_t }
+		name{ outside_naval_range_since }
+		type{ sys::date }
 		tag{ save }
 	}
 	property{
@@ -3983,6 +3989,7 @@ object {
 	storage_type{ erasable }
 	size{ 2000 }
 	tag{ save }
+	tag { keep_after_state_reload }
 	tag{ mp_data }
 
 	property{
@@ -4575,6 +4582,7 @@ object {
 	property{
 		name{ is_player_controlled }
 		type{ bitfield }
+		tag { keep_after_state_reload }
 		tag { mp_data }
 	}
 	property{
@@ -4785,7 +4793,12 @@ object {
 		name{ is_in_common_war_with }
 		type{ array{nation_id}{bitfield} }
 	}
-
+    property {
+        name{ uint32_buffer_1 }
+        type{ uint32_t }
+        tag{ keep_after_state_reload }
+        tag { mp_checksum_excluded }
+    }
 	property {
 		name{ commodity_float_buffer_1 } 
 		type{ array{commodity_id}{float} }

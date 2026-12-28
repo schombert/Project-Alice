@@ -1,5 +1,6 @@
 #pragma once
 
+#include "commands.hpp"
 #include "gui_element_types.hpp"
 #include "gui_chat_window.hpp"
 #include "serialization.hpp"
@@ -684,6 +685,29 @@ public:
 
 };
 
+class preview_button : public button_element_base {
+public:
+	void button_action(sys::state& state) noexcept override {
+		if(command::can_notify_preview_game(state, state.local_player_nation)) {
+			command::notify_preview_game(state);
+		}
+
+	}
+	void on_update(sys::state& state) noexcept override {
+		disabled = !command::can_notify_preview_game(state, state.local_player_nation);
+	}
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::variable_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		text::add_line(state, contents, "alice_preview_btn_tooltip");
+		if (state.network_mode != sys::network_mode_type::single_player) {
+			text::add_line(state, contents, "alice_preview_btn_no_mp_tooltip");
+		}
+	}
+
+};
+
 class multiplayer_status_text : public color_text_element {
 public:
 	void on_update(sys::state& state) noexcept override {
@@ -892,10 +916,12 @@ public:
 			return make_element_by_type<invisible_element>(state, id);
 		} else if(name == "observer_button") {
 			return make_element_by_type<observer_button>(state, id);
-
 		} else if(name == "gamerules_button") {
 			return make_element_by_type< gamerules_button>(state, id);
+		} else if(name == "preview_button") {
+			return make_element_by_type<preview_button>(state, id);
 		}
+
 		return nullptr;
 	}
 

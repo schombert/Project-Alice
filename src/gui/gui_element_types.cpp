@@ -2846,13 +2846,15 @@ void color_text_element::render(sys::state& state, int32_t x, int32_t y) noexcep
 void multiline_text_element_base::on_create(sys::state& state) noexcept {
 	if(base_data.get_element_type() == element_type::text) {
 		black_text = text::is_black_from_font_id(base_data.data.text.font_handle);
-		line_height = state.font_collection.line_height(state, base_data.data.text.font_handle);
-		visible_lines = base_data.size.y / std::max<int32_t>(int32_t(line_height), 1);
+		multiline_text_element_base::on_reset_text(state);
 	}
 }
 
 void multiline_text_element_base::on_reset_text(sys::state& state) noexcept {
-
+	if(base_data.get_element_type() == element_type::text) {
+		line_height = std::ceil(state.font_collection.line_height(state, base_data.data.text.font_handle));
+		visible_lines = base_data.size.y / std::max<int32_t>(int32_t(line_height), 1);
+	}
 }
 
 void multiline_text_element_base::render(sys::state& state, int32_t x, int32_t y) noexcept {

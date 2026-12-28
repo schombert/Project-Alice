@@ -1111,14 +1111,15 @@ void make_decision(std::string_view name, token_generator& gen, error_handler& e
 
 	if(!context.state.world.decision_get_image(new_decision)) {
 		std::string file_name = simple_fs::remove_double_backslashes(std::string("gfx\\pictures\\decisions\\") + [&]() {
-			if(peek_file(decisions, simple_fs::utf8_to_native(name) + NATIVE(".dds"))) {
-				return std::string(name) + ".tga";
-			} else if(peek_file(decisions, simple_fs::utf8_to_native(name) + NATIVE(".tga"))) {
-				return std::string(name) + ".tga";
-			} else if(peek_file(decisions, simple_fs::utf8_to_native(name) + NATIVE(".png"))) {
-				return std::string(name) + ".tga";
+			native_string native_name = simple_fs::utf8_to_native(name);
+			if(auto file = peek_file(decisions, native_name + NATIVE(".dds")); file) {
+				return simple_fs::native_to_utf8( get_file_name(*file));
+			} else if(file = peek_file(decisions, native_name + NATIVE(".tga")); file) {
+				return simple_fs::native_to_utf8( get_file_name(*file));
+			} else if(file = peek_file(decisions, native_name + NATIVE(".png")); file) {
+				return simple_fs::native_to_utf8( get_file_name(*file));
 			} else {
-				return std::string("noimage.tga");
+				return std::string("noimage.dds");
 			}
 		}());
 		if(auto it = context.gfx_context.map_of_names.find(file_name); it != context.gfx_context.map_of_names.end()) {

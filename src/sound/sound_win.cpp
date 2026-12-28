@@ -180,7 +180,7 @@ void sound_impl::play_next_track(sys::state& ws) {
 }
 void sound_impl::play_previous_track(sys::state& ws) {
 	if(music_list.size() > 0) {
-		int32_t result = int32_t((last_music - 1) % music_list.size());
+		int32_t result = last_music > 0 ? last_music - 1 : int32_t(music_list.size()) - 1;
 		play_music(result, ws.user_settings.master_volume * ws.user_settings.music_volume);
 	}
 }
@@ -382,7 +382,7 @@ void initialize_sound_system(sys::state& state) {
 		{ &state.sound_ptr->pause_sound, NATIVE("NU_Pause.wav") },
 		{ &state.sound_ptr->unpause_sound, NATIVE("NU_Unpause.wav") },
 		{ &state.sound_ptr->enemycapitulated, NATIVE("enemycapitulated.wav") },
-		{ &state.sound_ptr->wecapitulated, NATIVE("wecapitulated.wav") },
+		{ &state.sound_ptr->wecapitulated, NATIVE("wecapitulated.mp3") },
 		{ &state.sound_ptr->province_select_sounds[0], NATIVE("NU_ProvSelect1.wav") },
 		{ &state.sound_ptr->province_select_sounds[1], NATIVE("NU_ProvSelect2.wav") },
 		{ &state.sound_ptr->province_select_sounds[2], NATIVE("NU_ProvSelect3.wav") },

@@ -7,6 +7,9 @@
 #include <string>
 #include <economy_stats.hpp>
 
+#include "commands.hpp"
+#include "economy_stats.hpp"
+
 namespace headless {
 
 inline std::string ymd_str(sys::year_month_day d) {

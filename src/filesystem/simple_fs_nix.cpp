@@ -20,7 +20,7 @@ char to_lowercase(unsigned char c) {
 std::optional<unopened_file> find_file_caseless(const directory& dir, native_string_view file_name) {
 	native_string file_name_str = native_string{ file_name };
 	std::transform(file_name_str.cbegin(), file_name_str.cend(), file_name_str.begin(), to_lowercase);
-	for(auto file : list_files(dir, NATIVE("\0"))) {
+	for(auto& file : list_files(dir, NATIVE("\0"))) {
 		std::string other_filename = get_file_name(file);
 		std::transform(other_filename.cbegin(), other_filename.cend(), other_filename.begin(), to_lowercase);
 		if(file_name_str == other_filename) {
@@ -137,6 +137,32 @@ std::optional<file> open_file(unopened_file const& f) {
 void reset(file_system& fs) {
 	fs.ordered_roots.clear();
 	fs.ignored_paths.clear();
+	for (auto& map : fs.indexed_directories) {
+		map = {};
+	}
+}
+void index_hot_directories(file_system& fs)
+{
+	// index decision and event pictures so it doesn't take forever to load the 10 morbillion event/decisions in gfm by iterating over the entire picture directory on each event/decision
+	auto root = get_root(fs);
+	auto gfx = open_directory(root, NATIVE("gfx"));
+	auto pictures = open_directory(gfx, NATIVE("pictures"));
+	auto events = open_directory(pictures, NATIVE("events"));
+
+	auto& event_picture_file_index = fs.indexed_directories[uint8_t(indexed_directory_type::event_pictures)];
+	auto& decision_picture_file_index = fs.indexed_directories[uint8_t(indexed_directory_type::decision_pictures)];
+	// using "insert" so that it only inserts the FIRST element, later files with the same lowercase name are dropped
+	for (auto& file_n_root : list_files_w_root(events, "")) {
+		auto lowercase_name = get_file_name(file_n_root.first);
+		std::transform(lowercase_name.cbegin(), lowercase_name.cend(), lowercase_name.begin(), to_lowercase);
+		event_picture_file_index.insert({lowercase_name, file_n_root});
+	}
+	auto decisions = open_directory(pictures, NATIVE("decisions"));
+	for (auto& file_n_root : list_files_w_root(decisions, "")) {
+		auto lowercase_name = get_file_name(file_n_root.first);
+		std::transform(lowercase_name.cbegin(), lowercase_name.cend(), lowercase_name.begin(), to_lowercase);
+		decision_picture_file_index.insert({lowercase_name, file_n_root});
+	}
 }
 
 void add_root(file_system& fs, native_string_view root_path) {
@@ -193,7 +219,7 @@ void restore_state(file_system& fs, native_string_view data) {
 		auto end = break_position;
 		while(position < end) {
 			auto next_semicolon = std::find(position, end, NATIVE(';'));
-			fs.ordered_roots.emplace_back(position, next_semicolon);
+			add_root(fs, native_string(position, next_semicolon));
 			position = next_semicolon + 1;
 		}
 	}
@@ -207,6 +233,8 @@ void restore_state(file_system& fs, native_string_view data) {
 			position = next_semicolon + 1;
 		}
 	}
+	// Index important directories to make it not slow to find files by caseless match
+	index_hot_directories(fs);
 }
 
 namespace impl {
@@ -218,6 +246,52 @@ bool contains_non_ascii(native_char const* str) {
 	return false;
 }
 } // namespace impl
+std::vector<std::pair<unopened_file, native_string>> list_files_w_root(directory const& dir, native_char const* extension) {
+	std::vector<std::pair<unopened_file, native_string>> accumulated_results;
+	assert(dir.parent_system);
+	for(size_t i = dir.parent_system->ordered_roots.size(); i-- > 0;) {
+		auto const appended_path = dir.parent_system->ordered_roots[i] + dir.relative_path;
+		if(simple_fs::is_ignored_path(*dir.parent_system, appended_path + NATIVE("/"))) {
+			continue;
+		}
+
+		DIR* d = opendir(appended_path.c_str());
+		if(d) {
+			struct dirent* dir_ent = nullptr;
+			while((dir_ent = readdir(d)) != nullptr) {
+				// Check if it's a file. Not POSIX standard but included in Linux
+				if(dir_ent->d_type != DT_REG)
+					continue;
+
+				// Check if the file is of the right extension
+				if(extension && extension[0] != 0) {
+					char* dot = strrchr(dir_ent->d_name, '.');
+					if(!dot || dot == dir_ent->d_name)
+						continue;
+					if(strcmp(dot, extension))
+						continue;
+				}
+
+				if(impl::contains_non_ascii(dir_ent->d_name))
+					continue;
+
+				auto search_result = std::find_if(accumulated_results.begin(), accumulated_results.end(),
+						[n = dir_ent->d_name](const std::pair<unopened_file, native_string>& f) { return f.first.file_name.compare(n) == 0; });
+				if(search_result == accumulated_results.end()) {
+					accumulated_results.emplace_back(unopened_file{dir.parent_system->ordered_roots[i] + dir.relative_path + NATIVE("/") + dir_ent->d_name, dir_ent->d_name}, dir.parent_system->ordered_roots[i]);
+				}
+			}
+			closedir(d);
+		}
+	}
+
+	std::sort(accumulated_results.begin(), accumulated_results.end(), [](std::pair<unopened_file, native_string> const& a, std::pair<unopened_file, native_string> const& b) {
+		return std::lexicographical_compare(std::begin(a.first.file_name), std::end(a.first.file_name), std::begin(b.first.file_name),
+				std::end(b.first.file_name),
+				[](native_char const char1, native_char const char2) { return tolower(char1) < tolower(char2); });
+	});
+	return accumulated_results;
+}
 
 std::vector<unopened_file> list_files(directory const& dir, native_char const* extension) {
 	std::vector<unopened_file> accumulated_results;
@@ -375,14 +449,34 @@ native_string get_mod_save_dir_name(const simple_fs::file_system& fs) {
 std::optional<file> open_file(directory const& dir, native_string_view file_name) {
 	if(dir.parent_system) {
 		for(size_t i = dir.parent_system->ordered_roots.size(); i-- > 0;) {
-			native_string dir_path = dir.parent_system->ordered_roots[i] + dir.relative_path;
-			native_string full_path = dir_path + NATIVE('/') + native_string(file_name);
+			const native_string& dir_name = dir.relative_path;
+			native_string dir_path = dir.parent_system->ordered_roots[i] + dir_name;
+			native_string full_path = dir_path + NATIVE_DIR_SEPARATOR + native_string(file_name);
 			if(simple_fs::is_ignored_path(*dir.parent_system, full_path)) {
 				continue;
 			}
 			int file_descriptor = open(full_path.c_str(), O_RDONLY | O_NONBLOCK);
 			if(file_descriptor != -1) {
 				return std::optional<file>(file(file_descriptor, full_path));
+			}
+			// Lookup the indexed directories to check if it's there with the lowercase version of the filename
+			auto found = simple_fs::indexed_directories_map.find(dir_name);
+			if (found != simple_fs::indexed_directories_map.end()) {
+				native_string file_name_lowercase = native_string(file_name);
+				std::transform(file_name_lowercase.cbegin(), file_name_lowercase.cend(), file_name_lowercase.begin(), to_lowercase);
+				indexed_directory_type idx = found->second;
+				auto& dir_index = dir.parent_system->indexed_directories[uint8_t(idx)];
+				auto found_dir = dir_index.find(file_name_lowercase);
+				if(found_dir != dir_index.end()) {
+					// If it is the same root
+					if (found_dir->second.second == dir.parent_system->ordered_roots[i]) {
+						return open_file(found_dir->second.first);
+					}
+					// Otherwise, try the next root
+				}
+				else {
+					return std::optional<file>{};
+				}
 			}
 		}
 	} else {
@@ -392,6 +486,7 @@ std::optional<file> open_file(directory const& dir, native_string_view file_name
 			return std::optional<file>(file(file_descriptor, full_path));
 		}
 	}
+	// as last resort do caseless file lookup. This one can be slow if the dir has alot of files
 	auto caseless_file = find_file_caseless(dir, file_name);
 	if(caseless_file) {
 		auto opened_file = open_file(*caseless_file);
@@ -406,14 +501,31 @@ std::optional<file> open_file(directory const& dir, std::vector<native_string_vi
 	if(dir.parent_system) {
 		for(size_t i = dir.parent_system->ordered_roots.size(); i-- > 0;) {
 			for(auto file_name : file_names) {
-				native_string dir_path = dir.parent_system->ordered_roots[i] + dir.relative_path;
-				native_string full_path = dir_path + NATIVE('/') + native_string(file_name);
+				const native_string& dir_name = dir.relative_path;
+				native_string dir_path = dir.parent_system->ordered_roots[i] + dir_name;
+				native_string full_path = dir_path + NATIVE_DIR_SEPARATOR + native_string(file_name);
 				if(simple_fs::is_ignored_path(*dir.parent_system, full_path)) {
 					continue;
 				}
 				int file_descriptor = open(full_path.c_str(), O_RDONLY | O_NONBLOCK);
 				if(file_descriptor != -1) {
 					return std::optional<file>(file(file_descriptor, full_path));
+				}
+				// Lookup the indexed directories to check if it's there with the lowercase version of the filename
+				auto found = simple_fs::indexed_directories_map.find(dir_name);
+				if (found != simple_fs::indexed_directories_map.end()) {
+					native_string file_name_lowercase = native_string(file_name);
+					std::transform(file_name_lowercase.cbegin(), file_name_lowercase.cend(), file_name_lowercase.begin(), to_lowercase);
+					indexed_directory_type idx = found->second;
+					auto& dir_index = dir.parent_system->indexed_directories[uint8_t(idx)];
+					auto found_dir = dir_index.find(file_name_lowercase);
+					if(found_dir != dir_index.end()) {
+						// If it is the same root
+						if (found_dir->second.second == dir.parent_system->ordered_roots[i]) {
+							return open_file(found_dir->second.first);
+						}
+						// Otherwise, try the next file
+					}
 				}
 			}
 		}
@@ -441,7 +553,8 @@ std::optional<file> open_file(directory const& dir, std::vector<native_string_vi
 std::optional<unopened_file> peek_file(directory const& dir, native_string_view file_name) {
 	if(dir.parent_system) {
 		for(size_t i = dir.parent_system->ordered_roots.size(); i-- > 0;) {
-			native_string full_path = dir.parent_system->ordered_roots[i] + dir.relative_path + NATIVE('/') + native_string(file_name);
+			const native_string& dir_name = dir.relative_path;
+			native_string full_path = dir.parent_system->ordered_roots[i] + dir_name + NATIVE_DIR_SEPARATOR + native_string(file_name);
 			if(simple_fs::is_ignored_path(*dir.parent_system, full_path)) {
 				continue;
 			}
@@ -449,6 +562,25 @@ std::optional<unopened_file> peek_file(directory const& dir, native_string_view 
 			int result = stat(full_path.c_str(), &stat_buf);
 			if(result != -1 && S_ISREG(stat_buf.st_mode)) {
 				return std::optional<unopened_file>(unopened_file(full_path, file_name));
+			}
+			// Lookup the indexed directories to check if it's there with the lowercase version of the filename
+			auto found = simple_fs::indexed_directories_map.find(dir_name);
+			if (found != simple_fs::indexed_directories_map.end()) {
+				native_string file_name_lowercase = native_string(file_name);
+				std::transform(file_name_lowercase.cbegin(), file_name_lowercase.cend(), file_name_lowercase.begin(), to_lowercase);
+				indexed_directory_type idx = found->second;
+				auto& dir_index = dir.parent_system->indexed_directories[uint8_t(idx)];
+				auto found_dir = dir_index.find(file_name_lowercase);
+				if(found_dir != dir_index.end()) {
+					// If it is the same root
+					if (found_dir->second.second == dir.parent_system->ordered_roots[i]) {
+						return found_dir->second.first;
+					}
+					// Otherwise, try the next root
+				}
+				else {
+					return std::optional<unopened_file>{};
+				}
 			}
 		}
 	} else {

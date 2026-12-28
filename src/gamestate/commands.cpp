@@ -40,12 +40,8 @@ bool is_console_command(command_type t) {
 }
 // This overload will broadcast the command to all clients in MP and SP, if is_host_broadcast_command is true
 void add_to_command_queue(sys::state& state, command_data& p) {
-#ifndef NDEBUG
-	assert(command::can_perform_command(state, p));
-#endif
-
 	switch(p.header.type) {
-
+	case command_type::notify_preview_game:
 	case command_type::notify_player_joins:
 	case command_type::notify_player_leaves:
 	case command_type::notify_player_picks_nation:
@@ -59,7 +55,6 @@ void add_to_command_queue(sys::state& state, command_data& p) {
 	case command_type::notify_player_is_loading:
 	case command_type::chat_message:
 	case command_type::change_ai_nation_state:
-	case command_type::notify_start_game:
 	case command_type::notify_stop_game:
 	case command_type::resync_lobby:
 	case command_type::notify_oos_gamestate:
@@ -108,6 +103,7 @@ void add_to_command_queue(sys::state& state, network::host_command_wrapper& p) {
 
 	switch(p.cmd_data.header.type) {
 
+	case command_type::notify_preview_game:
 	case command_type::notify_player_joins:
 	case command_type::notify_player_leaves:
 	case command_type::notify_player_picks_nation:
@@ -121,7 +117,6 @@ void add_to_command_queue(sys::state& state, network::host_command_wrapper& p) {
 	case command_type::notify_player_is_loading:
 	case command_type::chat_message:
 	case command_type::change_ai_nation_state:
-	case command_type::notify_start_game:
 	case command_type::notify_stop_game:
 	case command_type::resync_lobby:
 	case command_type::notify_oos_gamestate:
@@ -960,66 +955,46 @@ void execute_start_land_unit_construction(sys::state& state, dcon::nation_id sou
 	c.set_construction_days(0);
 }
 
-void cancel_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::unit_type_id type) {
+void cancel_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_naval_construction_id construction) {
 
 	command_data p{ command_type::cancel_naval_unit_construction, state.local_player_id };
-	auto data = naval_unit_construction_data{  };
-	data.location = location;
-	data.type = type;
+	auto data = cancel_naval_unit_construction_data{  };
+	data.construction = construction;
 	p << data;
 	add_to_command_queue(state, p);
 }
 
-bool can_cancel_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::unit_type_id type) {
-	if(!state.current_scene.game_in_progress) {
+bool can_cancel_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_naval_construction_id construction) {
+	if(!state.current_scene.game_in_progress || !state.world.province_naval_construction_is_valid(construction)) {
 		return false;
 	}
-	return state.world.province_get_nation_from_province_ownership(location) == source;
+	auto owner = state.world.province_naval_construction_get_nation(construction);
+	return owner == source;
 }
 
-void execute_cancel_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::unit_type_id type) {
-	dcon::province_naval_construction_id c;
-	for(auto lc : state.world.province_get_province_naval_construction(location)) {
-		if(lc.get_type() == type) {
-			c = lc.id;
-		}
-	}
-	economy::delete_unit_construction<economy::construction_completed::no>(state, c);
+void execute_cancel_naval_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_naval_construction_id construction) {
+	economy::delete_unit_construction<economy::construction_completed::no>(state, construction);
 }
 
-void cancel_land_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::culture_id soldier_culture, dcon::unit_type_id type) {
-
-
+void cancel_land_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_land_construction_id construction) {
 	command_data p{ command_type::cancel_land_unit_construction, state.local_player_id };
-	auto data = land_unit_construction_data{ };
-	data.location = location;
-	data.pop_culture = soldier_culture;
-	data.type = type;
+	auto data = cancel_land_unit_construction_data{ };
+	data.construction = construction;
 	p << data;
 	add_to_command_queue(state, p);
 
 }
-bool can_cancel_land_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::culture_id soldier_culture, dcon::unit_type_id type) {
-	if(!state.current_scene.game_in_progress) {
+bool can_cancel_land_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_land_construction_id construction) {
+	if(!state.current_scene.game_in_progress || !state.world.province_land_construction_is_valid(construction)) {
 		return false;
 	}
-	return state.world.province_get_nation_from_province_ownership(location) == source;
+	return state.world.province_land_construction_get_nation(construction) == source;
 }
-void execute_cancel_land_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_id location, dcon::culture_id soldier_culture, dcon::unit_type_id type) {
-	dcon::province_land_construction_id c;
-	for(auto pop : state.world.province_get_pop_location(location)) {
-		for(auto lc : pop.get_pop().get_province_land_construction()) {
-			if(lc.get_type() == type) {
-				c = lc.id;
-			}
-		}
-	}
-	economy::delete_unit_construction<economy::construction_completed::no>(state, c);
+void execute_cancel_land_unit_construction(sys::state& state, dcon::nation_id source, dcon::province_land_construction_id construction) {
+	economy::delete_unit_construction<economy::construction_completed::no>(state, construction);
 }
 
 void delete_factory(sys::state& state, dcon::nation_id source, dcon::factory_id f) {
-
-
 	command_data p{ command_type::delete_factory, state.local_player_id };
 	auto data = factory_data{  };
 	data.id = f;
@@ -1967,7 +1942,7 @@ void execute_invest_in_colony(sys::state& state, dcon::nation_id source, dcon::p
 		bool adjacent = [&]() {
 			for(auto p : state.world.state_definition_get_abstract_state_membership(state_def)) {
 				if(!p.get_province().get_nation_from_province_ownership()) {
-					for(auto adj : p.get_province().get_province_adjacency()) {
+					for(auto adj : p.get_province().get_province_adjacency_as_connected_provinces()) {
 						auto indx = adj.get_connected_provinces(0) != p.get_province() ? 0 : 1;
 						auto o = adj.get_connected_provinces(indx).get_nation_from_province_ownership();
 						if(o == source)
@@ -5010,16 +4985,22 @@ void delete_navy(sys::state& state, dcon::nation_id source, dcon::navy_id a) {
 	add_to_command_queue(state, p);
 
 }
-
+template<actor as>
 bool can_delete_navy(sys::state& state, dcon::nation_id source, dcon::navy_id a) {
-	if(!state.current_scene.game_in_progress) {
-		return false;
+	if constexpr(as == actor::player) {
+		auto controller = state.world.navy_get_controller_from_navy_control(a);
+		if(!state.current_scene.game_in_progress || controller != source) {
+			return false;
+		}
 	}
 	auto embarked = state.world.navy_get_army_transport(a);
-	return state.world.navy_get_controller_from_navy_control(a) == source && !state.world.navy_get_is_retreating(a) &&
+	return !state.world.navy_get_is_retreating(a) &&
 		embarked.begin() == embarked.end() && !bool(state.world.navy_get_battle_from_navy_battle_participation(a)) &&
 		province::has_naval_access_to_province(state, source, state.world.navy_get_location_from_navy_location(a));
 }
+template bool can_delete_navy<actor::ai>(sys::state& state, dcon::nation_id source, dcon::navy_id a);
+template bool can_delete_navy<actor::player>(sys::state& state, dcon::nation_id source, dcon::navy_id a);
+
 void execute_delete_navy(sys::state& state, dcon::nation_id source, dcon::navy_id a) {
 	if(source == state.local_player_nation) {
 		state.ui_state.invoke_on_ui_thread([](sys::state& state, ui::ui_function_argument arg) {
@@ -5041,12 +5022,28 @@ bool can_change_general(sys::state& state, dcon::nation_id source, dcon::army_id
 	if(!state.current_scene.game_in_progress) {
 		return false;
 	}
-	return state.world.army_get_controller_from_army_control(a) == source && !state.world.army_get_is_retreating(a) &&
-		!bool(state.world.army_get_battle_from_army_battle_participation(a)) &&
-		province::has_naval_access_to_province(state, source, state.world.army_get_location_from_army_location(a)) &&
-		(!l || state.world.leader_get_nation_from_leader_loyalty(l) == source);
+	auto can_move_leader = [&](dcon::army_id army, dcon::leader_id leader) {
+		return state.world.army_get_controller_from_army_control(army) == source && !state.world.army_get_is_retreating(army) &&
+			!bool(state.world.army_get_battle_from_army_battle_participation(army)) &&
+			province::has_safe_access_to_province(state, source, state.world.army_get_location_from_army_location(army)) &&
+			(!leader || state.world.leader_get_nation_from_leader_loyalty(leader) == source);
+	};
+	bool can_unassign_other_leader = true;
+	auto leader_army = state.world.leader_get_army_from_army_leadership(l);
+	// If the general we want to assign already is at a army and it isn't the same as the one we want to move it to, then check if they can be swapped
+	if (leader_army && leader_army != a) {
+		auto existing_leader = state.world.army_get_general_from_army_leadership(a);
+		can_unassign_other_leader = can_move_leader(leader_army, existing_leader);
+	}
+	return can_unassign_other_leader && can_move_leader(a, l);
 }
 void execute_change_general(sys::state& state, dcon::nation_id source, dcon::army_id a, dcon::leader_id l) {
+	auto leader_army = state.world.leader_get_army_from_army_leadership(l);
+	// swap leaders if applicable
+	if (leader_army && leader_army != a) {
+		auto existing_leader = state.world.army_get_general_from_army_leadership(a);
+		state.world.army_set_general_from_army_leadership(leader_army, existing_leader);
+	}
 	state.world.army_set_general_from_army_leadership(a, l);
 }
 
@@ -5062,12 +5059,28 @@ bool can_change_admiral(sys::state& state, dcon::nation_id source, dcon::navy_id
 	if(!state.current_scene.game_in_progress) {
 		return false;
 	}
-	return state.world.navy_get_controller_from_navy_control(a) == source && !state.world.navy_get_is_retreating(a) &&
-		!bool(state.world.navy_get_battle_from_navy_battle_participation(a)) &&
-		province::has_naval_access_to_province(state, source, state.world.navy_get_location_from_navy_location(a)) &&
-		(!l || state.world.leader_get_nation_from_leader_loyalty(l) == source);
+	auto can_move_leader = [&](dcon::navy_id navy, dcon::leader_id leader) {
+		return state.world.navy_get_controller_from_navy_control(navy) == source && !state.world.navy_get_is_retreating(navy) &&
+			!bool(state.world.navy_get_battle_from_navy_battle_participation(navy)) &&
+			province::has_naval_access_to_province(state, source, state.world.navy_get_location_from_navy_location(navy)) &&
+			(!leader || state.world.leader_get_nation_from_leader_loyalty(leader) == source);
+	};
+	bool can_unassign_other_leader = true;
+	auto leader_navy = state.world.leader_get_navy_from_navy_leadership(l);
+	// If the admiral we want to assign already is at a navy and it isn't the same as the one we want to move it to, then check if they can be swapped
+	if (leader_navy && leader_navy != a) {
+		auto existing_leader = state.world.navy_get_admiral_from_navy_leadership(a);
+		can_unassign_other_leader = can_move_leader(leader_navy, existing_leader);
+	}
+	return can_unassign_other_leader && can_move_leader(a, l);
 }
 void execute_change_admiral(sys::state& state, dcon::nation_id source, dcon::navy_id a, dcon::leader_id l) {
+	auto leader_navy = state.world.leader_get_navy_from_navy_leadership(l);
+	// swap leaders if applicable
+	if (leader_navy && leader_navy != a) {
+		auto existing_leader = state.world.navy_get_admiral_from_navy_leadership(a);
+		state.world.navy_set_admiral_from_navy_leadership(leader_navy, existing_leader);
+	}
 	state.world.navy_set_admiral_from_navy_leadership(a, l);
 }
 
@@ -5782,7 +5795,7 @@ void change_gamerule_setting(sys::state& state, dcon::nation_id source, dcon::ga
 
 }
 
-dcon::mp_player_id execute_notify_player_joins(sys::state& state, dcon::client_id client, const sys::player_name& name, const sys::player_password_raw& password, bool needs_loading, dcon::nation_id player_nation) {
+void execute_notify_player_joins(sys::state& state, dcon::client_id client, const sys::player_name& name, const sys::player_password_raw& password, bool needs_loading, dcon::nation_id player_nation) {
 #ifndef NDEBUG
 	state.console_log("receive:cmd | type:notify_player_joins | nation: " + std::to_string(player_nation.index()) + " | name: " + name.to_string());
 #endif
@@ -5790,12 +5803,10 @@ dcon::mp_player_id execute_notify_player_joins(sys::state& state, dcon::client_i
 	auto player_id = network::create_mp_player(state, name, password, !needs_loading, false, player_nation);
 
 	if(needs_loading) {
-
 		execute_notify_player_is_loading(state, player_id);
 	}
 	// make the chat message appear as if it is sent by the host
 	auto host = network::get_host_player(state);
-	auto host_nation = state.world.mp_player_get_nation_from_player_nation(host);
 	text::substitution_map sub{};
 	text::add_to_substitution_map(sub, text::variable_type::playername, name.to_string_view());
 	std::string msg = text::resolve_string_substitution(state, "chat_player_joins", sub);
@@ -5812,8 +5823,6 @@ dcon::mp_player_id execute_notify_player_joins(sys::state& state, dcon::client_i
 		network::server_send_handshake(state, client, player_nation, player_id);
 		network::send_post_handshake_commands(state, client);
 	}
-
-	return player_id;
 }
 
 void notify_player_leaves(sys::state& state, dcon::nation_id source, bool make_ai, dcon::mp_player_id leaving_player) {
@@ -6260,16 +6269,11 @@ void execute_notify_reload(sys::state& state, command_data& command) {
 }
 
 bool can_notify_start_game(sys::state& state, dcon::nation_id source) {
-	if(state.network_mode == sys::network_mode_type::single_player) {
-		return bool(state.local_player_nation);
+	if(state.network_mode == sys::network_mode_type::single_player || state.network_mode == sys::network_mode_type::host) {
+		return !network::any_player_on_invalid_nation(state);
 	}
-	else if(state.network_mode == sys::network_mode_type::client) {
-		return true;
-	}
+	// Clients should blindly execute this when the host tells them to
 	else {
-		if(network::any_player_on_invalid_nation(state)) {
-			return false;
-		}
 		return true;
 	}
 }
@@ -6332,9 +6336,21 @@ void notify_start_game(sys::state& state) {
 	add_to_command_queue(state, p);
 }
 
-void notify_start_game(sys::state& state,network::selector_arg arg, bool host_execute,  network::selector_function client_selector) {
+bool can_notify_preview_game(const sys::state& state, dcon::nation_id source) {
+	// Only in singleplayer. Not really useful at all in MP
+	return state.network_mode == sys::network_mode_type::single_player;
+}
+void execute_notify_preview_game(sys::state& state, dcon::nation_id source) {
+	game_scene::switch_scene(state, game_scene::scene_id::in_game_preview);
+	state.ui_state.invoke_on_ui_thread([](sys::state& state, ui::ui_function_argument) {
+		state.set_selected_province(dcon::province_id{});
+		for(auto& v : state.ctrl_armies) v.clear();
+		for(auto& v : state.ctrl_navies) v.clear();
+	});
+}
+void notify_preview_game(sys::state& state) {
 
-	network::host_command_wrapper p{ network::host_command_wrapper{ command_data{ command_type::notify_start_game, state.local_player_id },arg, client_selector, host_execute } };
+	command_data p{ command_type::notify_preview_game, state.local_player_id };
 	add_to_command_queue(state, p);
 }
 
@@ -6537,11 +6553,6 @@ void execute_load_save_game(sys::state& state, std::string_view filename, bool i
 			win->set_visible(state, false);
 		ui::clear_event_windows(state);
 	});
-	std::vector<dcon::nation_id> no_ai_nations;
-	for(const auto n : state.world.in_nation)
-		if(state.world.nation_get_is_player_controlled(n))
-			no_ai_nations.push_back(n);
-	dcon::nation_id old_local_player_nation = state.local_player_nation;
 	state.clear_unsaved_data();
 	bool loaded_save = [&]() {
 		if(is_new_game) {
@@ -6555,7 +6566,7 @@ void execute_load_save_game(sys::state& state, std::string_view filename, bool i
 		} else {
 			// If the user has the show all saves setting on, try to load it no matter the consequence. The user has already been warned
 			bool ignore_checksum = state.user_settings.show_all_saves;
-			if(!sys::try_read_save_file(state, native_filename, ignore_checksum)) {
+			if(auto save_header = sys::try_read_save_file(state, native_filename, ignore_checksum); !save_header) {
 				auto msg = std::string("Save file ") + std::string(filename) + " could not be loaded.";
 				auto discard = state.error_windows.try_push(ui::error_window{ "Save Error", msg });
 				state.save_list_updated.store(true, std::memory_order::release); //update savefile list
@@ -6568,18 +6579,16 @@ void execute_load_save_game(sys::state& state, std::string_view filename, bool i
 					return true;
 				}
 			} else {
+				// In singleplayer, switch to the nation in the save header
+				auto new_nation = state.world.national_identity_get_nation_from_identity_holder(save_header->tag);
+				if(state.network_mode == sys::network_mode_type::single_player && new_nation) {
+					nations::switch_all_players(state, new_nation, state.local_player_nation);
+				}
 				return true;
 			}
 		}
 	}();
 	if(loaded_save) {
-		network::set_no_ai_nations_after_reload(state, no_ai_nations);
-		if(state.network_mode == sys::network_mode_type::single_player) {
-			nations::switch_all_players(state, state.local_player_nation, old_local_player_nation);
-		}
-		else if(state.network_mode == sys::network_mode_type::host) {
-			state.local_player_nation = old_local_player_nation;
-		}
 		state.fill_unsaved_data();
 	}
 	
@@ -6711,9 +6720,8 @@ bool can_perform_command(sys::state& state, command_data& c) {
 
 	case command_type::cancel_naval_unit_construction:
 	{
-		auto& data = c.get_payload<command::naval_unit_construction_data>();
-		return can_cancel_naval_unit_construction(state, source, data.location,
-				data.type);
+		auto& data = c.get_payload<command::cancel_naval_unit_construction_data>();
+		return can_cancel_naval_unit_construction(state, source, data.construction);
 	}
 
 	case command_type::begin_land_unit_construction:
@@ -6725,9 +6733,8 @@ bool can_perform_command(sys::state& state, command_data& c) {
 
 	case command_type::cancel_land_unit_construction:
 	{
-		auto& data = c.get_payload<command::land_unit_construction_data>();
-		return can_cancel_land_unit_construction(state, source, data.location,
-				data.pop_culture, data.type);
+		auto& data = c.get_payload<command::cancel_land_unit_construction_data>();
+		return can_cancel_land_unit_construction(state, source, data.construction);
 	}
 
 	case command_type::delete_factory:
@@ -7074,7 +7081,7 @@ bool can_perform_command(sys::state& state, command_data& c) {
 	case command_type::delete_navy:
 	{
 		auto& data = c.get_payload<command::navy_movement_data>();
-		return can_delete_navy(state, source, data.n);
+		return can_delete_navy<actor::player>(state, source, data.n);
 	}
 
 	case command_type::naval_retreat:
@@ -7285,6 +7292,10 @@ bool can_perform_command(sys::state& state, command_data& c) {
 	case command_type::set_supply_priority_for_navies_in_battle:
 	{
 		return can_set_supply_priority_for_navies_in_battle(state, c);
+	}
+	case command_type::notify_preview_game:
+	{
+		return can_notify_preview_game(state, source);
 	}
 
 		// common mp commands
@@ -7525,9 +7536,8 @@ void execute_command(sys::state& state, command_data& c) {
 	}
 	case command_type::cancel_naval_unit_construction:
 	{
-		auto& data = c.get_payload<naval_unit_construction_data>();
-		execute_cancel_naval_unit_construction(state, source_nation, data.location,
-				data.type);
+		auto& data = c.get_payload<cancel_naval_unit_construction_data>();
+		execute_cancel_naval_unit_construction(state, source_nation, data.construction);
 		break;
 	}
 	case command_type::begin_land_unit_construction:
@@ -7539,9 +7549,8 @@ void execute_command(sys::state& state, command_data& c) {
 	}
 	case command_type::cancel_land_unit_construction:
 	{
-		auto& data = c.get_payload<land_unit_construction_data>();
-		execute_cancel_land_unit_construction(state, source_nation, data.location,
-				data.pop_culture, data.type);
+		auto& data = c.get_payload<cancel_land_unit_construction_data>();
+		execute_cancel_land_unit_construction(state, source_nation, data.construction);
 		break;
 	}
 	case command_type::delete_factory:
@@ -8120,7 +8129,11 @@ void execute_command(sys::state& state, command_data& c) {
 		execute_change_building_construction_consumption_setting(state, source_nation, c);
 		break;
 	}
-
+	case command_type::notify_preview_game:
+	{
+		execute_notify_preview_game(state, source_nation);
+		break;
+	}
 		// common mp commands
 	case command_type::chat_message:
 	{

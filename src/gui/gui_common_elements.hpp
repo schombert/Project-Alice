@@ -493,14 +493,16 @@ public:
 
 	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
 		auto n = retrieve<dcon::nation_id>(state, parent);
-		auto box = text::open_layout_box(contents);
-		text::substitution_map sub{};
-		text::add_to_substitution_map(sub, text::variable_type::country, n);
-		text::add_to_substitution_map(sub, text::variable_type::country_adj, text::get_adjective(state, n));
-		text::add_to_substitution_map(sub, text::variable_type::capital, state.world.nation_get_capital(n));
-		text::add_to_substitution_map(sub, text::variable_type::continentname, state.world.modifier_get_name(state.world.province_get_continent(state.world.nation_get_capital(n))));
-		text::add_to_layout_box(state, contents, box, state.world.government_type_get_desc(state.world.nation_get_government_type(n)), sub);
-		text::close_layout_box(contents, box);
+		if(auto desc = state.world.government_type_get_desc(state.world.nation_get_government_type(n)); state.key_is_localized(desc)) {
+			auto box = text::open_layout_box(contents);
+			text::substitution_map sub{};
+			text::add_to_substitution_map(sub, text::variable_type::country, n);
+			text::add_to_substitution_map(sub, text::variable_type::country_adj, text::get_adjective(state, n));
+			text::add_to_substitution_map(sub, text::variable_type::capital, state.world.nation_get_capital(n));
+			text::add_to_substitution_map(sub, text::variable_type::continentname, state.world.modifier_get_name(state.world.province_get_continent(state.world.nation_get_capital(n))));
+			text::add_to_layout_box(state, contents, box, desc, sub);
+			text::close_layout_box(contents, box);
+		}
 	}
 };
 
