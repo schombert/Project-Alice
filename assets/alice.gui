@@ -5634,21 +5634,21 @@ guiTypes = {
 	}
 	guiButtonType = {
 		name = "unit_upgrade_button"
-		position = { x = 193 y = 6 }
+		position = { x = 143 y = 18 }
 		size = { x = 20 y = 20 }
 		quadTextureSprite = "GFX_unit_upgrade_button"
 		extends = "unitpanel"
 	}
 	guiButtonType = {
 		name = "unit_give_back_control_button"
-		position = { x = 143 y = 6 }
+		position = { x = 168 y = 6 }
 		size = { x = 20 y = 20 }
 		quadTextureSprite = "GFX_mil_units_arrow_back"
 		extends = "unitpanel"
 	}
 	guiButtonType = {
 		name = "unit_take_control_button"
-		position = { x = 168 y = 6 }
+		position = { x = 193 y = 6 }
 		size = { x = 20 y = 20 }
 		quadTextureSprite = "GFX_mil_units_arrow_forward"
 		extends = "unitpanel"

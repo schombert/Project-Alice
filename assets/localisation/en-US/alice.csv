@@ -1430,6 +1430,7 @@ unit_take_control_tooltip;Take control of this unit from your subject
 ask_free_trade_agreement;Trade agreement
 revoke_trade_rights;Revoke trade rights
 free_trade_desc;If the other party agrees, both nations will remove all tariffs between their markets and the markets of their subjects and spheres of influence for $x$ years. The agreement cannot be broken while it is in effect.
+free_trade_offer;$actor$ is offering us a trade agreement. If accepted, both nations will remove all tariffs between their markets and the markets of their subjects and spheres of influence for $x$ years. The agreement cannot be broken while it is in effect.
 free_trade_explain_1;We are not a subject nation
 free_trade_explain_2;The target is not a subject of another nation
 free_trade_explain_3;We are not in a sphere of influence

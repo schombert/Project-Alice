@@ -30,6 +30,8 @@ class diplomatic_message_topbar_button : public button_element_base {
 			return "crisis_offer_di";
 		case diplomatic_message::type_t::state_transfer:
 			return "state_transfer_di";
+		case diplomatic_message::type_t::free_trade_agreement:
+			return "ask_free_trade_agreement";
 		default:
 			return "???";
 		}
@@ -55,6 +57,7 @@ public:
 			frame = 1;
 			break;
 		case diplomatic_message::type_t::alliance_request:
+		case diplomatic_message::type_t::free_trade_agreement:
 			frame = 2;
 			break;
 		case diplomatic_message::type_t::call_ally_request:

@@ -1337,6 +1337,7 @@ unit_take_control_tooltip;Przejmij kontrolę nad tą jednostką od swojego podda
 ask_free_trade_agreement;Umowa handlowa
 revoke_trade_rights;Cofnij prawa handlowe
 free_trade_desc;Jeśli druga strona się zgodzi, oba państwa zniosą wszystkie cła między swoimi rynkami oraz rynkami swoich poddanych i stref wpływów na $x$ lat. Umowy nie można zerwać w czasie jej obowiązywania.
+free_trade_offer;$actor$ proponuje nam umowę handlową. Jeśli ją zaakceptujemy, oba państwa zniosą wszystkie cła między swoimi rynkami oraz rynkami swoich poddanych i stref wpływów na $x$ lat. Umowy nie można zerwać w czasie jej obowiązywania.
 free_trade_explain_1;Nie jesteśmy państwem zależnym
 free_trade_explain_2;Cel nie jest państwem zależnym od innego kraju
 free_trade_explain_3;Nie jesteśmy w strefie wpływów

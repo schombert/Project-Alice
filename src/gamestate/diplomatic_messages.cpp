@@ -130,6 +130,8 @@ void decline(sys::state& state, message const& m) {
 		break;
 	case type::state_transfer:
 		break;
+	case type::free_trade_agreement:
+		break;
 	}
 }
 
@@ -327,6 +329,8 @@ bool can_accept(sys::state& state, message const& m) {
 		return can_accept_crisis_peace_offer(state, m.from, m.to, m.data.peace);
 	case type::state_transfer:
 		return command::can_state_transfer(state, m.from, m.to, m.data.state);
+	case type::free_trade_agreement:
+		return command::can_ask_free_trade_agreement(state, m.from, m.to, true, true);
 	}
 	return true;
 }
@@ -426,6 +430,18 @@ void accept(sys::state& state, message const& m) {
 		province::update_cached_values(state);
 		nations::update_cached_values(state);
 		break;
+	case type::free_trade_agreement: {
+		auto until = state.current_date + int32_t(state.defines.alice_free_trade_agreement_years * 365.0f);
+		auto rel_1 = state.world.get_unilateral_relationship_by_unilateral_pair(m.to, m.from);
+		if(!rel_1)
+			rel_1 = state.world.force_create_unilateral_relationship(m.to, m.from);
+		state.world.unilateral_relationship_set_no_tariffs_until(rel_1, until);
+		auto rel_2 = state.world.get_unilateral_relationship_by_unilateral_pair(m.from, m.to);
+		if(!rel_2)
+			rel_2 = state.world.force_create_unilateral_relationship(m.from, m.to);
+		state.world.unilateral_relationship_set_no_tariffs_until(rel_2, until);
+		break;
+	}
 	}
 }
 
@@ -457,6 +473,8 @@ bool ai_will_accept(sys::state& state, message const& m) {
 			return ai::will_accept_crisis_peace_offer(state, m.to, m.data.peace);
 		case type::state_transfer:
 			return false;
+		case type::free_trade_agreement:
+			return ai::ai_will_accept_free_trade(state, m.to, m.from);
 	}
 	return false;
 }

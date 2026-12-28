@@ -365,7 +365,19 @@ void explain_ai_access_reasons(sys::state& state, dcon::nation_id target, text::
 }
 
 bool ai_will_accept_free_trade(sys::state& state, dcon::nation_id target, dcon::nation_id from) {
-	return false;
+	if(state.world.nation_get_ai_rival(target) == from)
+		return false;
+	if(state.world.nation_get_ai_rival(from) == target)
+		return false;
+	if(military::are_at_war(state, target, from))
+		return false;
+	auto rel_1 = state.world.get_unilateral_relationship_by_unilateral_pair(target, from);
+	if(rel_1 && state.world.unilateral_relationship_get_embargo(rel_1))
+		return false;
+	auto rel_2 = state.world.get_unilateral_relationship_by_unilateral_pair(from, target);
+	if(rel_2 && state.world.unilateral_relationship_get_embargo(rel_2))
+		return false;
+	return true;
 }
 
 void update_ai_research(sys::state& state) {

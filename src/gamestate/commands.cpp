@@ -6873,11 +6873,24 @@ void execute_change_unit_type(sys::state& state, dcon::nation_id source, dcon::u
 	}
 }
 
-bool can_ask_free_trade_agreement(sys::state& state, dcon::nation_id asker, dcon::nation_id target) {
+bool can_ask_free_trade_agreement(sys::state& state, dcon::nation_id asker, dcon::nation_id target, bool ignore_cost, bool ignore_pending) {
 	if(!asker || !target || asker == target)
 		return false;
-	if(state.world.nation_get_is_player_controlled(asker) && state.world.nation_get_diplomatic_points(asker) < state.defines.askmilaccess_diplomatic_cost)
+	if(!ignore_cost && state.world.nation_get_is_player_controlled(asker) && state.world.nation_get_diplomatic_points(asker) < state.defines.askmilaccess_diplomatic_cost)
 		return false;
+	if(!ignore_pending) {
+		auto rel_1 = state.world.get_unilateral_relationship_by_unilateral_pair(target, asker);
+		if(rel_1 && state.current_date < state.world.unilateral_relationship_get_no_tariffs_until(rel_1))
+			return false;
+		auto rel_2 = state.world.get_unilateral_relationship_by_unilateral_pair(asker, target);
+		if(rel_2 && state.current_date < state.world.unilateral_relationship_get_no_tariffs_until(rel_2))
+			return false;
+		for(auto const& m : state.pending_messages) {
+			if(m.type == diplomatic_message::type::free_trade_agreement &&
+					((m.from == asker && m.to == target) || (m.from == target && m.to == asker)))
+				return false;
+		}
+	}
 	auto asker_ol = state.world.nation_get_overlord_as_subject(asker);
 	auto target_ol = state.world.nation_get_overlord_as_subject(target);
 	if(state.world.overlord_get_ruler(asker_ol))

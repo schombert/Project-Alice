@@ -1022,7 +1022,7 @@ void execute_change_unit_type(sys::state& state, dcon::nation_id source, dcon::u
 		std::array<dcon::ship_id, num_packed_units> const& ships);
 
 // TODO: Etap 2B
-bool can_ask_free_trade_agreement(sys::state& state, dcon::nation_id asker, dcon::nation_id target);
+bool can_ask_free_trade_agreement(sys::state& state, dcon::nation_id asker, dcon::nation_id target, bool ignore_cost = false, bool ignore_pending = false);
 void ask_free_trade_agreement(sys::state& state, dcon::nation_id asker, dcon::nation_id target);
 void execute_ask_free_trade_agreement(sys::state& state, dcon::nation_id asker, dcon::nation_id target);
 

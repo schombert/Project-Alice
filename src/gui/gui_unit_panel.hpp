@@ -742,7 +742,7 @@ public:
 			return make_element_by_type<unit_selection_leader_image<T>>(state, id);
 		} else if(name == "unit_upgrade_button") {
 			auto ptr = make_element_by_type<unit_selection_unit_upgrade_button>(state, id);
-			ptr->base_data.position.y = unitpanel_top_button_y(state);
+			ptr->base_data.position.y = unitpanel_top_button_y(state) + 12; // 12 px niżej!
 			return ptr;
 		} else if(name == "unit_give_back_control_button") {
 			auto ptr = make_element_by_type<unit_selection_give_back_control_button<T>>(state, id);
