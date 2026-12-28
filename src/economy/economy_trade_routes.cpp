@@ -196,7 +196,7 @@ inline auto trade_route_compute_change_multiplier(
 	auto earn_per_unit = price_import * trade_good_loss_mult;
 	auto pay_per_unit = price_export * (1.f + export_tariff + merchant_cut) + price_import * import_tariff + transport_cost;
 	auto owner_is_exporter = owner == origin;
-	auto price_sold = adaptive_ve::select<decltype(owner_is_exporter), scalar>(owner_is_exporter, price_import, price_export);
+	auto price_sold = adaptive_ve::select<decltype(owner_is_exporter), scalar>(owner_is_exporter, price_import, pay_per_unit);
 	//auto budget_scale = adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), 1.f - import_budget_scale);
 
 	auto hard_limit = transport_availability;
@@ -245,7 +245,6 @@ inline auto trade_route_compute_decay(
 	auto earn_per_unit = price_import * trade_good_loss_mult;
 	auto pay_per_unit = price_export * (1.f + export_tariff + merchant_cut) + price_import * import_tariff + transport_cost;
 	auto owner_is_exporter = owner == origin;
-	auto price_sold = adaptive_ve::select<decltype(owner_is_exporter), scalar>(owner_is_exporter, price_import, price_export);
 	auto budget_scale = adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), 1.f - import_budget_scale);
 
 	auto hard_limit = transport_availability;
@@ -897,6 +896,7 @@ void update_trade_routes_volume(
 			);
 
 			state.world.trade_route_set_volume(trade_route, c, next);
+			//state.world.trade_route_set_volume(trade_route, c, 0.f);
 		}
 	});
 }
@@ -1311,9 +1311,9 @@ void fill_trade_buffers(
 				});
 			});
 
-			state.world.market_set_arbitrage(origin, state.world.market_get_arbitrage(origin) + total_arbitrage);
-			state.world.market_set_export_cut(origin, state.world.market_get_export_cut(origin) + total_earn_export);
-			state.world.market_set_tariff_collected(origin, state.world.market_get_tariff_collected(origin) + total_origin_tariff);
+			state.world.market_set_arbitrage(origin, state.world.market_get_arbitrage(origin) + total_arbitrage * state.inflation);
+			state.world.market_set_export_cut(origin, state.world.market_get_export_cut(origin) + total_earn_export * state.inflation);
+			state.world.market_set_tariff_collected(origin, state.world.market_get_tariff_collected(origin) + total_origin_tariff * state.inflation);
 		}
 		{
 			dcon::market_id target{ dcon::market_id::value_base_t(k) };
@@ -1347,9 +1347,9 @@ void fill_trade_buffers(
 				});
 			});
 
-			state.world.market_set_arbitrage(target, state.world.market_get_arbitrage(target) + total_arbitrage);
-			state.world.market_set_import_spending(target, state.world.market_get_import_spending(target) + total_spend_import);
-			state.world.market_set_tariff_collected(target, state.world.market_get_tariff_collected(target) + total_target_tariff);
+			state.world.market_set_arbitrage(target, state.world.market_get_arbitrage(target) + total_arbitrage * state.inflation);
+			state.world.market_set_import_spending(target, state.world.market_get_import_spending(target) + total_spend_import * state.inflation);
+			state.world.market_set_tariff_collected(target, state.world.market_get_tariff_collected(target) + total_target_tariff * state.inflation);
 		}
 	});
 }
