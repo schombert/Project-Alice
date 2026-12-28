@@ -133,6 +133,7 @@ const advanced_building_definition definitions[services::list::total] = {
 	.throughput_labour_type = economy::labor::no_education,
 	.output = services::list::port_capacity,
 	.output_amount = 1.f,
+	.maintenance_rate = 0.000001f,
 	.associated_building = economy::province_building_type::naval_base
 },
 //cities
@@ -211,7 +212,7 @@ void update_private_construction_rate(
 	auto old_construction_rate = state.world.province_get_advanced_province_building_private_expansion_rate(pid, id);
 	auto payoff_score = (five_years - expected_days_to_payoff) / five_years;
 	auto construction_rate_change
-		= payoff_score * (payoff_score > 0.f ? (size / max_size * rent_success_chance * worst_material_availabity) : 1.f);
+		= payoff_score * (payoff_score > 0.f ? (std::max(0.f, (size + 1.f) / (max_size + 1.f) - 0.8f) / 0.2f * rent_success_chance * worst_material_availabity) : 1.f);
 	auto next_construction_rate = std::min(max_expansion_speed, std::min(budget / material_cost_per_constructed_unit, std::max(0.f, old_construction_rate + construction_rate_change)));
 	state.world.province_set_advanced_province_building_private_expansion_rate(pid, id, next_construction_rate);
 
