@@ -305,7 +305,7 @@ void update_consumption(sys::state& state) {
 
 			update_private_construction_rate(
 				state, mid, pid, id,
-				efficiency, build_time, max_city_expansion_rate * 0.1f, max_port_expansion_speed
+				efficiency, (float)build_time, max_city_expansion_rate * 0.1f, max_port_expansion_speed
 			);
 		});
 	}
@@ -403,12 +403,12 @@ void update_profit_and_refund(sys::state& state) {
 			auto id = list::civilian_ports;
 			auto& def = definitions[id];
 			auto build_time = state.economy_definitions.building_definitions[(size_t)(def.associated_building)].time;
-			refund_construction(state, mid, pid, id, build_time);
+			refund_construction(state, mid, pid, id, (float)build_time);
 		}
 		{
 			auto id = list::local_cities_and_towns;
 			auto build_time = 10'000.f; //state.economy_definitions.building_definitions[(size_t)(def.associated_building)].time;
-			refund_construction(state, mid, pid, id, build_time);
+			refund_construction(state, mid, pid, id, (float)build_time);
 		}
 	});
 }

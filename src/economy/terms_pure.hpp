@@ -458,9 +458,9 @@ using ensure_wrapper_t = std::conditional_t<
 constexpr value_t ensure_wrapper(float& val) {
 	return value_t(val);
 }
-constexpr value_t ensure_wrapper(int& val) {
-	return value_t(val);
-}
+//constexpr value_t ensure_wrapper(int& val) {
+//	return value_t(val);
+//}
 constexpr bool_t ensure_wrapper(bool& val) {
 	return bool_t{ val };
 }
