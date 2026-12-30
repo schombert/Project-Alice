@@ -1417,10 +1417,60 @@ void make_trade_center_tooltip(sys::state& state, text::columnar_layout& content
 	text::add_line(
 		state,
 		contents,
+		"port_price_market",
+		text::variable_type::val,
+		text::fp_currency{
+			state.world.market_get_weighted_port_price_cost(market) * 10000.f
+		},
+		15
+	);
+	text::add_line(
+		state,
+		contents,
 		"port_price",
 		text::variable_type::val,
 		text::fp_currency{
-			state.world.province_get_service_price(province, services::list::port_capacity)
+			state.world.province_get_service_price(province, services::list::port_capacity) * 10000.f
+		},
+		15
+	);
+	text::add_line(
+		state,
+		contents,
+		"port_supply",
+		text::variable_type::val,
+		text::fp_two_places {
+			state.world.province_get_service_supply_private(province, services::list::port_capacity)
+		},
+		15
+	);
+	text::add_line(
+		state,
+		contents,
+		"port_demand",
+		text::variable_type::val,
+		text::fp_two_places{
+			state.world.province_get_service_demand_forbidden_public_supply(province, services::list::port_capacity)
+		},
+		15
+	);
+	text::add_line(
+		state,
+		contents,
+		"civilian_port_size",
+		text::variable_type::val,
+		text::fp_two_places{
+			state.world.province_get_advanced_province_building_max_private_size(province, advanced_province_buildings::list::civilian_ports)
+		},
+		15
+	);
+	text::add_line(
+		state,
+		contents,
+		"civilian_port_expansion_rate",
+		text::variable_type::val,
+		text::fp_two_places{
+			state.world.province_get_advanced_province_building_private_expansion_rate(province, advanced_province_buildings::list::civilian_ports)
 		},
 		15
 	);
@@ -1466,6 +1516,26 @@ void make_trade_center_tooltip(sys::state& state, text::columnar_layout& content
 		15
 	);
 
+	text::add_line(
+		state,
+		contents,
+		"city_size",
+		text::variable_type::val,
+		text::fp_two_places{
+			state.world.province_get_advanced_province_building_max_private_size(province, advanced_province_buildings::list::local_cities_and_towns)
+		},
+		15
+	);
+	text::add_line(
+		state,
+		contents,
+		"city_expansion_rate",
+		text::variable_type::val,
+		text::fp_two_places{
+			state.world.province_get_advanced_province_building_private_expansion_rate(province, advanced_province_buildings::list::local_cities_and_towns)
+		},
+		15
+	);
 
 	for (int i = 0; i < advanced_province_buildings::list::total; i++) {
 		

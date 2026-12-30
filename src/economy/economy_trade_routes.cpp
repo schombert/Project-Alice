@@ -196,17 +196,17 @@ inline auto trade_route_compute_change_multiplier(
 	auto earn_per_unit = price_import * trade_good_loss_mult;
 	auto pay_per_unit = price_export * (1.f + export_tariff + merchant_cut) + price_import * import_tariff + transport_cost;
 	auto owner_is_exporter = owner == origin;
-	auto price_sold = adaptive_ve::select<decltype(owner_is_exporter), scalar>(owner_is_exporter, price_import, price_export);
-	auto budget_scale = adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), 1.f - import_budget_scale);
-	auto budget_factor = adaptive_ve::min(adaptive_ve::constant_value<scalar>(1.f), adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), budget / (1.f + import_budget_scale * 5.f) / 100.f * budget_scale / (economy::price_properties::commodity::min + price_sold)));
+	auto price_sold = adaptive_ve::select<decltype(owner_is_exporter), scalar>(owner_is_exporter, price_import, pay_per_unit);
+	//auto budget_scale = adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), 1.f - import_budget_scale);
 
 	auto hard_limit = transport_availability;
 	auto soft_limit = expected_to_sell * expected_to_buy;
 	auto change_multiplier =
 		adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), (hard_limit - 0.9f) / 0.1f)
-		* adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), (soft_limit - 0.8f) / 0.2f)
-		* adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), (budget_scale - 0.1f) / 0.2f)
-		* adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), adaptive_ve::min(adaptive_ve::constant_value<scalar>(100.f), budget / (economy::price_properties::commodity::min + 100.f * price_sold) - 0.01f));
+		* soft_limit
+		//* adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), (soft_limit - 0.5f) / 0.5f)
+		//* adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), (budget_scale - 0.1f) / 0.2f)
+		* adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), adaptive_ve::min(adaptive_ve::constant_value<scalar>(2.f), budget / (economy::price_properties::commodity::min + 100.f * price_sold)));
 
 	return change_multiplier;
 }
@@ -245,13 +245,18 @@ inline auto trade_route_compute_decay(
 	auto earn_per_unit = price_import * trade_good_loss_mult;
 	auto pay_per_unit = price_export * (1.f + export_tariff + merchant_cut) + price_import * import_tariff + transport_cost;
 	auto owner_is_exporter = owner == origin;
-	auto price_sold = adaptive_ve::select<decltype(owner_is_exporter), scalar>(owner_is_exporter, price_import, price_export);
 	auto budget_scale = adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), 1.f - import_budget_scale);
-	auto budget_factor = adaptive_ve::min(adaptive_ve::constant_value<scalar>(1.f), adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.f), budget / (1.f + import_budget_scale * 5.f) / 100.f * budget_scale / (economy::price_properties::commodity::min + price_sold)));
 
 	auto hard_limit = transport_availability;
 	auto soft_limit = expected_to_sell * expected_to_buy;
-	auto decay = adaptive_ve::max(adaptive_ve::constant_value<scalar>(0.99f), adaptive_ve::min(adaptive_ve::constant_value<scalar>(1.f), 0.5f + hard_limit * soft_limit * budget_scale));
+	auto decay =
+		adaptive_ve::max(
+			adaptive_ve::constant_value<scalar>(0.995f),
+			adaptive_ve::min(
+				adaptive_ve::constant_value<scalar>(1.f),
+				0.5f + hard_limit * soft_limit * budget_scale
+			)
+		);
 
 	return decay;
 }
@@ -293,7 +298,8 @@ inline auto trade_route_compute_next_volume(
 	auto pay_per_unit = price_export * (1.f + export_tariff + merchant_cut) + price_import * import_tariff + transport_cost;
 
 	auto diff = 2.f * (earn_per_unit - pay_per_unit) / (economy::price_properties::commodity::min + earn_per_unit);
-	auto change = 0.01f * (0.1f + 0.001f * current_volume) * diff;
+
+	auto change = 0.5f * (0.1f + 0.001f * current_volume) * diff;
 	auto change_is_negative = change <= adaptive_ve::constant_value<scalar>(0.f);
 	auto change_slow_down_expansion = adaptive_ve::select<decltype(change_is_negative), scalar>(change_is_negative, change, change * change_multiplier);
 	auto next = adaptive_ve::select<BOOL_IN1, scalar>(
@@ -428,10 +434,10 @@ void make_trade_volume_tooltip(
 	auto target = adaptive_ve::trade_route_get_target<false, term::trade_route_id_wrapper>(state, trade_route);
 	auto price_origin = adaptive_ve::market_get_price<false>(state, origin, cid_wrapper);
 	auto price_target = adaptive_ve::market_get_price<false>(state, target, cid_wrapper);
-	auto confidence_export = adaptive_ve::max(adaptive_ve::constant_value<float>(0.5f), adaptive_ve::market_get_price_confidence<false>(state, origin, cid_wrapper));
-	auto confidence_import = adaptive_ve::max(adaptive_ve::constant_value<float>(0.5f), adaptive_ve::market_get_price_confidence<false>(state, target, cid_wrapper));
+	auto confidence_export = adaptive_ve::max(adaptive_ve::constant_value<float>(0.75f), adaptive_ve::market_get_price_confidence<false>(state, origin, cid_wrapper));
+	auto confidence_import = adaptive_ve::max(adaptive_ve::constant_value<float>(0.75f), adaptive_ve::market_get_price_confidence<false>(state, target, cid_wrapper));
 	auto price_export = price_origin / confidence_export;
-	auto price_import = price_target * confidence_import;
+	auto price_import = price_target;
 
 	auto price_export_computed = term::compute(state, nullptr, price_export);
 	auto price_import_computed = term::compute(state, nullptr, price_import);
@@ -729,21 +735,21 @@ trade_route_volume_change_reasons predict_trade_route_volume_change(
 
 	auto sold_boundary = stockpile_to_supply / (stockpile_spoilage + stockpile_to_supply);
 
-	auto confidence_export = std::max(0.5f, state.world.market_get_price_confidence(A, c));
-	auto confidence_import = std::max(0.5f, state.world.market_get_price_confidence(B, c));
+	auto confidence_export = std::max(0.75f, state.world.market_get_price_confidence(A, c));
+	auto confidence_import = std::max(0.75f, state.world.market_get_price_confidence(B, c));
 
 	result.export_price_confidence = confidence_export;
 	result.import_price_confidence = confidence_import;
 
 	auto price_export = state.world.market_get_price(A, c) / confidence_export;
-	auto price_import = state.world.market_get_price(B, c) * confidence_import;
+	auto price_import = state.world.market_get_price(B, c);
 
 	auto transport_availability = is_sea_route
 		? state.world.market_get_naval_transportation_demand_satisfaction(owner)
 		: state.world.market_get_land_transportation_demand_satisfaction(owner);
 
 	auto import_budget_scale = state.world.market_get_trade_house_budget_import_scale(B);
-	auto budget = 1.f + state.world.market_get_total_earn(B);
+	auto budget = 1.f + state.world.market_get_total_earn(B) - state.world.market_get_total_paid(B);
 	result.budget = budget;
 
 	auto price_sold = owner == A ? price_import : price_export;
@@ -791,7 +797,7 @@ void update_trade_routes_volume(
 		auto target = state.world.trade_route_get_target(trade_route);
 
 		auto owner = state.world.trade_route_get_owner(trade_route);
-		auto budget = 1.f + state.world.market_get_total_earn(target);
+		auto budget = 1.f + state.world.market_get_total_earn(target) - state.world.market_get_total_paid(target);
 
 		auto s_origin = state.world.market_get_zone_from_local_market(origin);
 		auto s_target = state.world.market_get_zone_from_local_market(target);
@@ -862,17 +868,21 @@ void update_trade_routes_volume(
 
 			auto price_origin = adaptive_ve::market_get_price<true>(state, origin, c);
 			auto price_target = adaptive_ve::market_get_price<true>(state, target, c);
-			auto confidence_import = adaptive_ve::max(adaptive_ve::constant_value<ve::fp_vector>(0.5f), adaptive_ve::market_get_price_confidence<true>(state, target, c));
-			auto confidence_export = adaptive_ve::max(adaptive_ve::constant_value<ve::fp_vector>(0.5f), adaptive_ve::market_get_price_confidence<true>(state, origin, c));
-			auto price_import = price_target * confidence_import;
+			auto confidence_import = adaptive_ve::max(adaptive_ve::constant_value<ve::fp_vector>(0.75f), adaptive_ve::market_get_price_confidence<true>(state, target, c));
+			auto confidence_export = adaptive_ve::max(adaptive_ve::constant_value<ve::fp_vector>(0.75f), adaptive_ve::market_get_price_confidence<true>(state, origin, c));
+			auto price_import = price_target;
 			auto price_export = price_origin / confidence_export;
-
 
 			auto multiplier_value = trade_route_compute_change_multiplier<true, ve::fp_vector>(
 				state, reset_route, is_sea_route,
 				trade_route, c,
 				export_tariff, import_tariff, transport_cost, budget, trade_good_loss_mult, merchant_cut, price_import, price_export
-			);			
+			);
+
+			//if(ignore_reality) {
+				//multiplier_value = ve::max(ve::fp_vector { 0.01f }, multiplier_value);
+			//}
+
 			auto decay_value = trade_route_compute_decay<true, ve::fp_vector>(
 				state, reset_route, is_sea_route,
 				trade_route, c,
@@ -886,6 +896,7 @@ void update_trade_routes_volume(
 			);
 
 			state.world.trade_route_set_volume(trade_route, c, next);
+			//state.world.trade_route_set_volume(trade_route, c, 0.f);
 		}
 	});
 }
@@ -1259,10 +1270,10 @@ void fill_trade_buffers(
 			auto sat = state.world.market_get_actual_probability_to_buy(origin, cid);
 			state.world.market_set_export(origin, cid, state.world.market_get_export(origin, cid) + sat * volume);
 			state.world.market_set_import(target, cid, state.world.market_get_export(target, cid) + sat * volume * lost_modifier);
-			state.world.market_set_stockpile(target, cid, state.world.market_get_stockpile(target, cid) + sat * volume * lost_modifier);
 			if(presimulation && state.world.commodity_get_actually_exists_in_nature(cid)) {
-				state.world.market_set_stockpile(target, cid, state.world.market_get_stockpile(target, cid) + volume);
+				sat = std::min(1.f, 1.05f * sat);
 			}
+			state.world.market_set_stockpile(target, cid, state.world.market_get_stockpile(target, cid) + sat * volume * lost_modifier);
 		});
 	});
 	uint32_t total_markets = state.world.market_size();
@@ -1300,9 +1311,9 @@ void fill_trade_buffers(
 				});
 			});
 
-			state.world.market_set_arbitrage(origin, state.world.market_get_arbitrage(origin) + total_arbitrage);
-			state.world.market_set_export_cut(origin, state.world.market_get_export_cut(origin) + total_earn_export);
-			state.world.market_set_tariff_collected(origin, state.world.market_get_tariff_collected(origin) + total_origin_tariff);
+			state.world.market_set_arbitrage(origin, state.world.market_get_arbitrage(origin) + total_arbitrage * state.inflation);
+			state.world.market_set_export_cut(origin, state.world.market_get_export_cut(origin) + total_earn_export * state.inflation);
+			state.world.market_set_tariff_collected(origin, state.world.market_get_tariff_collected(origin) + total_origin_tariff * state.inflation);
 		}
 		{
 			dcon::market_id target{ dcon::market_id::value_base_t(k) };
@@ -1336,9 +1347,9 @@ void fill_trade_buffers(
 				});
 			});
 
-			state.world.market_set_arbitrage(target, state.world.market_get_arbitrage(target) + total_arbitrage);
-			state.world.market_set_import_spending(target, state.world.market_get_import_spending(target) + total_spend_import);
-			state.world.market_set_tariff_collected(target, state.world.market_get_tariff_collected(target) + total_target_tariff);
+			state.world.market_set_arbitrage(target, state.world.market_get_arbitrage(target) + total_arbitrage * state.inflation);
+			state.world.market_set_import_spending(target, state.world.market_get_import_spending(target) + total_spend_import * state.inflation);
+			state.world.market_set_tariff_collected(target, state.world.market_get_tariff_collected(target) + total_target_tariff * state.inflation);
 		}
 	});
 }

@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <string>
+#include <economy_stats.hpp>
 
 #include "commands.hpp"
 #include "economy_stats.hpp"

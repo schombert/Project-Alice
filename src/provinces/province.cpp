@@ -2308,6 +2308,10 @@ void update_colonization(sys::state& state) {
 }
 
 dcon::province_id state_get_coastal_capital(sys::state const& state, dcon::state_instance_id s) {
+	auto actual_capital = state.world.state_instance_get_capital(s);
+	if(state.world.province_get_port_to(actual_capital)) {
+		return actual_capital;
+	}
 	auto d = state.world.state_instance_get_definition(s);
 	auto o = state.world.state_instance_get_nation_from_state_ownership(s);
 	auto max_pop = -100.0f; // start as negative number so that states w/ only 0 pops can pick a coastal capital

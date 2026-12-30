@@ -2,6 +2,7 @@
 #include "province.hpp"
 #include "province_templates.hpp"
 #include "system_state.hpp"
+#include "advanced_province_buildings.hpp"
 #include <set>
 
 namespace trade_network {
@@ -9,26 +10,12 @@ namespace trade_network {
 /*
 We want to have at the very least two connections as the baseline:
 
-Havana to Port-au-Prince
+Havana to Port-au-Prince or any other local port
 	This connection represents local trade connections which are important to make smaller and less populated nations playable.
 New York to London
 	This connection represents more global trade connections between industrial powerhouses with a lot of population.
 
-At the start of the game:
-
-Population of Cuba is ~250k male adults
-Population of Haiti ~160k male adults
-Distance between Havana and Port-au-Prince is roughly 1'300 km
-
-Population of New York State is ~600k male adults
-Population of South East England is ~900k male adults
-Distance between New York and London is roughly 7'000 km
-
-But actual connection between London and New York is handled via additional multiplier due to them being "regional trade centers".
-So we are free to artificially decrease the target distance by some factor to weed out excess trade routes.
 We don't want to have too many trade routes: initial trade routes count should be something like 8k for the starting scenario.
-We use an arbitrary value of CLASSIFIER people to distinguish "global" nodes which participate in the global scoring from local nodes.
-Population of big nodes is "clamped" down to this value during calculations of local connectivity.
 
 Local connectivity is tricky because distances and population numbers between states vary a lot and we can't just assume certain values.
 So for every state we want to find LOCALLY good candidates, which means collection of some stats on local distances to potential candidates.
@@ -36,20 +23,16 @@ So for every state we want to find LOCALLY good candidates, which means collecti
 Explanation of global multiplier:
 We want to pursue 2 contradictory goals.
 - Avoid rampant growth of trade routes with growth of population.
-- Increase world connectivity as the world grows.
+- Increase world connectivity as the world trade grows.
 Additive factor ensures that there is at least some growth which depends on population growth.
 Averaging with world_pop_1836 / world_population (a value which decreases over time) reduces this multiplier as the game goes on.
 */
 
-constexpr float world_pop_1836 = 245'494'464.f;
-constexpr float CLASSIFIER_BIG = 500'000.f;
+// 2 is added to compensate for various multipliers like naval bases increasing potential for trade route connections
 constexpr float london_to_ny = 7'000.f / 2.f;
-constexpr float havana_to_pac = 1'600.f;
-constexpr float london_pop = 600'000.f;
-constexpr float ny_pop = 900'000.f;
-constexpr float havana_pop = 250'000.f;
-constexpr float pac_pop = 160'000.f;
-constexpr float CLASSIFIER_SMALL = std::max(pac_pop, havana_pop);
+//constexpr float havana_to_pac = 1'600.f;
+constexpr float london_score = 200'000.f;
+constexpr float ny_score = 100'000.f;
 
 struct parent_link {
 	dcon::market_id leaf;
@@ -57,63 +40,58 @@ struct parent_link {
 	float dist;
 };
 
+
+float get_state_base_score(sys::state const& state, dcon::state_instance_id s) {
+	auto total_ports = 0.f;
+	province::for_each_province_in_state_instance(state, s, [&](auto p) {
+		total_ports = total_ports + state.world.province_get_advanced_province_building_max_private_size(
+			p,
+			advanced_province_buildings::list::civilian_ports
+		);
+	});
+	return total_ports;
+}
+
 float local_base_trade_distance(sys::state const& state, dcon::state_instance_id origin, dcon::province_id sampled_province, float baseline_population) {
-	auto local_base_distance = 20'000.f;
+	auto local_base_distance = 40'000.f;
 	// gather stats required for local connectivity
 	state.world.for_each_state_instance([&](auto sid) {
 		if(sid == origin)
 			return;
 		auto target_capital = state.world.state_instance_get_capital(sid);
 		auto distance_approximation = province::direct_distance_km(state, sampled_province, target_capital) + 1.f;
-		float score_target = state.world.state_instance_get_demographics(sid, demographics::total);
-		if(score_target > baseline_population * 0.75f) {
+		float score_target = get_state_base_score(state, sid);
+		if(score_target > baseline_population * 1.25f) {
 			local_base_distance = std::min(local_base_distance, distance_approximation);
 		}
 	});
-	return local_base_distance * 2.f;
+	return local_base_distance * 1.25f;
 }
 
-float get_local_average_population(sys::state const& state, dcon::state_instance_id origin, dcon::province_id sampled_province, float baseline_population, float base_distance) {
-	auto local_average_population = baseline_population;
-	auto local_count = 1.f;
+float get_local_expected_score(sys::state const& state, dcon::state_instance_id origin, dcon::province_id sampled_province, float baseline_population, float base_distance) {
+	auto local_score = baseline_population;
+	//auto local_count = 1.f;
 	state.world.for_each_state_instance([&](auto sid) {
 		if(sid == origin)
 			return;
 		auto target_capital = state.world.state_instance_get_capital(sid);
 		auto distance_approximation = province::direct_distance_km(state, sampled_province, target_capital) + 1.f;
-		float score_target = state.world.state_instance_get_demographics(sid, demographics::total);
-		if(distance_approximation < base_distance) {
-			local_count += 1.f;
-			local_average_population += score_target;
+		if(distance_approximation < 1500.f) {
+			float score_target = get_state_base_score(state, sid);
+			//local_count += 1.f;
+			//local_average_population += score_target;
+			if(score_target > local_score) {
+				local_score = score_target;
+			}
 		}
 	});
-	return std::max(baseline_population, local_average_population / local_count);
+	//return std::max(baseline_population, local_score / local_count);
+	return local_score;
 }
 
 
 
 void recalculate_markets_distance(sys::state& state) {
-	state.world.execute_parallel_over_market([&](auto markets) {
-		auto sids = state.world.market_get_zone_from_local_market(markets);
-		auto population = ve::apply([&](auto sid) {
-			return state.world.state_instance_get_demographics(sid, demographics::total);
-			}, sids
-		);
-		auto naval_base = ve::to_float(ve::apply([&](auto sid) {
-			return military::state_naval_base_level(state, sid);
-			}, sids
-		));
-
-		auto railroads = ve::to_float(ve::apply([&](auto sid) {
-			return military::state_railroad_level(state, sid);
-			}, sids
-		));
-
-		auto throughput = 100.f + 8000.f * naval_base + 1000.f * railroads + population / 50.f;
-
-		state.world.market_set_max_throughput(markets, throughput);
-	});
-
 	static tagged_vector<fixed_bool_t, dcon::trade_route_id> to_delete;
 	to_delete.resize(state.world.trade_route_size());
 	std::fill(to_delete.begin(), to_delete.end(), false);
@@ -215,10 +193,16 @@ float sea_trade_route_distance(sys::state const& state, dcon::province_id a, dco
 }
 
 trade_candidate_information process_trade_partner_candidate(
-	sys::state const& state, sea_trade_candidate_data origin, sea_trade_candidate_data target,
-	float local_base_distance, float local_base_population, float global_mult
+	sys::state const& state,
+	sea_trade_candidate_data origin,
+	sea_trade_candidate_data target,
+	float global_mult
 ) {
 	trade_candidate_information result {};
+	result.target_state_instance = target.state_instance;
+
+	bool different_region = origin.connected_coastal_region != target.connected_coastal_region;
+
 	if(target.state_instance == origin.state_instance) {
 		result.reason = candidate_failure_reason::same_state;
 		return result;
@@ -243,28 +227,57 @@ trade_candidate_information process_trade_partner_candidate(
 	}
 
 	result.potentially_valid =  true;
-	
+
+	float local_distance_bound = 5000.f;
 	float mult = 1.f;
+	auto overlord = state.world.overlord_get_ruler(state.world.nation_get_overlord_as_subject(target.owner));
+	auto sphere_owner = state.world.nation_get_in_sphere_of(target.owner);
+	auto offset_big_score = -2.f * state.defines.alice_port_size_per_starting_naval_base;
+	bool friendly_partners = false;
+	if(target.owner == origin.owner) {
+		mult = mult * 2.f;
+		friendly_partners = true;
+	} else if(sphere_owner == origin.owner || overlord == origin.owner) {
+		mult = mult * 1.5f;
+		friendly_partners = true;
+	}
+
+	if(!different_region) {
+		mult = mult * 0.25f;
+	}
+
+	if(friendly_partners) {
+		offset_big_score = 0.f;
+		local_distance_bound = 20000.f;
+	}
+
 	mult += std::min(origin.naval_base_level, target.naval_base_level) * naval_base_level_to_market_attractiveness;
 	auto distance_approximation = province::direct_distance_km(state, origin.coast, target.coast) + 1.f;
 
-	float score_origin = origin.population;
-	float score_target = target.population;
+	float score_origin = origin.score;
+	float score_target = target.score;
 
 	auto approx_big_score_distance = std::min(1.f, london_to_ny / distance_approximation);
-	auto approx_small_score_distance = local_base_distance / distance_approximation;
+	auto approx_small_score_distance = std::min(4.f, std::min(local_distance_bound, origin.local_distance_to_nearby_port) / distance_approximation);
 
 	score_origin *= global_mult;
 	score_target *= global_mult;
 
-	auto pop_score_origin_big = std::min(4.f, (score_origin > CLASSIFIER_BIG ? score_origin : 0.f) / london_pop);
-	auto pop_score_target_big = std::min(4.f, (score_target > CLASSIFIER_BIG ? score_target : 0.f) / ny_pop);
+	auto power_balance = std::min(8.f, (score_origin + 1.f) / (score_target + 1.f));
 
-	auto pop_score_origin_small = std::min(2.f, score_origin / local_base_population);
-	auto pop_score_target_small = std::min(2.f, score_target / local_base_population);
+	auto score_origin_big = std::min(4.f, std::max(0.f, score_origin + offset_big_score) / london_score);
+	auto score_target_big = std::min(4.f, std::max(0.f, score_target + offset_big_score) / ny_score);
 
-	float score_big_approx = (mult * pop_score_origin_big * (0.001f + pop_score_target_big)) * approx_big_score_distance;
-	float score_small_approx = (mult * pop_score_origin_small * (0.001f + pop_score_target_small)) * approx_small_score_distance * approx_small_score_distance * approx_small_score_distance;
+	auto score_origin_small = std::min(2.f, score_origin / origin.local_average_score);
+	auto score_target_small = std::min(2.f, score_target / target.local_average_score);
+
+	float score_big_approx = power_balance * (mult * score_origin_big * (0.001f + score_target_big)) * approx_big_score_distance;
+	float score_small_approx = power_balance * (mult * score_origin_small * (0.25f + score_target_small)) * approx_small_score_distance * approx_small_score_distance * approx_small_score_distance;
+
+	if(friendly_partners) {
+		approx_big_score_distance = std::min(1.f, london_to_ny * 2.f / distance_approximation);
+		score_big_approx = power_balance * (mult * std::max(score_origin_big, score_origin_small) * (0.001f + std::max(score_target_big, score_target_small))) * approx_big_score_distance;
+	}
 
 	result.approx_big_score = score_big_approx;
 	result.approx_score = score_small_approx;
@@ -276,12 +289,19 @@ trade_candidate_information process_trade_partner_candidate(
 
 	auto distance_km = sea_trade_route_distance(state, origin.coast, target.coast);
 	auto big_score_distance = std::min(1.f, london_to_ny / distance_km);
-	auto small_score_distance = local_base_distance / distance_km;
-	float score_big = (mult * pop_score_origin_big * (0.001f + pop_score_target_big)) * big_score_distance;
-	float score_small = (mult * pop_score_origin_small * (0.001f + pop_score_target_small)) * small_score_distance * small_score_distance * small_score_distance;
+	auto small_score_distance = std::min(4.f, std::min(local_distance_bound, origin.local_distance_to_nearby_port) / distance_km);
+	float score_big = power_balance * (mult * score_origin_big * (0.001f + score_target_big)) * big_score_distance;
+	float score_small = power_balance * (mult * score_origin_small * (0.25f + score_target_small)) * small_score_distance * small_score_distance * small_score_distance;
+
+	if(friendly_partners) {
+		big_score_distance = std::min(1.f, london_to_ny * 2.f / distance_km);
+		score_big = power_balance * (mult * std::max(score_origin_big, score_origin_small) * (0.001f + std::max(score_target_big, score_target_small))) * big_score_distance;
+	}
 
 	result.big_score = score_big;
 	result.score = score_small;
+
+	//result.big_score = 0.f;
 
 	if(result.big_score <= 1.f && result.score <= 1.f) {
 		result.reason = candidate_failure_reason::none;
@@ -292,34 +312,7 @@ trade_candidate_information process_trade_partner_candidate(
 
 
 void generate_sea_trade_routes(sys::state& state) {
-	// buffer for "capitals" of connected regions:
-	std::array<dcon::state_instance_id, 4000> capital_of_region = {};
-	std::array<float, 10000> population_of_region = { };
 	std::vector<sea_trade_candidate_data> candidates { };
-
-	state.world.for_each_state_instance([&](auto candidate) {
-		// auto capital = state.world.state_instance_get_capital(candidate);
-		auto capital = province::state_get_coastal_capital(state, candidate);
-		if(capital) {
-			auto connected_region = state.world.province_get_connected_coast_id(capital);
-			auto size = state.world.state_instance_get_demographics(
-				candidate, demographics::total
-			);
-
-			population_of_region[connected_region] += size;
-
-			if(!capital_of_region[connected_region]) {
-				capital_of_region[connected_region] = candidate;
-			} else {
-				auto current_population = state.world.state_instance_get_demographics(
-					capital_of_region[connected_region], demographics::total
-				);
-				if(size > current_population) {
-					capital_of_region[connected_region] = candidate;
-				}
-			}
-		}
-	});
 
 	float world_population = 0.f;
 	state.world.for_each_nation([&](auto nation) {
@@ -335,43 +328,23 @@ void generate_sea_trade_routes(sys::state& state) {
 		data.market = state.world.state_instance_get_market_from_local_market(candidate);
 		data.naval_base_level = (float)(military::state_naval_base_level(state, candidate));
 		data.owner = state.world.state_instance_get_nation_from_state_ownership(candidate);
-		data.population = state.world.state_instance_get_demographics(candidate, demographics::total);
+		data.score = get_state_base_score(state, candidate);
 		data.state_instance = candidate;
-
 		if(!data.coast) {
 			return;
 		}
-
 		data.connected_coastal_region = state.world.province_get_connected_coast_id(data.coast);
-		if(data.state_instance == capital_of_region[data.connected_coastal_region]) {
-			auto region_population = population_of_region[data.connected_coastal_region];
-			data.population = std::max(data.population, region_population * 0.3f);
-		}
+
+		data.local_distance_to_nearby_port = local_base_trade_distance(state, data.state_instance, data.coast, data.score);
+		data.local_average_score = get_local_expected_score(state, data.state_instance, data.coast, data.score, data.local_distance_to_nearby_port);
 
 		candidates.push_back(data);
 	});
 
 	for(auto& origin : candidates) {
-		auto state_owner_capital = state.world.nation_get_capital(origin.owner);
-		auto state_owner_capital_state = state.world.province_get_state_membership(state_owner_capital);
-		auto local_base_distance = local_base_trade_distance(state, origin.state_instance, origin.coast, origin.population);
-		auto local_average_population = get_local_average_population(state, origin.state_instance, origin.coast, origin.population, local_base_distance);
-
 		for(auto& target : candidates) {
-			auto origin_is_regional_capital = capital_of_region[origin.connected_coastal_region] == origin.state_instance;
-			auto target_is_regional_capital = capital_of_region[target.connected_coastal_region] == target.state_instance;
-			auto origin_is_capital = state_owner_capital_state == origin.state_instance;
-			auto target_is_capital = state_owner_capital_state == target.state_instance;
-
-			auto capital_vs_region = origin_is_capital && target_is_regional_capital;
-			auto region_vs_capital = target_is_capital && origin_is_regional_capital;
-			auto capital_and_connected_region = capital_vs_region || region_vs_capital;
-
-			bool same_owner = target.owner == origin.owner;
-			bool different_region = origin.connected_coastal_region != target.connected_coastal_region;
-			bool must_connect = same_owner && different_region && capital_and_connected_region;
-			auto score = process_trade_partner_candidate(state, origin, target, local_base_distance, local_average_population, global_multiplier);
-			must_connect = must_connect || score.score >= 1.f || score.big_score >= 1.f;
+			auto score = process_trade_partner_candidate(state, origin, target, global_multiplier);
+			bool must_connect = score.score >= 1.f || score.big_score >= 1.f;
 
 			if(must_connect && score.potentially_valid) {
 				{
@@ -388,6 +361,7 @@ void generate_sea_trade_routes(sys::state& state) {
 		}
 	}
 
+	/*
 	std::vector<float> nation_to_max_population = { };
 	nation_to_max_population.resize(state.world.nation_size());
 
@@ -515,6 +489,7 @@ void generate_sea_trade_routes(sys::state& state) {
 		state.world.trade_route_set_owner(new_route_to, best_parent[i].parent);
 		state.world.trade_route_set_owner(new_route_from, best_parent[i].parent);
 	}
+	*/
 }
 
 void generate_initial_trade_routes(sys::state& state) {

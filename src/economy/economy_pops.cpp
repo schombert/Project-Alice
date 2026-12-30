@@ -187,9 +187,9 @@ auto prepare_pop_budget_templated(
 	VALUE luxury_satisfaction_per_pound = 1.f / (luxury_costs + economy::price_properties::commodity::min);
 
 
-	VALUE life_satisfaction_priority= adaptive_ve::max<VALUE>(0.f, life_satisfaction_per_pound * savings_positive - 0.01f);
-	VALUE everyday_satisfaction_priority = adaptive_ve::max<VALUE>(0.f, everyday_satisfaction_per_pound * savings_positive - 0.01f);
-	VALUE luxury_satisfaction_priority = adaptive_ve::max<VALUE>(0.f, luxury_satisfaction_per_pound * savings_positive - 0.01f);
+	VALUE life_satisfaction_priority= adaptive_ve::max<VALUE>(0.f, life_satisfaction_per_pound * savings_positive - 0.1f);
+	VALUE everyday_satisfaction_priority = adaptive_ve::max<VALUE>(0.f, everyday_satisfaction_per_pound * savings_positive - 0.1f);
+	VALUE luxury_satisfaction_priority = adaptive_ve::max<VALUE>(0.f, luxury_satisfaction_per_pound * savings_positive - 0.1f);
 
 	VALUE total_score = life_satisfaction_priority + everyday_satisfaction_priority + luxury_satisfaction_priority + 0.01f;
 
@@ -256,8 +256,12 @@ auto prepare_pop_budget_templated(
 		// all consumption goes first in this model
 		state.world.for_each_consumption_category([&](auto cat) {
 			auto base_cost = state.world.market_get_cost_per_consumption_category(markets, cat);
+			auto satisfaction = state.world.consumption_category_get_satisfaction_score(cat);
 			auto cost = base_cost * pop_size / state.defines.alice_needs_scaling_factor;
-			auto can_spend = adaptive_ve::min<VALUE>(2.f * cost, spend_on_categories);
+			auto can_spend = adaptive_ve::min<VALUE>(1.5f * cost, spend_on_categories);
+			auto satisfaction_per_pound = satisfaction / (base_cost + price_properties::commodity::min);
+			auto potential_satisfaction = adaptive_ve::min<VALUE>(1.f, adaptive_ve::max<VALUE>(0.f, spend_on_categories * satisfaction_per_pound - 1.f));
+			can_spend = can_spend * potential_satisfaction;
 			auto depends_on = state.world.consumption_category_get_buy_after(cat).id;
 			auto scales_with = state.world.consumption_category_get_scale_with(cat).id;
 			auto scale = ve::fp_vector{1.f};
@@ -1570,9 +1574,9 @@ void update_income_national_subsidy(sys::state& state){
 	// remove investment dividents:
 	state.world.execute_serial_over_nation([&](auto ids) {
 		auto investment = state.world.nation_get_private_investment(ids);
-		state.world.nation_set_private_investment(ids, investment * (1.f - investment_divident_rate));
+		state.world.nation_set_private_investment(ids, investment * state.inflation * (1.f - investment_divident_rate));
 		auto bank = state.world.nation_get_national_bank(ids);
-		state.world.nation_set_national_bank(ids, bank * (1.f - investment_divident_rate));
+		state.world.nation_set_national_bank(ids, bank * state.inflation * (1.f - investment_divident_rate));
 	});
 }
 
