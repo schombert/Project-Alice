@@ -868,6 +868,7 @@ unit_hull;Scafo ?G$x$
 unit_fire_range;Poligono di tiro ?G$x$
 unit_supply_consumption;Consumo fornitura ?R$x$
 unit_supply_load;Peso dei materiali di consumo ?R$x$
+unit_naval_construction_limit;Limite nazionale di costruzione navale (in servizio e in coda): $x$/$y$
 unit_defence;Difesa ?G$x$
 unit_discipline;Disciplina ?G$x$
 unit_maneuver;Manovra ?G$x$

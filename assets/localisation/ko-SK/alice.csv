@@ -862,6 +862,7 @@ unit_hull;선체 ?G$x$
 unit_fire_range;사거리 ?G$x$
 unit_supply_consumption;보급 소모 ?R$x$
 unit_supply_load;보급량 ?R$x$
+unit_naval_construction_limit;국가 함선 건조 한도 (운용 중 및 건조 대기): $x$/$y$
 unit_defence;방어 ?G$x$
 unit_discipline;훈련도 ?G$x$
 unit_maneuver;기동 ?G$x$

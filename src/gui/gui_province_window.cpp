@@ -1963,8 +1963,14 @@ public:
 
 	void on_update(sys::state& state) noexcept override {
 		disabled = true;
-		//
 		auto p = retrieve<dcon::province_id>(state, parent);
+		if constexpr(std::is_same_v<T, dcon::navy_id>) {
+			auto queue = state.world.province_get_province_naval_construction(p);
+			if(queue.begin() != queue.end() && state.world.province_get_nation_from_province_ownership(p) == state.local_player_nation) {
+				disabled = false;
+				return;
+			}
+		}
 		for(uint8_t i = 2; i < state.military_definitions.unit_base_definitions.size(); i++) {
 			auto utid = dcon::unit_type_id(i);
 			auto const& def = state.military_definitions.unit_base_definitions[utid];

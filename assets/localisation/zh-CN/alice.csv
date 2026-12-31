@@ -861,6 +861,7 @@ unit_hull;船体 ?G$x$
 unit_fire_range;射程 ?G$x$
 unit_supply_consumption;补给消耗 ?R$x$
 unit_supply_load;补给量 ?R$x$
+unit_naval_construction_limit;全国舰船建造上限（服役中和建造队列）：$x$/$y$
 unit_defence;防御 ?G$x$
 unit_discipline;训练度 ?G$x$
 unit_maneuver;机动 ?G$x$
