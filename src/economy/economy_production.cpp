@@ -2160,8 +2160,7 @@ void update_employment(sys::state& state, bool ignore_reality, float presim_empl
 		auto price_output = ve::apply([&](dcon::nation_id n, dcon::state_instance_id state_instance, dcon::market_id market, dcon::commodity_id cid, dcon::factory_id factory, float base) {
 			bool subsidized = is_subsidized(state, factory, n, state_instance);
 			auto subsidy = (subsidized ? state.world.nation_get_subsidy_token_price(n) / base : 0.f) ;
-			auto confidence = state.world.market_get_price_confidence(market, cid);
-			return state.world.market_get_price(market, cid) * confidence + subsidy;
+			return state.world.market_get_price(market, cid) + subsidy;
 		}, state.world.province_get_nation_from_province_ownership(pid), sid, mid, output, facids, base_output);
 
 		auto supply = ve::apply([&](dcon::market_id market, dcon::commodity_id cid) {
