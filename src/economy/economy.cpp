@@ -2532,9 +2532,9 @@ std::vector<full_construction_factory> estimate_private_investment_construct(sys
 			continue; // already building
 
 		int32_t num_factories = province_factory_count(state, s);
-		auto urbanisation = state.world.province_get_advanced_province_building_max_private_size(s, advanced_province_buildings::list::local_cities_and_towns);
+		int32_t factory_cap = province_factory_count(state, s);
 
-		if(num_factories >= int32_t(state.defines.factories_per_state * urbanisation / economy::factories_per_state_required_city_size)) {
+		if(num_factories >= factory_cap) {
 			continue;
 		}
 
@@ -3086,10 +3086,8 @@ void daily_update(sys::state& state, bool presimulation, float presimulation_sta
 		state.world.province_for_each_factory_location(province, [&](dcon::factory_location_id factory_location) {
 			auto factory = state.world.factory_location_get_factory(factory_location);
 			auto building_type = state.world.factory_get_building_type(factory);
-			auto output_type = state.world.factory_type_get_output(building_type);
-			auto priority = state.world.nation_get_production_directive(nation, production_directives::to_key(state, output_type));
-			auto priority_local = state.world.state_instance_get_production_directive(area, production_directives::to_key(state, output_type));
-			if(priority || priority_local) {
+			bool subsidized = is_subsidized(state, factory, nation, area);
+			if(subsidized) {
 				auto base_output = state.world.factory_type_get_output_amount(building_type);
 				auto factory_output = state.world.factory_get_output(factory);
 				auto effective_output = factory_output / base_output;
@@ -3104,15 +3102,14 @@ void daily_update(sys::state& state, bool presimulation, float presimulation_sta
 	});
 
 	province::for_each_nation_owned_province_parallel_over_nation(state, [&](dcon::nation_id nation, dcon::province_id province) {
-		state.world.for_each_commodity([&](auto cid) {
+		state.world.for_each_commodity([&](dcon::commodity_id cid) {
 			auto base_output = state.world.commodity_get_rgo_amount(cid);
 			if(base_output == 0.f) return;
 
 			auto area = state.world.province_get_state_membership(province);
-			auto priority = state.world.nation_get_production_directive(nation, production_directives::to_key(state, cid));
-			auto priority_local = state.world.state_instance_get_production_directive(area, production_directives::to_key(state, cid));
+			bool subsidized = is_subsidized(state, cid, nation, area.id);
 
-			if(priority || priority_local) {
+			if(subsidized) {
 				auto rgo_output = state.world.province_get_rgo_output(province, cid);
 				auto effective_output = rgo_output / base_output;
 				auto tokens = state.world.nation_get_subsidy_token_total(nation);
@@ -3130,9 +3127,8 @@ void daily_update(sys::state& state, bool presimulation, float presimulation_sta
 			auto base_output = state.world.commodity_get_artisan_output_amount(cid);
 			if(base_output == 0.f) return;
 			auto area = state.world.province_get_state_membership(province);
-			auto priority = state.world.nation_get_production_directive(nation, production_directives::to_key(state, cid));
-			auto priority_local = state.world.state_instance_get_production_directive(area, production_directives::to_key(state, cid));
-			if(priority || priority_local) {
+			bool subsidized = is_subsidized(state, cid, nation, area.id);
+			if(subsidized) {
 				auto output = state.world.province_get_artisan_actual_production(province, cid);
 				auto effective_output = output / base_output;
 				auto tokens = state.world.nation_get_subsidy_token_total(nation);
@@ -6750,33 +6746,35 @@ void prune_factories(sys::state& state) {
 
 		if(owner.get_is_player_controlled() && (rules & issue_rule::destroy_factory) != 0) // not for players who can manually destroy
 			continue;
+		int32_t factory_count = province_factory_count(state, pid);
+		int32_t factory_cap = province_factory_cap(state, pid);
+		// Only delete any factory in the province if we are at or above factory cap, to leave atleast one factory spot open minimum
+		if(factory_count >= factory_cap) {
+			dcon::factory_id deletion_choice;
 
-		dcon::factory_id deletion_choice;
-		int32_t factory_count = 0;
-
-		for(auto f : state.world.province_get_factory_location(pid)) {
-			++factory_count;
-			auto desired_employment = factory_total_desired_employment(state, f.get_factory());
-			bool unprofitable = f.get_factory().get_unprofitable();
-			if(
-				(desired_employment < 50.f && unprofitable)
-				&&
-				(!deletion_choice || state.world.factory_get_size(deletion_choice) > f.get_factory().get_size())
-			) {
-				deletion_choice = f.get_factory();
+			for(auto f : state.world.province_get_factory_location(pid)) {
+				auto desired_employment = factory_total_desired_employment(state, f.get_factory());
+				bool unprofitable = f.get_factory().get_unprofitable();
+				if(
+					(desired_employment < 50.f && unprofitable)
+					&&
+					(!deletion_choice || state.world.factory_get_size(deletion_choice) > f.get_factory().get_size())
+				) {
+					deletion_choice = f.get_factory();
+				}
 			}
-		}
 
-		// aggressive pruning
-		// to help building more healthy economy instead of 1 profitable giant factory with 6 small 0 scale factories
-		if(deletion_choice) {
-			auto production_type = state.world.factory_get_building_type(deletion_choice);
-			state.world.delete_factory(deletion_choice);
+			// aggressive pruning
+			// to help building more healthy economy instead of 1 profitable giant factory with 6 small 0 scale factories
+			if(deletion_choice) {
+				auto production_type = state.world.factory_get_building_type(deletion_choice);
+				state.world.delete_factory(deletion_choice);
 
-			for(auto proj : pid.get_factory_construction()) {
-				if(proj.get_type() == production_type) {
-					state.world.delete_factory_construction(proj);
-					break;
+				for(auto proj : pid.get_factory_construction()) {
+					if(proj.get_type() == production_type) {
+						state.world.delete_factory_construction(proj);
+						break;
+					}
 				}
 			}
 		}

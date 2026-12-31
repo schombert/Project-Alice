@@ -266,11 +266,8 @@ bool factory_can_be_upgraded(sys::state& state, dcon::nation_id n, dcon::provinc
 
 bool have_available_slots(sys::state& state, dcon::nation_id n, dcon::province_id p, dcon::factory_type_id ftid) {
 	auto num_factories = economy::province_factory_count(state, p);
-	auto urbanisation = state.world.province_get_advanced_province_building_max_private_size(p, advanced_province_buildings::list::local_cities_and_towns);
-
-	return
-		num_factories < int32_t(state.defines.factories_per_state * urbanisation / economy::factories_per_state_required_city_size)
-		&& economy::do_resource_potentials_allow_construction(state, n, p, ftid);
+	auto factory_cap = economy::province_factory_cap(state, p);
+	return num_factories < factory_cap && economy::do_resource_potentials_allow_construction(state, n, p, ftid);
 }
 
 dcon::factory_id retrieve_existing_factory(sys::state& state, dcon::province_id p, dcon::factory_type_id ftid) {

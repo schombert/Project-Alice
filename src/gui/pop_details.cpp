@@ -28,6 +28,7 @@ struct pop_details_main_emm_value_t;
 struct pop_details_main_i_mig_value_t;
 struct pop_details_main_c_mig_value_t;
 struct pop_details_main_to_pop_budget_t;
+struct pop_details_main_savings_value_t;
 struct pop_details_main_t;
 struct pop_details_needs_row_content_t;
 struct pop_details_needs_row_need_icon_t;
@@ -293,6 +294,11 @@ struct pop_details_main_to_pop_budget_t : public alice_ui::template_text_button 
 // BEGIN main::to_pop_budget::variables
 // END
 	bool button_action(sys::state& state) noexcept override;
+	void on_update(sys::state& state) noexcept override;
+};
+struct pop_details_main_savings_value_t : public alice_ui::template_label {
+// BEGIN main::savings_value::variables
+// END
 	void on_update(sys::state& state) noexcept override;
 };
 struct pop_details_main_ln_list_t : public layout_generator {
@@ -883,6 +889,8 @@ struct pop_details_main_t : public layout_window_element {
 	std::unique_ptr<template_icon_graphic> ln_icon;
 	std::unique_ptr<template_icon_graphic> en_icon;
 	std::unique_ptr<template_icon_graphic> lx_icon;
+	std::unique_ptr<template_label> savings_header;
+	std::unique_ptr<pop_details_main_savings_value_t> savings_value;
 	pop_details_main_ln_list_t ln_list;
 	pop_details_main_en_list_t en_list;
 	pop_details_main_lx_list_t lx_list;
@@ -2764,7 +2772,7 @@ void pop_details_main_employment_value_t::on_update(sys::state& state) noexcept 
 void pop_details_main_income_value_t::on_update(sys::state& state) noexcept {
 	pop_details_main_t& main = *((pop_details_main_t*)(parent)); 
 // BEGIN main::income_value::update
-	set_text(state, text::format_money(state.world.pop_get_savings(main.for_pop)));
+	set_text(state, text::format_money(economy::pops::estimate_next_day_raw_income(state, main.for_pop)));
 // END
 }
 void pop_details_main_growth_value_t::update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept {
@@ -3217,6 +3225,12 @@ bool pop_details_main_to_pop_budget_t::button_action(sys::state& state) noexcept
 // END
 	return true;
 }
+void pop_details_main_savings_value_t::on_update(sys::state& state) noexcept {
+	pop_details_main_t& main = *((pop_details_main_t*)(parent)); 
+// BEGIN main::savings_value::update
+	set_text(state, text::format_money(state.world.pop_get_savings(main.for_pop)));
+// END
+}
 ui::message_result pop_details_main_t::on_lbutton_down(sys::state& state, int32_t x, int32_t y, sys::key_modifiers mods) noexcept {
 	state.ui_state.drag_target = this;
 	return ui::message_result::consumed;
@@ -3456,6 +3470,12 @@ void pop_details_main_t::create_layout_level(sys::state& state, layout_level& lv
 				} else
 				if(cname == "lx_icon") {
 					temp.ptr = lx_icon.get();
+				} else
+				if(cname == "savings_header") {
+					temp.ptr = savings_header.get();
+				} else
+				if(cname == "savings_value") {
+					temp.ptr = savings_value.get();
 				} else
 				{
 					std::string str_cname {cname};
@@ -4557,6 +4577,42 @@ void pop_details_main_t::on_create(sys::state& state) noexcept {
 			cptr->base_data.size.y = child_data.y_size;
 			cptr->template_id = child_data.template_id;
 			cptr->color = child_data.table_divider_color;
+			if(child_data.tooltip_text_key.length() > 0)
+				cptr->default_tooltip = state.lookup_key(child_data.tooltip_text_key);
+			cptr->parent = this;
+			cptr->on_create(state);
+			children.push_back(cptr);
+			pending_children.pop_back(); continue;
+		} else 
+		if(child_data.name == "savings_header") {
+			savings_header = std::make_unique<template_label>();
+			savings_header->parent = this;
+			auto cptr = savings_header.get();
+			cptr->base_data.position.x = child_data.x_pos;
+			cptr->base_data.position.y = child_data.y_pos;
+			cptr->base_data.size.x = child_data.x_size;
+			cptr->base_data.size.y = child_data.y_size;
+			cptr->template_id = child_data.template_id;
+			if(child_data.text_key.length() > 0)
+				cptr->default_text = state.lookup_key(child_data.text_key);
+			if(child_data.tooltip_text_key.length() > 0)
+				cptr->default_tooltip = state.lookup_key(child_data.tooltip_text_key);
+			cptr->parent = this;
+			cptr->on_create(state);
+			children.push_back(cptr);
+			pending_children.pop_back(); continue;
+		} else 
+		if(child_data.name == "savings_value") {
+			savings_value = std::make_unique<pop_details_main_savings_value_t>();
+			savings_value->parent = this;
+			auto cptr = savings_value.get();
+			cptr->base_data.position.x = child_data.x_pos;
+			cptr->base_data.position.y = child_data.y_pos;
+			cptr->base_data.size.x = child_data.x_size;
+			cptr->base_data.size.y = child_data.y_size;
+			cptr->template_id = child_data.template_id;
+			if(child_data.text_key.length() > 0)
+				cptr->default_text = state.lookup_key(child_data.text_key);
 			if(child_data.tooltip_text_key.length() > 0)
 				cptr->default_tooltip = state.lookup_key(child_data.tooltip_text_key);
 			cptr->parent = this;

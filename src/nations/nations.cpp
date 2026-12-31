@@ -903,26 +903,28 @@ float get_foreign_investment_as_gp(sys::state& state, dcon::nation_id n) {
 
 void update_industrial_scores(sys::state& state) {
 	/*
+	* The vanilla behavoir is the following:
 	Is the sum of the following two components:
 	- For each state: (fraction of factory workers in each state (types marked with can work factory = yes) to the total-workforce
 	x building level of factories in the state (capped at 1)) x total-factory-levels
 	- For each country that the nation is invested in: define:INVESTMENT_SCORE_FACTOR x the amount invested x 0.05
+
+
+	It has since been changed to instead be computed as actual_factory_output / base_factory_output * factory_industry_score_mult
+
+	to better reflect the actual production capacity
 	*/
+	state.world.for_each_nation([&](dcon::nation_id nation) {
+		state.world.nation_set_industrial_score(nation, uint16_t(nations::get_foreign_investment_as_gp(state, nation) * state.defines.investment_score_factor));
+	});
 
-	state.world.for_each_nation([&, iweight = state.defines.investment_score_factor](dcon::nation_id n) {
-		float sum = 0;
-		if(state.world.nation_get_owned_province_count(n) != 0) {
-			for(auto si : state.world.nation_get_state_ownership(n)) {
-				province::for_each_province_in_state_instance(state, si.get_state(), [&](dcon::province_id p) {
-					for(auto f : state.world.province_get_factory_location(p)) {
-						sum += 4.f * economy::get_factory_level(state, f.get_factory()) * economy::factory_total_employment_score(state, f.get_factory());
-					}
-				});
-			}
-			sum += nations::get_foreign_investment_as_gp(state, n) * iweight; /* investment factor is already multiplied by 0.05f on scenario creation */
+	state.world.for_each_factory([&](dcon::factory_id factory) {
+		auto location = state.world.factory_get_province_from_factory_location(factory);
+		auto owner = state.world.province_get_nation_from_province_ownership(location);
+		if(owner) {
+			float factory_score = economy::factory_industry_score(state, factory);
+			state.world.nation_set_industrial_score(owner, uint16_t(state.world.nation_get_industrial_score(owner) + factory_score));
 		}
-
-		state.world.nation_set_industrial_score(n, uint16_t(sum));
 	});
 }
 

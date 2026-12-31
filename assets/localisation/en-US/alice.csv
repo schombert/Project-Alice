@@ -1718,6 +1718,7 @@ alice_pop_details_religion;Religion:
 alice_pop_details_culture;Culture:
 alice_pop_details_employment;Employment:
 alice_pop_details_income;Net Income:
+alice_pop_details_savings;Savings:
 alice_pop_details_growth;Growth:
 alice_pop_details_assim;Assimilation:
 alice_pop_details_ln;Life Needs
@@ -1946,6 +1947,8 @@ pop_budget_wages_header;Wages
 pop_budget_income;Income
 pop_budget_spending;Spending
 pop_budget_needs;Needs
+pop_budget_national_bank;Bank
+pop_budget_housing;Housing
 alice_gamerules_header;Game Rules
 zoom_slowest;Slowest
 zoom_slow;Slow

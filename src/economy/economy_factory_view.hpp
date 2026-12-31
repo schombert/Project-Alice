@@ -9,4 +9,5 @@ void set_factory_priority(sys::state& state, dcon::factory_id f, int32_t priorit
 bool factory_is_profitable(sys::state const& state, dcon::factory_id f);
 bool factory_is_closed(sys::state const& state, dcon::factory_id f);
 float factory_total_employment_score(sys::state const& state, dcon::factory_id f);
+float factory_industry_score(sys::state const& state, dcon::factory_id f);
 }

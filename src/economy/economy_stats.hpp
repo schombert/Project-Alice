@@ -400,6 +400,8 @@ float state_factory_level(sys::state const& state, dcon::state_instance_id sid, 
 int32_t province_factory_count(sys::state const& state, dcon::province_id sid);
 float province_factory_level(sys::state const& state, dcon::province_id sid);
 
+int32_t province_factory_cap(const sys::state& state, dcon::province_id prov);
+
 float get_factory_level(sys::state const& state, dcon::factory_id f);
 
 // checks existence of factory in province (could be under construction)

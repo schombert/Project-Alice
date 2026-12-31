@@ -269,8 +269,7 @@ void province_name_text::on_update(sys::state& state) noexcept {
 void province_factory_count_text::on_update(sys::state& state) noexcept {
 	auto content = retrieve<dcon::province_id>(state, parent);
 	int32_t count = economy::province_factory_count(state, content);
-	auto urbanisation = state.world.province_get_advanced_province_building_max_private_size(content, advanced_province_buildings::list::local_cities_and_towns);
-	auto txt = std::to_string(count) + "/" + std::to_string(int32_t(state.defines.factories_per_state * urbanisation / economy::factories_per_state_required_city_size));
+	auto txt = std::to_string(count) + "/" + std::to_string(economy::province_factory_cap(state, content));
 	set_text(state, txt);
 }
 
@@ -640,12 +639,11 @@ void nation_industry_score_text::update_tooltip(sys::state& state, int32_t x, in
 		float workers = 0.f;
 		province::for_each_province_in_state_instance(state, si.get_state(), [&](dcon::province_id p) {
 			for(auto f : state.world.province_get_factory_location(p)) {
-				score += economy::factory_total_employment(state, f.get_factory())
-					/ f.get_factory().get_building_type().get_base_workforce();
+				score += economy::factory_industry_score(state, f.get_factory());
 				workers += economy::factory_total_employment(state, f.get_factory());
 			}
 		});
-		float per_state = 4.0f * score;
+		float per_state = score;
 		if(per_state > 0.f) {
 			auto box = text::open_layout_box(contents);
 			text::layout_box name_entry = box;

@@ -13,6 +13,8 @@ struct pop_budget_details_main_education_s_value_t;
 struct pop_budget_details_main_trade_s_value_t;
 struct pop_budget_details_main_investment_s_value_t;
 struct pop_budget_details_main_needs_s_value_t;
+struct pop_budget_details_main_national_bank_s_value_t;
+struct pop_budget_details_main_housing_s_value_t;
 struct pop_budget_details_main_t;
 struct pop_budget_details_wage_income_labor_type_t;
 struct pop_budget_details_wage_income_labor_ratio_t;
@@ -79,6 +81,16 @@ struct pop_budget_details_main_investment_s_value_t : public alice_ui::template_
 };
 struct pop_budget_details_main_needs_s_value_t : public alice_ui::template_label {
 // BEGIN main::needs_s_value::variables
+// END
+	void on_update(sys::state& state) noexcept override;
+};
+struct pop_budget_details_main_national_bank_s_value_t : public alice_ui::template_label {
+// BEGIN main::national_bank_s_value::variables
+// END
+	void on_update(sys::state& state) noexcept override;
+};
+struct pop_budget_details_main_housing_s_value_t : public alice_ui::template_label {
+// BEGIN main::housing_s_value::variables
 // END
 	void on_update(sys::state& state) noexcept override;
 };
@@ -195,6 +207,10 @@ struct pop_budget_details_main_t : public layout_window_element {
 	std::unique_ptr<pop_budget_details_main_investment_s_value_t> investment_s_value;
 	std::unique_ptr<template_label> needs_s_label;
 	std::unique_ptr<pop_budget_details_main_needs_s_value_t> needs_s_value;
+	std::unique_ptr<template_label> national_bank_s_label;
+	std::unique_ptr<pop_budget_details_main_national_bank_s_value_t> national_bank_s_value;
+	std::unique_ptr<template_label> housing_s_label;
+	std::unique_ptr<pop_budget_details_main_housing_s_value_t> housing_s_value;
 	pop_budget_details_main_wage_per_labor_t wage_per_labor;
 	pop_budget_details_main_needs_t needs;
 	std::vector<std::unique_ptr<ui::element_base>> gui_inserts;
@@ -595,6 +611,20 @@ void pop_budget_details_main_needs_s_value_t::on_update(sys::state& state) noexc
 	set_text(state, text::format_money(total));
 // END
 }
+void pop_budget_details_main_national_bank_s_value_t::on_update(sys::state& state) noexcept {
+	pop_budget_details_main_t& main = *((pop_budget_details_main_t*)(parent)); 
+// BEGIN main::national_bank_s_value::update
+	auto budget = economy::pops::prepare_pop_budget(state, main.for_pop);
+	set_text(state, text::format_money(budget.bank_savings.spent));
+// END
+}
+void pop_budget_details_main_housing_s_value_t::on_update(sys::state& state) noexcept {
+	pop_budget_details_main_t& main = *((pop_budget_details_main_t*)(parent)); 
+// BEGIN main::housing_s_value::update
+	auto budget = economy::pops::prepare_pop_budget(state, main.for_pop);
+	set_text(state, text::format_money(budget.housing.spent));
+// END
+}
 ui::message_result pop_budget_details_main_t::on_lbutton_down(sys::state& state, int32_t x, int32_t y, sys::key_modifiers mods) noexcept {
 	state.ui_state.drag_target = this;
 	return ui::message_result::consumed;
@@ -752,6 +782,18 @@ void pop_budget_details_main_t::create_layout_level(sys::state& state, layout_le
 				} else
 				if(cname == "needs_s_value") {
 					temp.ptr = needs_s_value.get();
+				} else
+				if(cname == "national_bank_s_label") {
+					temp.ptr = national_bank_s_label.get();
+				} else
+				if(cname == "national_bank_s_value") {
+					temp.ptr = national_bank_s_value.get();
+				} else
+				if(cname == "housing_s_label") {
+					temp.ptr = housing_s_label.get();
+				} else
+				if(cname == "housing_s_value") {
+					temp.ptr = housing_s_value.get();
 				} else
 				{
 					std::string str_cname {cname};
@@ -1368,6 +1410,78 @@ void pop_budget_details_main_t::on_create(sys::state& state) noexcept {
 			needs_s_value = std::make_unique<pop_budget_details_main_needs_s_value_t>();
 			needs_s_value->parent = this;
 			auto cptr = needs_s_value.get();
+			cptr->base_data.position.x = child_data.x_pos;
+			cptr->base_data.position.y = child_data.y_pos;
+			cptr->base_data.size.x = child_data.x_size;
+			cptr->base_data.size.y = child_data.y_size;
+			cptr->template_id = child_data.template_id;
+			if(child_data.text_key.length() > 0)
+				cptr->default_text = state.lookup_key(child_data.text_key);
+			if(child_data.tooltip_text_key.length() > 0)
+				cptr->default_tooltip = state.lookup_key(child_data.tooltip_text_key);
+			cptr->parent = this;
+			cptr->on_create(state);
+			children.push_back(cptr);
+			pending_children.pop_back(); continue;
+		} else 
+		if(child_data.name == "national_bank_s_label") {
+			national_bank_s_label = std::make_unique<template_label>();
+			national_bank_s_label->parent = this;
+			auto cptr = national_bank_s_label.get();
+			cptr->base_data.position.x = child_data.x_pos;
+			cptr->base_data.position.y = child_data.y_pos;
+			cptr->base_data.size.x = child_data.x_size;
+			cptr->base_data.size.y = child_data.y_size;
+			cptr->template_id = child_data.template_id;
+			if(child_data.text_key.length() > 0)
+				cptr->default_text = state.lookup_key(child_data.text_key);
+			if(child_data.tooltip_text_key.length() > 0)
+				cptr->default_tooltip = state.lookup_key(child_data.tooltip_text_key);
+			cptr->parent = this;
+			cptr->on_create(state);
+			children.push_back(cptr);
+			pending_children.pop_back(); continue;
+		} else 
+		if(child_data.name == "national_bank_s_value") {
+			national_bank_s_value = std::make_unique<pop_budget_details_main_national_bank_s_value_t>();
+			national_bank_s_value->parent = this;
+			auto cptr = national_bank_s_value.get();
+			cptr->base_data.position.x = child_data.x_pos;
+			cptr->base_data.position.y = child_data.y_pos;
+			cptr->base_data.size.x = child_data.x_size;
+			cptr->base_data.size.y = child_data.y_size;
+			cptr->template_id = child_data.template_id;
+			if(child_data.text_key.length() > 0)
+				cptr->default_text = state.lookup_key(child_data.text_key);
+			if(child_data.tooltip_text_key.length() > 0)
+				cptr->default_tooltip = state.lookup_key(child_data.tooltip_text_key);
+			cptr->parent = this;
+			cptr->on_create(state);
+			children.push_back(cptr);
+			pending_children.pop_back(); continue;
+		} else 
+		if(child_data.name == "housing_s_label") {
+			housing_s_label = std::make_unique<template_label>();
+			housing_s_label->parent = this;
+			auto cptr = housing_s_label.get();
+			cptr->base_data.position.x = child_data.x_pos;
+			cptr->base_data.position.y = child_data.y_pos;
+			cptr->base_data.size.x = child_data.x_size;
+			cptr->base_data.size.y = child_data.y_size;
+			cptr->template_id = child_data.template_id;
+			if(child_data.text_key.length() > 0)
+				cptr->default_text = state.lookup_key(child_data.text_key);
+			if(child_data.tooltip_text_key.length() > 0)
+				cptr->default_tooltip = state.lookup_key(child_data.tooltip_text_key);
+			cptr->parent = this;
+			cptr->on_create(state);
+			children.push_back(cptr);
+			pending_children.pop_back(); continue;
+		} else 
+		if(child_data.name == "housing_s_value") {
+			housing_s_value = std::make_unique<pop_budget_details_main_housing_s_value_t>();
+			housing_s_value->parent = this;
+			auto cptr = housing_s_value.get();
 			cptr->base_data.position.x = child_data.x_pos;
 			cptr->base_data.position.y = child_data.y_pos;
 			cptr->base_data.size.x = child_data.x_size;
