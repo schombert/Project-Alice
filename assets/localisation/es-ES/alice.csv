@@ -1196,3 +1196,4 @@ ledger_ppp_gdp;
 ledger_ppp_gdp_per_capita;
 becomes_from;Scoped becomes from
 becomes_this;Scoped becomes this
+scripted_naval_unit;Crea $unit$ en $where$ si el destino y el destinatario son válidos

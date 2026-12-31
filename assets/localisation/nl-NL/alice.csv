@@ -1197,3 +1197,4 @@ ledger_ppp_gdp;BBP(PPP)
 ledger_ppp_gdp_per_capita;BBP (PPP) per 1 miljoen inwoners
 becomes_from;Scoped wordt van
 becomes_this;Scoped wordt dit
+scripted_naval_unit;Creëer $unit$ in $where$ als de bestemming en ontvanger geldig zijn

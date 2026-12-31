@@ -1789,3 +1789,4 @@ alice_gamerule_auto_concession_peace;자동 무조건 항복 수락
 alice_gamerule_auto_concession_peace_desc;전쟁 중 한쪽이 모든 전쟁 목표를 달성하거나 전쟁 점수 100점에 도달하면 강제 평화가 체결되어 거부할 수 없도록 설정합니다.
 alice_gamerule_auto_concession_peace_opt_cannot_reject;강제로 무조건 항복
 alice_gamerule_auto_concession_peace_opt_can_reject;무조건 항복 거부 가능
+scripted_naval_unit;목적지와 수령국이 유효하면 $where$에 $unit$ 생성

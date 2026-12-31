@@ -5649,40 +5649,23 @@ uint32_t ef_country_event_immediate_province_this_pop(EFFECT_DISPLAY_PARAMS) {
 	return 0;
 }
 
-uint32_t ef_sub_unit_int(EFFECT_DISPLAY_PARAMS) {
-	{
-		auto box = text::open_layout_box(layout, indentation);
-		text::substitution_map m;
-		text::localised_format_box(ws, layout, box, "no_effect", m);
-		text::close_layout_box(layout, box);
+uint32_t ef_naval_sub_unit(EFFECT_DISPLAY_PARAMS) {
+	auto grant = effect::decode_naval_sub_unit(ws, tval, primary_slot, this_slot, from_slot);
+	auto box = text::open_layout_box(layout, indentation);
+	auto known = grant.province_slot >= 0 && uint32_t(grant.province_slot) < ws.world.province_size();
+	auto location = known ? trigger::to_prov(grant.province_slot) : dcon::province_id{};
+	auto code = tval[0] & effect::code_mask;
+	if(grant.type && (ws.world.province_is_valid(location) || (grant.province_slot == -1 && code != effect::sub_unit_int))) {
+		text::substitution_map substitutions;
+		text::add_to_substitution_map(substitutions, text::variable_type::unit, ws.military_definitions.unit_base_definitions[grant.type].name);
+		auto where = known ? ws.world.province_get_name(location) : text::find_or_add_key(ws, "singular_province", true);
+		text::add_to_substitution_map(substitutions, text::variable_type::where, where);
+		// Earlier effects can change the recipient, including occupation or a territorial transfer.
+		text::localised_format_box(ws, layout, box, "scripted_naval_unit", substitutions);
+	} else {
+		text::localised_format_box(ws, layout, box, "no_effect");
 	}
-	return 0;
-}
-uint32_t ef_sub_unit_this(EFFECT_DISPLAY_PARAMS) {
-	{
-		auto box = text::open_layout_box(layout, indentation);
-		text::substitution_map m;
-		text::localised_format_box(ws, layout, box, "no_effect", m);
-		text::close_layout_box(layout, box);
-	}
-	return 0;
-}
-uint32_t ef_sub_unit_from(EFFECT_DISPLAY_PARAMS) {
-	{
-		auto box = text::open_layout_box(layout, indentation);
-		text::substitution_map m;
-		text::localised_format_box(ws, layout, box, "no_effect", m);
-		text::close_layout_box(layout, box);
-	}
-	return 0;
-}
-uint32_t ef_sub_unit_current(EFFECT_DISPLAY_PARAMS) {
-	{
-		auto box = text::open_layout_box(layout, indentation);
-		text::substitution_map m;
-		text::localised_format_box(ws, layout, box, "no_effect", m);
-		text::close_layout_box(layout, box);
-	}
+	text::close_layout_box(layout, box);
 	return 0;
 }
 uint32_t ef_set_variable(EFFECT_DISPLAY_PARAMS) {
@@ -7135,10 +7118,10 @@ inline constexpr uint32_t(*effect_functions[])(EFFECT_DISPLAY_PARAMS) = {
 		ef_country_event_immediate_this_nation,		// constexpr inline uint16_t country_event_immediate_this_nation = 0x00EE;
 		ef_province_event_this_nation,						// constexpr inline uint16_t province_event_this_nation = 0x00EF;
 		ef_province_event_immediate_this_nation,	// constexpr inline uint16_t province_event_immediate_this_nation = 0x00F0;
-		ef_sub_unit_int,													// constexpr inline uint16_t sub_unit_int = 0x00F1;
-		ef_sub_unit_this,													// constexpr inline uint16_t sub_unit_this = 0x00F2;
-		ef_sub_unit_from,													// constexpr inline uint16_t sub_unit_from = 0x00F3;
-		ef_sub_unit_current,											// constexpr inline uint16_t sub_unit_current = 0x00F4;
+		ef_naval_sub_unit,													// constexpr inline uint16_t sub_unit_int = 0x00F1;
+		ef_naval_sub_unit,													// constexpr inline uint16_t sub_unit_this = 0x00F2;
+		ef_naval_sub_unit,													// constexpr inline uint16_t sub_unit_from = 0x00F3;
+		ef_naval_sub_unit,											// constexpr inline uint16_t sub_unit_current = 0x00F4;
 		ef_set_variable,													// constexpr inline uint16_t set_variable = 0x00F5;
 		ef_change_variable,												// constexpr inline uint16_t change_variable = 0x00F6;
 		ef_ideology,															// constexpr inline uint16_t ideology = 0x00F7;

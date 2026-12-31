@@ -1195,3 +1195,4 @@ alice_pnt_dominant_religion;?Dominująca religia:?! $x$
 alice_pnt_dominant_ideology;?Dominująca ideologia:?! $x$
 ledger_ppp_gdp;PKB (PPP)
 ledger_ppp_gdp_per_capita;PKB(PPP) na 1 milion osób
+scripted_naval_unit;Utwórz $unit$ w $where$, jeśli miejsce docelowe i odbiorca są prawidłowi

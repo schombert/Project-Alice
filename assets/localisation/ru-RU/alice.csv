@@ -1370,3 +1370,4 @@ alice_budget_debt;Долг
 alice_budget_total_debt;Итого:
 alice_budget_max_debt;Макс:
 alice_budget_debt_enable;Включить долг
+scripted_naval_unit;Создать $unit$ в провинции $where$, если место назначения и получатель допустимы

@@ -1194,3 +1194,4 @@ alice_pnt_dominant_religion;?YDománs vallás:?! $x$
 alice_pnt_dominant_ideology;?YDománs ideológia:?! $x$
 ledger_ppp_gdp;GDP (PPP)
 ledger_ppp_gdp_per_capita;1 millió főre jutó GDP (PPP).
+scripted_naval_unit;$unit$ létrehozása $where$ területén, ha a cél és a kedvezményezett érvényes
