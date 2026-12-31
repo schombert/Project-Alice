@@ -42,6 +42,15 @@ Factories are currently pessimistic about workers.
 constexpr float sales_optimism = 0.05f;
 constexpr float purchase_optimism = 0.2f;
 
+bool is_subsidized(const sys::state& state, dcon::factory_id factory, dcon::nation_id owner, dcon::state_instance_id state_inst) {
+	auto building_type = state.world.factory_get_building_type(factory);
+	auto output_type = state.world.factory_type_get_output(building_type);
+	auto priority = state.world.nation_get_production_directive(owner, production_directives::to_key(state, output_type));
+	auto priority_local = state.world.state_instance_get_production_directive(state_inst, production_directives::to_key(state, output_type));
+	return priority || priority_local || state.world.factory_get_subsidized(factory);
+}
+
+
 template<typename T>
 auto artisan_input_multiplier(
 	const sys::state& state,
@@ -1089,12 +1098,10 @@ profit_explanation explain_last_factory_profit(sys::state const& state, dcon::fa
 	auto output_commodity = state.world.factory_type_get_output(ftid);
 	auto local_price = state.world.market_get_price(market, output_commodity);
 	auto last_output = state.world.factory_get_output(f) * local_price;
-
-	auto priority = state.world.nation_get_production_directive(nation, production_directives::to_key(state, output_commodity));
-	auto priority_local = state.world.state_instance_get_production_directive(zone, production_directives::to_key(state, output_commodity));
+	bool subsidized = is_subsidized(state, f, nation, zone);
 	auto subsidy = 0.f;
 
-	if(priority || priority_local) {
+	if(subsidized) {
 		auto base_output = state.world.factory_type_get_output_amount(ftid);
 		auto factory_output = state.world.factory_get_output(f);
 		auto effective_output = factory_output / base_output;
@@ -1235,12 +1242,11 @@ float factory_investment_tokens(
 
 	auto factory_type = state.world.factory_get_building_type(factory);
 	auto output_type = state.world.factory_type_get_output(factory_type);
-	auto priority = state.world.nation_get_production_directive(nation, production_directives::to_key(state, output_type));
-	auto priority_local = state.world.state_instance_get_production_directive(area, production_directives::to_key(state, output_type));
+	bool subsidized = is_subsidized(state, factory, nation, area);
 	auto subsidy = 0.f;
 
 	auto size = state.world.factory_get_size(factory);
-	if(priority || priority_local) {
+	if(subsidized) {
 		auto base_output = state.world.factory_type_get_output_amount(factory_type);
 		auto factory_output = state.world.factory_get_output(factory);
 		auto effective_output = factory_output / base_output;
@@ -1269,11 +1275,9 @@ float rgo_investment_tokens(
 	if (base_output == 0.f) return 0.f;
 	auto current_max_size = state.world.province_get_rgo_potential(province, commodity);
 	if (current_max_size == 0.f) return 0.f;
-	auto current_size = state.world.province_get_rgo_size(province, commodity);
-	auto priority = state.world.nation_get_production_directive(nation, production_directives::to_key(state, commodity));
-	auto priority_local = state.world.state_instance_get_production_directive(area, production_directives::to_key(state, commodity));
+	bool subsidized = is_subsidized(state, commodity, nation, area);
 	auto subsidy_tokens = 0.f;
-	if (priority || priority_local) {
+	if (subsidized) {
 		auto last_token_price = state.world.nation_get_subsidy_token_price(nation);
 		subsidy_tokens = last_token_price / state.defines.alice_rgo_per_size_employment;
 	}
@@ -2043,14 +2047,14 @@ VALUE gradient_to_employment_change(VALUE gradient, VALUE wage, VALUE current_em
 			gradient > 0.f
 			? std::max(0.f, (sat - employment_strategy_caution) * employment_strategy_caution_multiplier)
 			: 1.f;
-		return (current_employment * 0.001f + 1.f) * gradient * mult;
+		return (current_employment * 0.005f + 10.f) * gradient * mult;
 	} else {
 		auto mult = ve::select(
 			gradient > 0.f,
 			ve::max(0.f, (sat - employment_strategy_caution) * employment_strategy_caution_multiplier),
 			1.f
 		);
-		return (current_employment * 0.001f + 1.f) * gradient * mult;
+		return (current_employment * 0.005f + 10.f) * gradient * mult;
 	}
 }
 template float gradient_to_employment_change<float>(float gradient, float wage, float current_employment, float sat);
@@ -2069,16 +2073,14 @@ void update_employment(sys::state& state, bool ignore_reality, float presim_empl
 			return;
 		}
 
-		auto& inputs = state.world.commodity_get_rgo_efficiency_inputs(c);
 
 		province::ve_for_each_land_province(state, [&](auto pids) {
 			auto state_instance = state.world.province_get_state_membership(pids);
 			auto m = state.world.state_instance_get_market_from_local_market(state_instance);
 			auto n = state.world.province_get_nation_from_province_ownership(pids);
 
-			auto priority = state.world.nation_get_production_directive(n, production_directives::to_key(state, c));
-			auto priority_local = state.world.state_instance_get_production_directive(state_instance, production_directives::to_key(state, c));
-			auto subsidy = ve::select(priority_local || priority, state.world.nation_get_subsidy_token_price(n), 0.f) / base_output;
+			auto subsidized = is_subsidized(state, c, n, state_instance);
+			auto subsidy = ve::select(subsidized, state.world.nation_get_subsidy_token_price(n), 0.f) / base_output;
 
 			auto wage_per_worker = state.world.province_get_labor_price(pids, labor::no_education);
 
@@ -2155,12 +2157,12 @@ void update_employment(sys::state& state, bool ignore_reality, float presim_empl
 		auto base_output = state.world.factory_type_get_output_amount(factory_type);
 
 
-		auto price_output = ve::apply([&](dcon::nation_id n, dcon::state_instance_id state_instance, dcon::market_id market, dcon::commodity_id cid, float base) {
-			auto priority = state.world.nation_get_production_directive(n, production_directives::to_key(state, cid));
-			auto priority_local = state.world.state_instance_get_production_directive(state_instance, production_directives::to_key(state, cid));
-			auto subsidy = (priority_local || priority ? state.world.nation_get_subsidy_token_price(n) / base : 0.f) ;
-			return state.world.market_get_price(market, cid) + subsidy;
-		}, state.world.province_get_nation_from_province_ownership(pid), sid, mid, output, base_output);
+		auto price_output = ve::apply([&](dcon::nation_id n, dcon::state_instance_id state_instance, dcon::market_id market, dcon::commodity_id cid, dcon::factory_id factory, float base) {
+			bool subsidized = is_subsidized(state, factory, n, state_instance);
+			auto subsidy = (subsidized ? state.world.nation_get_subsidy_token_price(n) / base : 0.f) ;
+			auto confidence = state.world.market_get_price_confidence(market, cid);
+			return state.world.market_get_price(market, cid) * confidence + subsidy;
+		}, state.world.province_get_nation_from_province_ownership(pid), sid, mid, output, facids, base_output);
 
 		auto supply = ve::apply([&](dcon::market_id market, dcon::commodity_id cid) {
 			return state.world.market_get_aggregated_supply_history(market, cid);
@@ -2361,10 +2363,8 @@ void update_employment(sys::state& state, bool ignore_reality, float presim_empl
 				//auto actual_wage = state.world.province_get_labor_price(ids, labor::guild_education);
 				auto mask = ve_valid_artisan_good(state, nations, cid);
 
-
-				auto priority = state.world.nation_get_production_directive(nations, production_directives::to_key(state, cid));
-				auto priority_local = state.world.state_instance_get_production_directive(local_states, production_directives::to_key(state, cid));
-				auto subsidy = ve::select(priority_local || priority, state.world.nation_get_subsidy_token_price(nations), 0.f) / base_output;
+				auto subsidized = is_subsidized(state, cid, nations, local_states);
+				auto subsidy = ve::select(subsidized, state.world.nation_get_subsidy_token_price(nations), 0.f) / base_output;
 
 				auto expected_price = ve_price(state, markets, cid) + subsidy;
 				auto supply = state.world.market_get_aggregated_supply_history(markets, cid);
@@ -2537,10 +2537,9 @@ float factory_type_output_cost(
 	float output_multiplier = nation_factory_output_multiplier(state, factory_type, n);
 	float total_production = fac_type.get_output_amount() * output_multiplier;
 
-	auto priority = state.world.nation_get_production_directive(n, production_directives::to_key(state, fac_type.get_output()));
-	auto priority_local = state.world.state_instance_get_production_directive(state.world.market_get_zone_from_local_market(m), production_directives::to_key(state, fac_type.get_output()));
+	bool subsidized = is_subsidized(state, fac_type.get_output(), n, state.world.market_get_zone_from_local_market(m));
 	auto base_output = state.world.factory_type_get_output_amount(factory_type);
-	auto subsidy = (priority_local || priority ? state.world.nation_get_subsidy_token_price(n) : 0.f) / base_output;
+	auto subsidy = (subsidized ? state.world.nation_get_subsidy_token_price(n) : 0.f) / base_output;
 
 	return total_production * (state.world.market_get_price(m, fac_type.get_output()) + subsidy);
 }
@@ -3008,6 +3007,16 @@ float factory_total_employment_score(sys::state const& state, dcon::factory_id f
 	return factory_total_employment (state, f) / state.world.factory_get_size(f);
 }
 
+float factory_industry_score(sys::state const& state, dcon::factory_id f) {
+	auto fac_type = state.world.factory_get_building_type(f);
+	auto base_output = state.world.factory_type_get_output_amount(fac_type);
+	auto factory_output = state.world.factory_get_output(f);
+	auto effective_output = factory_output / base_output;
+
+	return effective_output * factory_industry_score_mult;
+
+}
+
 
 
 float estimate_intermediate_consumption(sys::state& state, dcon::commodity_id c, dcon::province_id p) {
@@ -3167,9 +3176,8 @@ detailed_explanation explain_everything(sys::state const& state, dcon::factory_i
 
 	auto sold_expectation = state.world.market_get_expected_probability_to_sell(m, result.output);
 
-	auto priority = state.world.nation_get_production_directive(n, production_directives::to_key(state, result.output));
-	auto priority_local = state.world.state_instance_get_production_directive(s, production_directives::to_key(state, result.output));
-	auto subsidy = (priority_local || priority ? state.world.nation_get_subsidy_token_price(n) / result.output_base_amount : 0.f);
+	bool subsidized = is_subsidized(state, f, n, s);
+	auto subsidy = (subsidized ? state.world.nation_get_subsidy_token_price(n) / result.output_base_amount : 0.f);
 	auto confindence = std::max(0.75f, state.world.market_get_price_confidence(m, result.output));
 	auto expected_profit_per_employment_unit =
 		result.output_amount_per_employment_unit_ignore_inputs

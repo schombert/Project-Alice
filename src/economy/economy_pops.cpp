@@ -155,6 +155,8 @@ auto prepare_pop_budget_templated(
 		}, markets, pop_type
 	);
 
+	VALUE housing_costs = state.world.province_get_service_price(provs, services::list::urban_housing);
+
 	if constexpr(std::same_as<POPS, dcon::pop_id>) {
 		result.can_use_free_services = state.world.pop_get_is_primary_or_accepted_culture(ids) ? 1.f : 0.f;
 	} else {
@@ -172,6 +174,7 @@ auto prepare_pop_budget_templated(
 	VALUE base_life_costs = (economy::price_properties::commodity::min + life_costs * pop_size / state.defines.alice_needs_scaling_factor);
 	VALUE base_everyday_costs = (economy::price_properties::commodity::min + everyday_costs * pop_size / state.defines.alice_needs_scaling_factor);
 	VALUE base_luxury_costs = (economy::price_properties::commodity::min + luxury_costs * pop_size / state.defines.alice_needs_scaling_factor);
+	VALUE base_housing_costs = economy::price_properties::service::min + housing_costs * pop_size;
 
 	VALUE is_poor = adaptive_ve::max<VALUE>(0.01f, 1.f - savings / base_life_costs);
 	//VALUE current_life = pop_demographics::get_life_needs(state, ids);
@@ -185,25 +188,28 @@ auto prepare_pop_budget_templated(
 	VALUE life_satisfaction_per_pound = 1.f / (life_costs + economy::price_properties::commodity::min);
 	VALUE everyday_satisfaction_per_pound = 1.f / (everyday_costs + economy::price_properties::commodity::min);
 	VALUE luxury_satisfaction_per_pound = 1.f / (luxury_costs + economy::price_properties::commodity::min);
+	VALUE housing_satisfaction_per_pound = 1.f / (housing_costs * state.defines.alice_needs_scaling_factor + economy::price_properties::service::min);
 
 
 	VALUE life_satisfaction_priority= adaptive_ve::max<VALUE>(0.f, life_satisfaction_per_pound * savings_positive - 0.1f);
 	VALUE everyday_satisfaction_priority = adaptive_ve::max<VALUE>(0.f, everyday_satisfaction_per_pound * savings_positive - 0.1f);
 	VALUE luxury_satisfaction_priority = adaptive_ve::max<VALUE>(0.f, luxury_satisfaction_per_pound * savings_positive - 0.1f);
+	VALUE housing_satisfaction_priority = adaptive_ve::max<VALUE>(0.f, housing_satisfaction_per_pound * savings_positive - 0.1f);
 
-	VALUE total_score = life_satisfaction_priority + everyday_satisfaction_priority + luxury_satisfaction_priority + 0.01f;
+	VALUE total_score = life_satisfaction_priority + everyday_satisfaction_priority + luxury_satisfaction_priority + housing_satisfaction_priority + 0.01f;
 
 	VALUE lf_spend = adaptive_ve::min<VALUE>(10.f * base_life_costs * savings_divisor, life_satisfaction_priority / total_score);
 	VALUE ev_spend = adaptive_ve::min<VALUE>(10.f * base_everyday_costs * savings_divisor, everyday_satisfaction_priority / total_score);
 	VALUE lx_spend = adaptive_ve::min<VALUE>(10.f * base_luxury_costs * savings_divisor, luxury_satisfaction_priority / total_score);
+	VALUE housing_spend = adaptive_ve::min<VALUE>(10.f * base_housing_costs * savings_divisor, housing_satisfaction_priority / total_score);
 
 	VALUE life_spending_ratio = lf_spend * (1.f - is_poor) + is_poor;
-	VALUE housing_spending_ratio = 0.3f;
+	VALUE housing_spending_ratio = housing_spend * (1.f - is_poor);
 	VALUE everyday_spending_ratio = ev_spend * (1.f - is_poor);
 	VALUE luxury_spending_ratio = lx_spend * (1.f - is_poor);
 
 	VALUE categories_spending_ratio = 0.0f;
-	VALUE education_spending_ratio = (0.2f) * (1.f - is_poor);
+	VALUE education_spending_ratio = (0.1f) * (1.f - is_poor);
 	VALUE investment_ratio = adaptive_ve::max<VALUE>(investment_rate<VALUE>(state, ids), 0.0f);
 	VALUE banking_ratio = adaptive_ve::max<VALUE>(bank_saving_rate<VALUE>(state, ids), 0.0f);
 
@@ -224,9 +230,9 @@ auto prepare_pop_budget_templated(
 		+ banking_ratio;
 
 	if constexpr(std::same_as<POPS, dcon::pop_id>) {
-		total_spending_ratio = total_spending_ratio < 1.f ? 1.f : total_spending_ratio;
+		total_spending_ratio = total_spending_ratio == 0.0f ? 1.f : total_spending_ratio;
 	} else {
-		total_spending_ratio = adaptive_ve::select<BOOL_VALUE, VALUE>(total_spending_ratio < 1.f, ve::fp_vector{ 1.f }, total_spending_ratio);
+		total_spending_ratio = adaptive_ve::select<BOOL_VALUE, VALUE>(total_spending_ratio == 0.0f, ve::fp_vector{ 1.f }, total_spending_ratio);
 	}
 
 	// normalize:
@@ -522,7 +528,7 @@ auto prepare_pop_budget_templated(
 
 	result.remaining_savings = savings;
 
-	return result;
+ 	return result;
 }
 
 

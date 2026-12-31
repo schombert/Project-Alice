@@ -1003,6 +1003,11 @@ int32_t province_factory_count(sys::state const& state, dcon::province_id pid) {
 	//assert(num_factories <= int32_t(state.defines.factories_per_state));
 	return num_factories;
 }
+
+int32_t province_factory_cap(const sys::state& state, dcon::province_id prov) {
+	auto urbanisation = state.world.province_get_advanced_province_building_max_private_size(prov, advanced_province_buildings::list::local_cities_and_towns);
+	return int32_t(state.defines.factories_per_state * urbanisation / economy::factories_per_state_required_city_size);
+}
 // Returns sum of all factory levels in a province
 float province_factory_level(sys::state const& state, dcon::province_id pid) {
 	float factory_size = 0;

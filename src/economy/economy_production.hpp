@@ -4,6 +4,7 @@
 #include "container_types.hpp"
 #include "economy_stats.hpp"
 #include "economy_common_api_containers.hpp"
+#include "adaptive_ve.hpp"
 
 // this .cpp and .hpp pair of files contains:
 // - employment updates of productive forces
@@ -28,6 +29,7 @@ uint32_t size(sys::state const& state);
 }
 
 namespace economy {
+
 
 template<typename VALUE>
 VALUE gradient_employment_i(
@@ -338,6 +340,19 @@ float artisan_potential_output(sys::state& state, dcon::commodity_id c, dcon::pr
 float artisan_employment_target(sys::state& state, dcon::commodity_id c, dcon::province_id id);
 float artisan_employment_target(sys::state& state, dcon::commodity_id c, dcon::state_instance_id id);
 float artisan_employment_target(sys::state& state, dcon::commodity_id c, dcon::market_id id);
+
+// SUBSIDIES
+
+// Is this factory subsidized?
+bool is_subsidized(const sys::state& state, dcon::factory_id factory, dcon::nation_id owner, dcon::state_instance_id state_inst);
+
+// Is this RGO/artisan commodity subsidized in this state?
+template<typename nation_type, typename state_type>
+adaptive_ve::convert_to_bool<nation_type> is_subsidized(const sys::state& state, dcon::commodity_id commodity, nation_type owners, state_type state_inst) {
+	auto priority = state.world.nation_get_production_directive(owners, production_directives::to_key(state, commodity));
+	auto priority_local = state.world.state_instance_get_production_directive(state_inst, production_directives::to_key(state, commodity));
+	return priority || priority_local;
+}
 
 // BREAKDOWN
 

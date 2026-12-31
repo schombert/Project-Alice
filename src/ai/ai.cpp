@@ -2550,14 +2550,14 @@ bool ai_will_issue_embargo(sys::state& state, dcon::nation_id from, dcon::nation
 
 void update_ai_embargoes(sys::state& state) {
 	for(auto from : state.world.in_nation) {
-		// Only independent AI countries can issue embargoes
-		if(from.get_is_player_controlled() || from.get_overlord_as_subject().get_ruler()) {
+		// Only independent existing AI countries can issue embargoes
+		if(!nations::exists(state, from) || from.get_is_player_controlled() || from.get_overlord_as_subject().get_ruler()) {
 			continue;
 		}
 
 		for(auto to : state.world.in_nation) {
-			// Do not consider subjects as embargo targets
-			if(to.get_overlord_as_subject().get_ruler()) {
+			// Do not consider subjects or non-existing nations as embargo targets
+			if(!nations::exists(state, from) || to.get_overlord_as_subject().get_ruler()) {
 				continue;
 			}
 

@@ -1029,7 +1029,7 @@ public:
 		// Then, the factories being upgraded or refit
 		economy::for_each_upgraded_factory(state, province_id, [&](economy::upgraded_factory const& uf) {
 			dcon::commodity_id cid = state.world.factory_type_get_output(uf.type).id;
-			if(!visited_types[uf.type.index()] && get_filter(state, cid) && index < state.defines.factories_per_state) {
+			if(!visited_types[uf.type.index()] && get_filter(state, cid) && index < state.defines.factories_per_state ) {
 				factories[index].activity = uf;
 				for(auto fa : state.world.province_get_factory_location(province_id)) {
 					if(fa.get_factory().get_building_type() == uf.type) {
@@ -1099,7 +1099,8 @@ void province_build_new_factory::update_tooltip(sys::state& state, int32_t x, in
 	const dcon::state_instance_id sid = state.world.province_get_state_membership(pid);
 	const dcon::nation_id n = retrieve<dcon::nation_id>(state, parent);
 
-	int32_t num_factories = economy::state_factory_count(state, sid, n);
+	int32_t num_factories = economy::province_factory_count(state, pid);
+	int32_t factory_cap = economy::province_factory_cap(state, pid);
 
 	text::add_line(state, contents, "production_build_new_factory_tooltip");
 	text::add_line_break_to_layout(state, contents);
@@ -1126,14 +1127,14 @@ void province_build_new_factory::update_tooltip(sys::state& state, int32_t x, in
 
 	{
 		auto box = text::open_layout_box(contents);
-		auto r = num_factories < int32_t(state.defines.factories_per_state);
+		auto r = num_factories < factory_cap;
 		if(r) {
 			text::add_to_layout_box(state, contents, box, text::embedded_icon::check);
 		} else {
 			text::add_to_layout_box(state, contents, box, text::embedded_icon::xmark);
 		}
 		text::add_space_to_layout_box(state, contents, box);
-		text::localised_single_sub_box(state, contents, box, "factory_condition_4", text::variable_type::val, int64_t(state.defines.factories_per_state));
+		text::localised_single_sub_box(state, contents, box, "factory_condition_4", text::variable_type::val, factory_cap);
 		text::close_layout_box(contents, box);
 	}
 }
@@ -1165,9 +1166,11 @@ public:
 
 	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
 		const dcon::state_instance_id sid = retrieve<dcon::state_instance_id>(state, parent);
+		const dcon::province_id pid = retrieve<dcon::province_id>(state, parent);
 		const dcon::nation_id n = retrieve<dcon::nation_id>(state, parent);
 
-		int32_t num_factories = economy::state_factory_count(state, sid, n);
+		int32_t num_factories = economy::province_factory_count(state, pid);
+		int32_t factory_cap = economy::province_factory_cap(state, pid);
 
 		text::add_line(state, contents, "production_build_new_factory_tooltip");
 		text::add_line_break_to_layout(state, contents);
@@ -1194,14 +1197,14 @@ public:
 
 		{
 			auto box = text::open_layout_box(contents);
-			auto r = num_factories < int32_t(state.defines.factories_per_state);
+			auto r = num_factories < factory_cap;
 			if(r) {
 				text::add_to_layout_box(state, contents, box, text::embedded_icon::check);
 			} else {
 				text::add_to_layout_box(state, contents, box, text::embedded_icon::xmark);
 			}
 			text::add_space_to_layout_box(state, contents, box);
-			text::localised_single_sub_box(state, contents, box, "factory_condition_4", text::variable_type::val, int64_t(state.defines.factories_per_state));
+			text::localised_single_sub_box(state, contents, box, "factory_condition_4", text::variable_type::val, factory_cap);
 			text::close_layout_box(contents, box);
 		}
 	}
