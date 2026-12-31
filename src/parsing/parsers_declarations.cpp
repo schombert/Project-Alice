@@ -1,3 +1,4 @@
+#include <charconv>
 #include "parsers_declarations.hpp"
 #include "system_state.hpp"
 #include "rebels.hpp"
@@ -2011,34 +2012,33 @@ void s_on_quarterly_pulse::any_value(std::string_view chance, association_type, 
 	}
 }
 
+static void add_battle_action(std::vector<std::pair<int32_t, int32_t>>& actions, std::string_view chance, int32_t event,
+		error_handler& err, int32_t line) {
+	auto digits = chance;
+	bool explicit_plus = digits.starts_with('+');
+	if(explicit_plus)
+		digits.remove_prefix(1);
+	int32_t weight = 0;
+	auto result = std::from_chars(digits.data(), digits.data() + digits.size(), weight);
+	if(result.ec != std::errc{} || result.ptr != digits.data() + digits.size() || (explicit_plus && digits.starts_with('-'))) {
+		err.bad_int(chance, line);
+		return;
+	}
+	if(weight > 0) {
+		actions.emplace_back(event, weight);
+	} else if(weight < 0) {
+		err.accumulated_warnings += "Negative battle on-action weight (" + err.file_name + " line " + std::to_string(line) + ")\n";
+	}
+}
+
 void s_on_battle_won::any_value(std::string_view chance, association_type, int32_t event, error_handler& err, int32_t line,
 		scenario_building_context& context) {
-	int32_t value = parse_int(chance, line, err);
-	if(auto it = context.map_of_provincial_events.find(event); it != context.map_of_provincial_events.end()) {
-		context.state.national_definitions.on_battle_won.push_back(
-				nations::fixed_province_event{int16_t(value), it->second.id, dcon::trigger_key{}});
-	} else {
-		auto id = context.state.world.create_provincial_event();
-		context.map_of_provincial_events.insert_or_assign(event,
-				pending_prov_event{id, trigger::slot_contents::province, trigger::slot_contents::nation, trigger::slot_contents::nation});
-		context.state.national_definitions.on_battle_won.push_back(
-				nations::fixed_province_event{int16_t(value), id, dcon::trigger_key{}});
-	}
+	add_battle_action(context.battle_won_actions, chance, event, err, line);
 }
 
 void s_on_battle_lost::any_value(std::string_view chance, association_type, int32_t event, error_handler& err, int32_t line,
 		scenario_building_context& context) {
-	int32_t value = parse_int(chance, line, err);
-	if(auto it = context.map_of_provincial_events.find(event); it != context.map_of_provincial_events.end()) {
-		context.state.national_definitions.on_battle_lost.push_back(
-				nations::fixed_province_event{int16_t(value), it->second.id, dcon::trigger_key{}});
-	} else {
-		auto id = context.state.world.create_provincial_event();
-		context.map_of_provincial_events.insert_or_assign(event,
-				pending_prov_event{id, trigger::slot_contents::province, trigger::slot_contents::nation, trigger::slot_contents::nation});
-		context.state.national_definitions.on_battle_lost.push_back(
-				nations::fixed_province_event{int16_t(value), id, dcon::trigger_key{}});
-	}
+	add_battle_action(context.battle_lost_actions, chance, event, err, line);
 }
 
 void s_on_surrender::any_value(std::string_view chance, association_type, int32_t event, error_handler& err, int32_t line,

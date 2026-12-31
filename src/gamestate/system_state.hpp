@@ -858,6 +858,9 @@ struct alignas(64) state {
 	std::vector<event::pending_human_p_event> pending_p_event;
 	std::vector<event::pending_human_f_p_event> pending_f_p_event;
 
+	// Military cleanup and command execution enqueue outcomes in simulation order.
+	// Each enclosing operation drains them before returning to the game loop.
+	std::vector<event::pending_battle_selection> battle_selections;
 	std::vector<event::pending_human_n_event> future_n_event;
 	std::vector<event::pending_human_p_event> future_p_event;
 

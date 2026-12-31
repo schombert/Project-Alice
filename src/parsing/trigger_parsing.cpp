@@ -34,6 +34,10 @@ void tr_scope_not(token_generator& gen, error_handler& err, trigger_building_con
 	context.compiled_trigger[payload_size_offset] = uint16_t(context.compiled_trigger.size() - payload_size_offset);
 }
 void tr_scope_any_neighbor_province(token_generator& gen, error_handler& err, trigger_building_context& context) {
+	if(context.main_slot.has_battle_province) {
+		context.compile_battle_province([&] { tr_scope_any_neighbor_province(gen, err, context); });
+		return;
+	}
 	if(context.main_slot == trigger::slot_contents::province) {
 		context.compiled_trigger.push_back(uint16_t(trigger::x_neighbor_province_scope | trigger::is_existence_scope));
 		context.compiled_trigger.push_back(uint16_t(1));
@@ -265,6 +269,10 @@ void tr_scope_any_sphere_member(token_generator& gen, error_handler& err, trigge
 	}
 }
 void tr_scope_any_pop(token_generator& gen, error_handler& err, trigger_building_context& context) {
+	if(context.main_slot.has_battle_province) {
+		context.compile_battle_province([&] { tr_scope_any_pop(gen, err, context); });
+		return;
+	}
 	if(context.main_slot == trigger::slot_contents::nation) {
 		context.compiled_trigger.push_back(uint16_t(trigger::x_pop_scope_nation | trigger::is_existence_scope));
 	} else if(context.main_slot == trigger::slot_contents::province) {
@@ -359,7 +367,9 @@ void tr_scope_all_greater_power(token_generator& gen, error_handler& err, trigge
 	context.compiled_trigger[payload_size_offset] = uint16_t(context.compiled_trigger.size() - payload_size_offset);
 }
 void tr_scope_owner(token_generator& gen, error_handler& err, trigger_building_context& context) {
-	if(context.main_slot == trigger::slot_contents::province) {
+	if(context.main_slot.has_battle_province) {
+		context.compiled_trigger.push_back(trigger::battle_owner_scope | trigger::is_existence_scope);
+	} else if(context.main_slot == trigger::slot_contents::province) {
 		context.compiled_trigger.push_back(uint16_t(trigger::owner_scope_province));
 	} else if(context.main_slot == trigger::slot_contents::state) {
 		context.compiled_trigger.push_back(uint16_t(trigger::owner_scope_state));
@@ -387,7 +397,9 @@ void tr_scope_owner(token_generator& gen, error_handler& err, trigger_building_c
 	context.compiled_trigger[payload_size_offset] = uint16_t(context.compiled_trigger.size() - payload_size_offset);
 }
 void tr_scope_controller(token_generator& gen, error_handler& err, trigger_building_context& context) {
-	if(context.main_slot == trigger::slot_contents::province) {
+	if(context.main_slot.has_battle_province) {
+		context.compiled_trigger.push_back(trigger::battle_controller_scope | trigger::is_existence_scope);
+	} else if(context.main_slot == trigger::slot_contents::province) {
 		context.compiled_trigger.push_back(uint16_t(trigger::controller_scope));
 	} else {
 		gen.discard_group();
@@ -507,6 +519,12 @@ void tr_scope_this(token_generator& gen, error_handler& err, trigger_building_co
 	context.compiled_trigger[payload_size_offset] = uint16_t(context.compiled_trigger.size() - payload_size_offset);
 }
 void tr_scope_from(token_generator& gen, error_handler& err, trigger_building_context& context) {
+	if(context.this_slot.has_battle_province && context.from_slot == trigger::slot_contents::empty) {
+		gen.discard_group();
+		context.compiled_trigger.push_back(uint16_t(trigger::always | trigger::no_payload |
+			association_to_bool_code(association_type::eq, false)));
+		return;
+	}
 	if(context.from_slot == trigger::slot_contents::province) {
 		context.compiled_trigger.push_back(uint16_t(trigger::from_scope_province));
 	} else if(context.from_slot == trigger::slot_contents::state) {
@@ -760,8 +778,10 @@ void tr_scope_variable(std::string_view name, token_generator& gen, error_handle
 inline void invert_trigger_internal(uint16_t* source) {
 	if((source[0] & trigger::code_mask) >= trigger::first_scope_code) {
 		auto const neg_disjunctive_bit = trigger::is_disjunctive_scope & ~source[0];
-		auto const neg_existence_bit =
-				scope_has_any_all(source[0] & trigger::code_mask) ? (trigger::is_existence_scope & ~source[0]) : 0;
+		auto const code = uint16_t(source[0] & trigger::code_mask);
+		// Owner and controller in a battle scope contain zero or one country.
+		bool may_be_empty = scope_has_any_all(code) || code == trigger::battle_owner_scope || code == trigger::battle_controller_scope;
+		auto const neg_existence_bit = may_be_empty ? (trigger::is_existence_scope & ~source[0]) : 0;
 		auto const masked_source = source[0] & ~(trigger::is_disjunctive_scope | trigger::is_existence_scope);
 
 		source[0] = uint16_t(masked_source | neg_disjunctive_bit | neg_existence_bit);

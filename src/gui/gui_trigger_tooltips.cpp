@@ -1,4 +1,5 @@
 #include "gui_trigger_tooltips.hpp"
+#include "battle_event_scope.hpp"
 #include "dcon_generated_ids.hpp"
 #include "system_state.hpp"
 #include "text.hpp"
@@ -874,6 +875,37 @@ void tf_from_scope_state(TRIGGER_DISPLAY_PARAMS) {
 	}
 
 	display_subtriggers(tval, ws, layout, from_slot, this_slot, from_slot, indentation + indentation_amount, from_slot != -1, desaturate);
+}
+void tf_battle_province_scope(TRIGGER_DISPLAY_PARAMS) {
+	auto province = event::battle_event_scope::province();
+	if(!province)
+		return;
+	auto target = trigger::to_generic(province);
+	auto label = ws.world.province_get_name(province);
+	switch(tval[0] & trigger::code_mask) {
+	case trigger::battle_owner_scope:
+		if(auto owner = ws.world.province_get_nation_from_province_ownership(province); owner) {
+			target = trigger::to_generic(owner);
+			label = text::get_name(ws, owner);
+		} else {
+			return;
+		}
+		break;
+	case trigger::battle_controller_scope:
+		if(auto controller = ws.world.province_get_nation_from_province_control(province); controller) {
+			target = trigger::to_generic(controller);
+			label = text::get_name(ws, controller);
+		} else {
+			return;
+		}
+		break;
+	}
+	auto box = text::open_layout_box(layout, indentation);
+	make_condition(tval, ws, layout, primary_slot, this_slot, from_slot, indentation, show_condition, desaturate, box);
+	text::add_to_layout_box(ws, layout, box, label);
+	text::close_layout_box(layout, box);
+	display_subtriggers(tval, ws, layout, target, this_slot, from_slot,
+		indentation + indentation_amount, true, desaturate);
 }
 void tf_from_scope_province(TRIGGER_DISPLAY_PARAMS) {
 	{
@@ -8558,6 +8590,9 @@ constexpr inline void (*trigger_functions[])(TRIGGER_DISPLAY_PARAMS) = {
 		tf_x_country_scope, //constexpr inline uint16_t x_country_scope = first_scope_code + 0x0031;
 		tf_x_neighbor_province_scope_state, //constexpr inline uint16_t x_neighbor_province_scope_state = first_scope_code + 0x0032;
 		tf_x_provinces_in_variable_region_proper, //constexpr inline uint16_t x_provinces_in_variable_region_proper = first_scope_code + 0x0033;
+	tf_battle_province_scope,
+	tf_battle_province_scope,
+	tf_battle_province_scope,
 };
 
 // #define TRIGGER_DISPLAY_PARAMS uint16_t const* tval, sys::state& ws, text::columnar_layout& layout,

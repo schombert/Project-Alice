@@ -5,6 +5,14 @@
 #include "events_constants.hpp"
 
 namespace event {
+struct pending_battle_selection {
+	uint32_t seed;
+	dcon::nation_id recipient;
+	dcon::province_id province;
+	bool won;
+};
+
+
 struct pending_human_n_event {
 	uint32_t r_lo = 0; //0,4
 	uint32_t r_hi = 0; //4,4
@@ -17,8 +25,15 @@ struct pending_human_n_event {
 	slot_type ft; //21,1
 
 
+	dcon::province_id battle_province() const {
+		return pt == slot_type::battle ? dcon::province_id{dcon::province_id::value_base_t(primary_slot)} : dcon::province_id{};
+	}
+	int32_t script_primary_slot() const {
+		return pt == slot_type::battle ? n.index() : primary_slot;
+	}
+
 	bool operator ==(const pending_human_n_event& other) const {
-		return date == other.date && e == other.e &&
+		return date == other.date && e == other.e && pt == other.pt && ft == other.ft &&
 			from_slot == other.from_slot && n == other.n &&
 			primary_slot == other.primary_slot && r_hi == other.r_hi &&
 			r_lo == other.r_lo;
