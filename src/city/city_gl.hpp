@@ -3,7 +3,6 @@
 // it gets a baked town file, four pictures, a camera and a handful of numbers.
 #include <cstdint>
 #include <cstring>
-#include <optional>
 #include <string>
 #include <vector>
 #include "glew.h"
@@ -79,9 +78,6 @@ public:
 	int32_t set_model(int32_t id, pile const& p); // id -1 makes a new one
 	void draw(int32_t width, int32_t height, camera const& c, look const& l, GLuint target);
 	void unload();
-	// Where a spot (x east, y north, z up) was in the last picture: x and y from 0 to 1 from the top left,
-	// z the distance to the camera. Nothing if it was outside the picture. Houses in front don't count.
-	std::optional<glm::vec3> on_screen(glm::vec3 spot) const;
 
 	// what the game has put here; refilled every frame
 	std::vector<thing> things;
@@ -121,7 +117,6 @@ private:
 	void scene(glm::mat4 const& vp, look const& l, bool shadow);
 	void common(GLuint p, glm::mat4 const& vp, look const& l);
 	glm::mat4 shadow_vp;
-	glm::mat4 seen = glm::mat4(1.f); // the camera of the last picture
 	glm::vec3 eye;
 	float fog_near = 1000.f, fog_far = 9000.f;
 };
