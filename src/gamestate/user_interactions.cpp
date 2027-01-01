@@ -1,3 +1,4 @@
+#include "city_scene.hpp"
 #include "system_state.hpp"
 #include "gui_element_base.hpp"
 #include "gui_event.hpp"
@@ -12,6 +13,10 @@
 namespace sys {
 
 void on_mouse_wheel(sys::state& state, int32_t x, int32_t y, key_modifiers mod, float amount) { // an amount of 1.0 is one "click" of the wheel
+	if(state.current_scene.id == game_scene::scene_id::in_game_city_view) {
+		city_view::on_wheel(state, amount);
+		return;
+	}
 	ui::element_base* root_elm = state.current_scene.get_root(state);
 	auto probe_result = root_elm->impl_probe_mouse(state,
 		int32_t(state.mouse_x_position / state.user_settings.ui_scale),

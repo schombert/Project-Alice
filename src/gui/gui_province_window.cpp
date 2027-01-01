@@ -18,6 +18,7 @@
 #include "gui_piechart_templates.hpp"
 #include "gui_templates.hpp"
 #include "alice_ui.hpp"
+#include "city_scene.hpp"
 #include "economy.hpp"
 #include "economy_production.hpp"
 
@@ -464,6 +465,27 @@ public:
 	}
 };
 
+class province_city_view_button : public button_element_base {
+public:
+	void on_update(sys::state& state) noexcept override {
+		auto p = retrieve<dcon::province_id>(state, parent);
+		disabled = !city_view::available(state, p);
+	}
+
+	void button_action(sys::state& state) noexcept override {
+		city_view::open(state, retrieve<dcon::province_id>(state, parent));
+	}
+
+	tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return tooltip_behavior::tooltip;
+	}
+
+	void update_tooltip(sys::state& state, int32_t x, int32_t t, text::columnar_layout& contents) noexcept override {
+		text::add_line(state, contents, "alice_city_view_1");
+		text::add_line(state, contents, disabled ? "alice_city_view_2" : "alice_city_view_3");
+	}
+};
+
 class province_move_capital_button : public button_element_base {
 public:
 	void on_update(sys::state& state) noexcept override {
@@ -786,6 +808,8 @@ public:
 			auto btn = make_element_by_type<province_colony_button>(state, id);
 			colony_button = btn.get();
 			return btn;
+		} else if(name == "alice_city_view") {
+			return make_element_by_type<province_city_view_button>(state, id);
 		} else if(name == "alice_move_capital") {
 			return make_element_by_type<province_move_capital_button>(state, id);
 		} else if(name == "alice_move_state_capital") {

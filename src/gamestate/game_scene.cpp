@@ -12,6 +12,7 @@
 #include "alice_ui.hpp"
 #include "immediate_mode.hpp"
 #include "commands.hpp"
+#include "city_scene.hpp"
 
 
 namespace game_scene {
@@ -57,6 +58,11 @@ void switch_scene(sys::state& state, scene_id ui_scene) {
 
 	case scene_id::in_game_economy_viewer:
 		state.current_scene = economy_viewer_scene();
+
+		break;
+
+	case scene_id::in_game_city_view:
+		state.current_scene = city_view::scene();
 
 		break;
 

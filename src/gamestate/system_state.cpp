@@ -29,6 +29,7 @@
 #include "serialization.hpp"
 #include "province_templates.hpp"
 #include "gui_event.hpp"
+#include "city_scene.hpp"
 #include "game_scene.hpp"
 #include "economy_production.hpp"
 #include "money.hpp"
@@ -155,16 +156,28 @@ void state::national_identity_select(dcon::province_id prov) {
 //
 
 void state::on_rbutton_down(int32_t x, int32_t y, key_modifiers mod) {
+	if(current_scene.id == game_scene::scene_id::in_game_city_view) {
+		city_view::on_button(*this, 1, true, x, y);
+		return;
+	}
 	game_scene::on_rbutton_down(*this, x, y, mod);
 }
 
 void state::on_mbutton_down(int32_t x, int32_t y, key_modifiers mod) {
+	if(current_scene.id == game_scene::scene_id::in_game_city_view) {
+		city_view::on_button(*this, 2, true, x, y);
+		return;
+	}
 	// Lose focus on text
 	ui_state.set_focus_target(*this, nullptr);
 	map_state.on_mbuttom_down(x, y, x_size, y_size, mod);
 }
 
 void state::on_lbutton_down(int32_t x, int32_t y, key_modifiers mod) {
+	if(current_scene.id == game_scene::scene_id::in_game_city_view) {
+		city_view::on_button(*this, 0, true, x, y);
+		return;
+	}
 	if(ui_state.current_drag_and_drop_data_type != ui::drag_and_drop_data::none) {
 		if(!current_scene.get_root)
 			return;
@@ -189,14 +202,29 @@ void state::on_lbutton_down(int32_t x, int32_t y, key_modifiers mod) {
 	
 }
 
-void state::on_rbutton_up(int32_t x, int32_t y, key_modifiers mod) { }
+void state::on_rbutton_up(int32_t x, int32_t y, key_modifiers mod) {
+	if(current_scene.id == game_scene::scene_id::in_game_city_view)
+		city_view::on_button(*this, 1, false, x, y);
+}
 void state::on_mbutton_up(int32_t x, int32_t y, key_modifiers mod) {
+	if(current_scene.id == game_scene::scene_id::in_game_city_view) {
+		city_view::on_button(*this, 2, false, x, y);
+		return;
+	}
 	map_state.on_mbuttom_up(x, y, mod);
 }
 void state::on_lbutton_up(int32_t x, int32_t y, key_modifiers mod) {
+	if(current_scene.id == game_scene::scene_id::in_game_city_view) {
+		city_view::on_button(*this, 0, false, x, y);
+		return;
+	}
 	game_scene::on_lbutton_up(*this, x, y, mod);
 }
 void state::on_mouse_move(int32_t x, int32_t y, key_modifiers mod) {
+	if(current_scene.id == game_scene::scene_id::in_game_city_view) {
+		city_view::on_mouse_move(*this, x, y);
+		return;
+	}
 	map_state.on_mouse_move(x, y, x_size, y_size, mod);
 	if(map_state.is_dragging) {
 		if(ui_state.mouse_sensitive_target) {

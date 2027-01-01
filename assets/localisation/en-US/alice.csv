@@ -1442,6 +1442,9 @@ alice_factory_trade_prod;Factory Production: $x$ ($y$)
 alice_all_trade_prod;Total Production: $x$
 alice_interested_in_alliance;(Only applies to AI nations) Mark that we're interested in an alliance with this country, and will immediately accept alliance offers
 alice_merge_rally_point_why;Merge rally points are deprecated, rally points will now automatically merge
+alice_city_view_1;View the city
+alice_city_view_2;No town has been built for this province yet
+alice_city_view_3;Drag to float, right-drag to turn, scroll to zoom. Press 1 to 4 for the time of day and Escape to return.
 alice_mvcap_1;Moves the capital to this province
 alice_mvcap_2;No ongoing crisis
 alice_mvcap_3;At peace

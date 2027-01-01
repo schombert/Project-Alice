@@ -1,0 +1,33 @@
+name: City view for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [city-view]
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Configure
+      run: cmake -G "Visual Studio 18 2026" --preset=x64-release-windows-sse -B build
+
+    - name: Build
+      run: cmake --build build --config Release --parallel --target Alice launch_alice
+
+    - name: Collect
+      shell: pwsh
+      run: |
+        New-Item -ItemType Directory out | Out-Null
+        Get-ChildItem build -Recurse -Include Alice.exe, launch_alice.exe | Copy-Item -Destination out
+        Copy-Item assets out/assets -Recurse
+        Copy-Item libs/*.dll out
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: alice-city-view
+        path: out

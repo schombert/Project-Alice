@@ -36,6 +36,8 @@ list(APPEND ALICE_CORE_SOURCES_LIST
 	"${PROJECT_SOURCE_DIR}/src/map/map.cpp"
 	"${PROJECT_SOURCE_DIR}/src/map/flow_map.cpp"
 	"${PROJECT_SOURCE_DIR}/src/graphics/xac.cpp"	
+	"${PROJECT_SOURCE_DIR}/src/city/city_gl.cpp"
+	"${PROJECT_SOURCE_DIR}/src/city/city_scene.cpp"
 	"${PROJECT_SOURCE_DIR}/src/graphics/stateless_render.cpp"
 	"${PROJECT_SOURCE_DIR}/src/lunasvg/graphics.cpp"
 	"${PROJECT_SOURCE_DIR}/src/lunasvg/lunasvg.cpp"
@@ -518,6 +520,7 @@ target_include_directories(AliceCommon INTERFACE
 	${PROJECT_SOURCE_DIR}/src/culture
 	${PROJECT_SOURCE_DIR}/src/military
 	${PROJECT_SOURCE_DIR}/src/logistics
+	${PROJECT_SOURCE_DIR}/src/city
 	${PROJECT_SOURCE_DIR}/src/scripting
 	${PROJECT_SOURCE_DIR}/src/scripting/luajit
 	${PROJECT_SOURCE_DIR}/src/zstd

@@ -5596,6 +5596,12 @@ guiTypes = {
 		quadTextureSprite = "GFX_move_capital"	
 	}
 	guiButtonType = {
+		name = "alice_city_view"
+		extends = "province_view_header"
+		position = { x = 262 y = 43 }
+		quadTextureSprite = "GFX_city_view"
+	}
+	guiButtonType = {
 		name = "alice_move_state_capital"
 		extends = "province_view_header"
 		position = { x = 346 y = 43 }

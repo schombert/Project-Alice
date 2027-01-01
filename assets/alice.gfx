@@ -519,6 +519,10 @@ spriteTypes = {
 		texturefile = "assets\\move_cap.png"
 	}
 	spriteType = {
+		name = "GFX_city_view"
+		texturefile = "assets\\city_view.png"
+	}
+	spriteType = {
 		name = "GFX_move_state_capital"
 		texturefile = "assets\\move_state_cap.png"
 	}
