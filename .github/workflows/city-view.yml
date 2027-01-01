@@ -21,7 +21,10 @@ jobs:
     - name: Fetch the last build
       uses: actions/cache/restore@v4
       with:
-        path: build
+        path: |
+          build
+          assets/lua/engine
+          src/**/*generated*
         key: city-view-${{ github.sha }}
         restore-keys: city-view-
 
@@ -49,7 +52,10 @@ jobs:
     - name: Keep this build
       uses: actions/cache/save@v4
       with:
-        path: build
+        path: |
+          build
+          assets/lua/engine
+          src/**/*generated*
         key: city-view-${{ github.sha }}
 
     - name: Collect
@@ -57,6 +63,7 @@ jobs:
       run: |
         New-Item -ItemType Directory out | Out-Null
         Get-ChildItem build -Recurse -Include Alice.exe, launch_alice.exe | Copy-Item -Destination out
+        Copy-Item out/Alice.exe out/AliceSSE.exe
         Copy-Item assets out/assets -Recurse
         Copy-Item libs/*.dll out
         Get-ChildItem out -File | Format-Table Name, Length
