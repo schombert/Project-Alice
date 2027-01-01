@@ -11,20 +11,22 @@ constexpr int32_t shadow_size = 3072;
 char const* const head = "#version 430 core\n";
 
 // How much of a thing is standing: it rises at its birth year, sinks at its death year,
-// and may depend on the city walls being gone (1) or standing (2).
+// and may depend on the city walls being gone (1) or standing (2), and on a piece of
+// land that is only filled in once something is built there (life.w is its number).
 char const* const life_fn = R"(
-uniform float year, walls;
+uniform float year, walls; uniform vec4 zones;
 float alive(vec4 life) {
 	float g = smoothstep(0., 1., (year - life.x) / 2.2 + .15) * (1. - smoothstep(0., 1., (year - life.y) / 1.2));
 	if(life.z > .5 && life.z < 1.5) g *= 1. - walls;
 	if(life.z > 1.5) g *= walls;
+	if(life.w > .5) g *= smoothstep(.3, .95, zones[clamp(int(life.w + .5) - 1, 0, 3)]);
 	return g;
 }
 )";
 
 char const* const light_fn = R"(
 uniform vec3 sun_dir, sun_col, hemi_up, hemi_down, sky_top, sky_low, eye;
-uniform float night, time, fog_near, fog_far;
+uniform float night, time, fog_near, fog_far, snow;
 uniform mat4 shadow_vp;
 uniform sampler2DShadow shadow_map;
 float hh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -42,6 +44,7 @@ vec3 lit(vec3 albedo, vec3 n, vec3 w) {
 	vec3 irr = sun_col * d * (d > 0. ? shade(w, n) : 0.) + mix(hemi_down, hemi_up, .5 * n.y + .5);
 	return albedo * irr / 3.14159;
 }
+vec3 whiten(vec3 c, vec3 n, vec3 w, float much) { return snow < .01 ? c : mix(c, vec3(.74, .78, .84), smoothstep(.2, .65, n.y) * clamp(snow * 1.35 * much - .35 * ns(w.xz * .09), 0., 1.)); }
 vec4 finish(vec3 c, vec3 w) {
 	float f = smoothstep(fog_near, fog_far, length(w - eye));
 	c = mix(c, sky_low, f);
@@ -51,25 +54,25 @@ vec4 finish(vec3 c, vec3 w) {
 
 char const* const town_vs = R"(
 layout(location = 0) in vec4 pos; layout(location = 1) in vec4 life; layout(location = 2) in vec4 nrm; layout(location = 3) in vec4 col; layout(location = 4) in vec4 info;
-uniform mat4 vp; uniform vec2 at;
-out vec3 w, n, c, local; out vec4 inf;
+uniform mat4 vp, place;
+out vec3 w, n, c, local, flat_n; out vec4 inf;
 void main() {
 	local = pos.xyz * .05; float up = alive(life); vec3 p = local; p.y *= up;
 	if(up < .004) p = vec3(0., -900., 0.);
-	w = p + vec3(at.x, 0., at.y); n = nrm.xyz; c = col.rgb; inf = info; gl_Position = vp * vec4(w, 1.);
+	w = (place * vec4(p, 1.)).xyz; flat_n = nrm.xyz; n = mat3(place) * nrm.xyz; c = col.rgb; inf = info; gl_Position = vp * vec4(w, 1.);
 }
 )";
 char const* const town_fs = R"(
-in vec3 w, n, c, local; in vec4 inf; out vec4 o;
+in vec3 w, n, c, local, flat_n; in vec4 inf; out vec4 o;
 float hs(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float bx(vec2 f, vec2 a, vec2 b, vec2 s) { vec2 q = clamp((f - a) / s + .5, 0., 1.) * clamp((b - f) / s + .5, 0., 1.); return q.x * q.y; }
 void main() {
-	vec3 m = normalize(n), col = c; float glow = 0.;
-	if(abs(m.y) < .35) {
+	vec3 m = normalize(n), q0 = normalize(flat_n), col = c; float glow = 0.;
+	if(abs(q0.y) < .35) {
 		col *= mix(.66, 1., smoothstep(0., 7., local.y)); float st = floor(inf.y + .5);
 		if(st > .5) {
 			float sp = st < 1.5 ? 2.3 : 4.2, sh = max(2., floor(inf.x + .5) * .1);
-			vec2 g = vec2(dot(local.xz, normalize(vec2(m.z, -m.x) + 1e-5)) / sp, local.y / sh), f = fract(g), s = max(fwidth(g), vec2(1e-4)), id = floor(g);
+			vec2 g = vec2(dot(local.xz, normalize(vec2(q0.z, -q0.x) + 1e-5)) / sp, local.y / sh), f = fract(g), s = max(fwidth(g), vec2(1e-4)), id = floor(g);
 			float on = step((id.y + .86) * sh, inf.w * .5), k = 1. - smoothstep(.3, .75, max(s.x, s.y));
 			vec2 a = st < 1.5 ? vec2(.28, .27) : vec2(.15, .25), b = st < 1.5 ? vec2(.72, .84) : vec2(.85, .82);
 			float fr = bx(f, a, b, s), pn = bx(f, a + vec2(.045, .035), b - vec2(.045, .035), s);
@@ -80,6 +83,7 @@ void main() {
 		}
 	}
 	if(!gl_FrontFacing) m = -m;
+	col = whiten(col, m, w, 1.);
 	o = finish(lit(col, m, w) + vec3(1., .58, .2) * glow * night * 1.25, w);
 }
 )";
@@ -95,7 +99,8 @@ void main() {
 )";
 char const* const plain_fs = R"(
 in vec3 w, n, c; out vec4 o;
-void main() { o = finish(lit(c, normalize(n), w), w); }
+uniform float cover;
+void main() { vec3 m = normalize(n); o = finish(lit(whiten(c, m, w, cover), m, w), w); }
 )";
 char const* const earth_vs = R"(
 layout(location = 0) in vec3 pos; layout(location = 1) in vec3 nrm;
@@ -107,15 +112,17 @@ layout(location = 0) in vec2 pos; uniform mat4 vp; uniform float extent; out vec
 void main() { w = vec3(pos.x * extent, 0., pos.y * extent); gl_Position = vp * vec4(w, 1.); }
 )";
 char const* const ground_fs = R"(
-in vec3 w; out vec4 o; uniform sampler2D land, town, mask, outer; uniform int wide;
+in vec3 w; out vec4 o; uniform sampler2D land, town, mask, outer, zone; uniform int wide;
 void main() {
-	vec3 c; float moat = 0.;
+	vec3 c; float paved = 0.;
 	if(wide == 1) { if(max(abs(w.x), abs(w.z)) < 3399.5) discard; c = texture(outer, clamp((w.xz + 10000.) / 20000., .002, .998)).rgb; }
 	else {
 		vec2 q = (w.xz + 3400.) / 6800.; c = texture(land, q).rgb; vec3 k = texture(mask, q).rgb; float yr = 1740. + k.r * 255.;
 		float t = smoothstep(-2., 2., year - yr) * step(yr, 1990.) * (1. - smoothstep(.15, .6, k.g * walls));
+		vec4 zn = texture(zone, q); float rising = dot(zn, zones * (1. - zones)) * 4.;
+		t = max(t, smoothstep(.45, .55, dot(zn, zones) + (ns(w.xz * .02) - .5) * rising * .8));
 		vec3 tw = texture(town, q).rgb; tw *= .9 + .2 * ns(w.xz * .8); c *= .92 + .16 * ns(w.xz * .35);
-		c = mix(c, tw, t); c = mix(c, vec3(.1, .2, .19), smoothstep(.3, .7, k.b) * smoothstep(.3, .9, walls));
+		c = mix(c, tw, t); paved = t; c = mix(c, vec3(.1, .2, .19), smoothstep(.3, .7, k.b) * smoothstep(.3, .9, walls));
 	}
 	float wet = smoothstep(.03, .085, c.b - c.r); vec3 add = vec3(0.);
 	if(wet > .01) {
@@ -124,6 +131,7 @@ void main() {
 		vec3 v = normalize(eye - w), r = reflect(-v, n); float fr = .04 + .8 * pow(1. - max(v.y, 0.), 4.);
 		add = wet * (mix(sky_low, sky_top, clamp(r.y * 1.4, 0., 1.)) * fr + sun_col / 3. * min(pow(max(dot(r, sun_dir), 0.), 160.) * .9, .55) * fade); c = mix(c, c * (1. - fr), wet);
 	}
+	c = mix(whiten(c, vec3(0., 1., 0.), w, 1. - .5 * paved * (1. - smoothstep(.0, .05, c.g - c.r))), c, wet);
 	o = finish(lit(c, vec3(0., 1., 0.), w) + add, w);
 }
 )";
@@ -139,6 +147,26 @@ void main() {
 	vec2 p = v.xz / (h + .16) * 1.5 + time * .004; float n = ns(p) * .5 + ns(p * 2.3) * .28 + ns(p * 5.1) * .15 + ns(p * 11.) * .07; float cl = smoothstep(.5, .78, n) * smoothstep(.01, .12, h);
 	c = mix(c, mix(sky_low * 1.08 + sc * .12, vec3(.1, .12, .2), night * .8), cl * .62); c += step(.9975, hh(floor(v.xz / (h + .3) * 220.))) * night * smoothstep(.1, .4, h) * .7;
 	o = vec4(mix(c * 12.92, 1.055 * pow(max(c, vec3(0.)), vec3(1. / 2.4)) - .055, step(.0031308, c)), 1.);
+}
+)";
+char const* const smoke_vs = R"(
+layout(location = 0) in vec4 from; layout(location = 1) in vec3 kind;
+uniform mat4 vp; uniform float time; uniform vec3 cam_right, cam_up; out vec2 uv; out vec3 w; out vec3 tone; flat out int what;
+void main() {
+	vec2 q = vec2(gl_VertexID == 1 || gl_VertexID == 2 || gl_VertexID == 4 ? 1. : -1., gl_VertexID == 2 || gl_VertexID == 4 || gl_VertexID == 5 ? 1. : -1.); uv = q; what = int(kind.x + .5);
+	float i = float(gl_InstanceID % 16), pace = what == 2 ? .55 : what == 3 ? .22 : .05, a = fract(kind.y * 7.13 + i * .618), t = fract(a + time * pace * (.85 + .3 * fract(a * 9.))), r, o; vec3 p;
+	if(what == 2) { p = vec3(sin(a * 40.) * 2.6, t * 8., cos(a * 53.) * 2.6) * from.w; r = (2.6 - 2. * t) * from.w; o = smoothstep(0., .15, t) * (1. - t); }
+	else if(what == 3) { p = vec3(t * 9., 1.5 + t * 4., sin(a * 30.) * 2.) * from.w; r = (1. + 6. * t) * from.w; o = step(i, 2.) * (1. - t) * (1. - t) * smoothstep(0., .04, t) * 1.3; }
+	else { p = vec3(t * 62. + sin(a * 40.) * 5. * t, 50. * t * (1.4 - t * .6), -t * 24. + cos(a * 50.) * 5. * t) * from.w; r = (1.5 + 13. * t) * from.w; o = smoothstep(0., .06, t) * (1. - t) * (1. - t); }
+	o *= kind.z; w = from.xyz + p; w += (cam_right * q.x + cam_up * q.y) * r; tone = vec3(o, t, a); gl_Position = o < .003 ? vec4(2., 2., 2., 1.) : vp * vec4(w, 1.);
+}
+)";
+char const* const smoke_fs = R"(
+in vec2 uv; in vec3 w; in vec3 tone; flat in int what; out vec4 o;
+void main() {
+	float d = length(uv), k = smoothstep(1., .15, d + (ns(uv * 2.3 + tone.z * 90.) - .5) * .5); if(k * tone.x < .004) discard;
+	if(what == 2) { o = vec4(mix(vec3(1., .42, .07), vec3(1., .86, .45), k * (1. - tone.y)), k * tone.x); return; }
+	vec3 c = what == 1 ? mix(vec3(.035, .032, .03), sky_low * .7, .18 + .4 * tone.y) : mix(vec3(.3, .29, .28), sky_low, .5 + .4 * tone.y); c *= 1. - night * .6; o = finish(c, w); o.a = k * tone.x * (what == 1 ? .8 : .62);
 }
 )";
 char const* const none_fs = "void main() { }\n";
@@ -162,7 +190,7 @@ GLuint renderer::program(char const* vs, char const* fs) {
 	};
 	bool lights = fs != none_fs;
 	std::string v = std::string(head) + (vs == sky_vs ? "uniform vec3 eye_pos;\n" : life_fn) + vs;
-	std::string f = std::string(head) + (fs == ground_fs ? "uniform float year, walls;\n" : "") + (lights ? light_fn : "") + fs;
+	std::string f = std::string(head) + (fs == ground_fs ? "uniform float year, walls; uniform vec4 zones;\n" : "") + (lights ? light_fn : "") + fs;
 	auto a = one(GL_VERTEX_SHADER, v), b = one(GL_FRAGMENT_SHADER, f); auto p = glCreateProgram(); glAttachShader(p, a); glAttachShader(p, b); glLinkProgram(p);
 	GLint ok = 0; glGetProgramiv(p, GL_LINK_STATUS, &ok);
 	if(!ok) { char log[2048]; glGetProgramInfoLog(p, 2048, nullptr, log); message += log; }
@@ -206,7 +234,7 @@ void renderer::make_earth(earthwork& e, int16_t const* s, size_t nv, uint32_t co
 	glGenBuffers(1, &e.ibo); glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, e.ibo); glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(ni * 4), ix, GL_STATIC_DRAW); e.count = GLsizei(ni);
 }
 
-bool renderer::load(char const* data, size_t size, picture land, picture town, picture mask, picture far_land) {
+bool renderer::load(char const* data, size_t size, picture land, picture town, picture mask, picture far_land, picture zone) {
 	unload(); uint32_t hd[3];
 	if(size < 16 || std::memcmp(data, "CITY", 4) != 0) { message = "not a town file"; return false; }
 	std::memcpy(hd, data + 4, 12); if(hd[0] != 1 || hd[1] > 4096 || hd[2] != 7) { message = "unknown town file version"; return false; }
@@ -214,7 +242,7 @@ bool renderer::load(char const* data, size_t size, picture land, picture town, p
 	parts.resize(hd[1]); std::memcpy(parts.data(), data + at, hd[1] * sizeof(part)); at += hd[1] * sizeof(part);
 	uint32_t len[7]; std::memcpy(len, data + at, 28); at += 28; char const* blk[7]; for(int i = 0; i < 7; ++i) { if(len[i] > size - at) { message = "town file is cut short"; parts.clear(); return false; } blk[i] = data + at; at += len[i]; }
 	for(auto const& p : parts) if((size_t(p.first) + p.count) * 4 > len[1]) { message = "town file is damaged"; parts.clear(); return false; }
-	p_town = program(town_vs, town_fs); p_tree = program(tree_vs, plain_fs); p_earth = program(earth_vs, plain_fs); p_ground = program(ground_vs, ground_fs); p_sky = program(sky_vs, sky_fs);
+	p_town = program(town_vs, town_fs); p_tree = program(tree_vs, plain_fs); p_earth = program(earth_vs, plain_fs); p_ground = program(ground_vs, ground_fs); p_sky = program(sky_vs, sky_fs); p_smoke = program(smoke_vs, smoke_fs);
 	p_town_s = program(town_vs, none_fs); p_tree_s = program(tree_vs, none_fs); p_earth_s = program(earth_vs, none_fs); if(!message.empty()) { unload(); return false; }
 	glGenVertexArrays(1, &vao); glBindVertexArray(vao); glGenBuffers(1, &vbo); glBindBuffer(GL_ARRAY_BUFFER, vbo); glBufferData(GL_ARRAY_BUFFER, len[0], blk[0], GL_STATIC_DRAW);
 	glVertexAttribPointer(0, 4, GL_SHORT, GL_FALSE, 28, nullptr); glVertexAttribPointer(1, 4, GL_SHORT, GL_FALSE, 28, reinterpret_cast<void*>(8)); glVertexAttribPointer(2, 4, GL_BYTE, GL_TRUE, 28, reinterpret_cast<void*>(16)); glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, 28, reinterpret_cast<void*>(20)); glVertexAttribPointer(4, 4, GL_UNSIGNED_BYTE, GL_FALSE, 28, reinterpret_cast<void*>(24));
@@ -223,7 +251,8 @@ bool renderer::load(char const* data, size_t size, picture land, picture town, p
 	auto copy16 = [&](int i) { std::vector<int16_t> r(len[i] / 2); std::memcpy(r.data(), blk[i], r.size() * 2); return r; }; auto copy32 = [&](int i) { std::vector<uint32_t> r(len[i] / 4); std::memcpy(r.data(), blk[i], r.size() * 4); return r; };
 	auto tr = copy16(2); make_trees(tr.data(), tr.size() / 7); { auto v = copy16(3); auto x = copy32(4); make_earth(west, v.data(), v.size() / 3, x.data(), x.size()); } { auto v = copy16(5); auto x = copy32(6); make_earth(east, v.data(), v.size() / 3, x.data(), x.size()); }
 	float sq[] = {-1, -1, 1, 1, 1, -1, -1, -1, -1, 1, 1, 1}; GLuint sb; glGenVertexArrays(1, &sheet_vao); glBindVertexArray(sheet_vao); glGenBuffers(1, &sb); glBindBuffer(GL_ARRAY_BUFFER, sb); glBufferData(GL_ARRAY_BUFFER, sizeof(sq), sq, GL_STATIC_DRAW); glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 8, nullptr); glEnableVertexAttribArray(0);
-	glGenVertexArrays(1, &empty_vao); tex[0] = make_texture(land, true); tex[1] = make_texture(town, true); tex[2] = make_texture(mask, false); tex[3] = make_texture(far_land, true);
+	glGenVertexArrays(1, &empty_vao); tex[0] = make_texture(land, true); tex[1] = make_texture(town, true); tex[2] = make_texture(mask, false); tex[3] = make_texture(far_land, true); tex[4] = make_texture(zone, false);
+	glGenVertexArrays(1, &smoke_vao); glGenBuffers(1, &smoke_vbo); glBindVertexArray(smoke_vao); glBindBuffer(GL_ARRAY_BUFFER, smoke_vbo); glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, 28, nullptr); glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, 28, reinterpret_cast<void*>(16)); for(GLuint i = 0; i < 2; ++i) { glEnableVertexAttribArray(i); glVertexAttribDivisor(i, 16); }
 	glGenTextures(1, &shadow_tex); glBindTexture(GL_TEXTURE_2D, shadow_tex); glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, shadow_size, shadow_size, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
 	GLint old = 0; glGetIntegerv(GL_FRAMEBUFFER_BINDING, &old); glGenFramebuffers(1, &shadow_fbo); glBindFramebuffer(GL_FRAMEBUFFER, shadow_fbo); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, shadow_tex, 0); glDrawBuffer(GL_NONE); glReadBuffer(GL_NONE); glBindFramebuffer(GL_FRAMEBUFFER, GLuint(old));
@@ -231,22 +260,30 @@ bool renderer::load(char const* data, size_t size, picture land, picture town, p
 }
 
 void renderer::unload() {
-	for(GLuint* v : {&vao, &tree_vao, &west.vao, &east.vao, &sheet_vao, &empty_vao}) if(*v) { glDeleteVertexArrays(1, v); *v = 0; }
-	for(GLuint* b : {&vbo, &ibo, &tree_vbo, &tree_inst, &west.vbo, &west.ibo, &east.vbo, &east.ibo}) if(*b) { glDeleteBuffers(1, b); *b = 0; }
-	for(GLuint* t : {&tex[0], &tex[1], &tex[2], &tex[3], &shadow_tex}) if(*t) { glDeleteTextures(1, t); *t = 0; }
-	for(GLuint* p : {&p_town, &p_tree, &p_earth, &p_ground, &p_sky, &p_town_s, &p_tree_s, &p_earth_s}) if(*p) { glDeleteProgram(*p); *p = 0; }
+	for(auto& m : models) { glDeleteVertexArrays(1, &m.vao); glDeleteBuffers(1, &m.vbo); glDeleteBuffers(1, &m.ibo); }
+	models.clear(); things.clear(); smoke.clear();
+	for(GLuint* v : {&vao, &tree_vao, &west.vao, &east.vao, &sheet_vao, &empty_vao, &smoke_vao}) if(*v) { glDeleteVertexArrays(1, v); *v = 0; }
+	for(GLuint* b : {&vbo, &ibo, &tree_vbo, &tree_inst, &west.vbo, &west.ibo, &east.vbo, &east.ibo, &smoke_vbo}) if(*b) { glDeleteBuffers(1, b); *b = 0; }
+	for(GLuint* t : {&tex[0], &tex[1], &tex[2], &tex[3], &tex[4], &shadow_tex}) if(*t) { glDeleteTextures(1, t); *t = 0; }
+	for(GLuint* p : {&p_town, &p_tree, &p_earth, &p_ground, &p_sky, &p_smoke, &p_town_s, &p_tree_s, &p_earth_s}) if(*p) { glDeleteProgram(*p); *p = 0; }
 	if(shadow_fbo) { glDeleteFramebuffers(1, &shadow_fbo); shadow_fbo = 0; } parts.clear();
 }
 
 void renderer::common(GLuint p, glm::mat4 const& vp, look const& l) {
-	glUseProgram(p); um(p, "vp", vp); um(p, "shadow_vp", shadow_vp); u1(p, "year", l.year); u1(p, "walls", l.walls); u1(p, "time", l.time); u3(p, "sun_dir", sky.dir); u3(p, "sun_col", sky.sun * sky.sun_i); u3(p, "hemi_up", sky.up * sky.hemi_i); u3(p, "hemi_down", sky.down * sky.hemi_i); u3(p, "sky_top", sky.top); u3(p, "sky_low", sky.low); u3(p, "eye", eye); u1(p, "night", sky.night); u1(p, "fog_near", fog_near); u1(p, "fog_far", fog_far); ui(p, "shadow_map", 4);
+	glUseProgram(p); um(p, "vp", vp); um(p, "shadow_vp", shadow_vp); u1(p, "year", l.year); u1(p, "walls", l.walls); u1(p, "snow", l.snow); glUniform4fv(glGetUniformLocation(p, "zones"), 1, l.zones); u1(p, "time", l.time); u3(p, "sun_dir", sky.dir); u3(p, "sun_col", sky.sun * sky.sun_i); u3(p, "hemi_up", sky.up * sky.hemi_i); u3(p, "hemi_down", sky.down * sky.hemi_i); u3(p, "sky_top", sky.top); u3(p, "sky_low", sky.low); u3(p, "eye", eye); u1(p, "night", sky.night); u1(p, "fog_near", fog_near); u1(p, "fog_far", fog_far); ui(p, "shadow_map", 4);
 }
 
 void renderer::scene(glm::mat4 const& vp, look const& l, bool shadow) {
-	auto p = shadow ? p_town_s : p_town; common(p, vp, l); glBindVertexArray(vao); auto at = glGetUniformLocation(p, "at");
-	for(auto const& q : parts) { glUniform2f(at, q.x, q.z); glDrawElementsBaseVertex(GL_TRIANGLES, GLsizei(q.count), GL_UNSIGNED_INT, reinterpret_cast<void*>(size_t(q.first) * 4), GLint(q.base)); }
-	p = shadow ? p_tree_s : p_tree; common(p, vp, l); glBindVertexArray(tree_vao); glDrawArraysInstanced(GL_TRIANGLES, 0, tree_verts, tree_count);
-	p = shadow ? p_earth_s : p_earth; common(p, vp, l); u1(p, "rise", 1.f); glBindVertexArray(east.vao); glDrawElements(GL_TRIANGLES, east.count, GL_UNSIGNED_INT, nullptr);
+	auto p = shadow ? p_town_s : p_town; common(p, vp, l); glBindVertexArray(vao); auto place = glGetUniformLocation(p, "place");
+	for(auto const& q : parts) { glUniformMatrix4fv(place, 1, GL_FALSE, glm::value_ptr(glm::translate(glm::mat4(1.f), glm::vec3(q.x, 0.f, q.z)))); glDrawElementsBaseVertex(GL_TRIANGLES, GLsizei(q.count), GL_UNSIGNED_INT, reinterpret_cast<void*>(size_t(q.first) * 4), GLint(q.base)); }
+	glVertexAttrib4f(1, 0.f, 9999.f, 0.f, 0.f); int32_t bound = -1;
+	for(auto const& t : things) {
+		if(t.model < 0 || size_t(t.model) >= models.size() || models[size_t(t.model)].count == 0) continue;
+		auto const& m = models[size_t(t.model)]; if(bound != t.model) { glBindVertexArray(m.vao); bound = t.model; }
+		glUniformMatrix4fv(place, 1, GL_FALSE, glm::value_ptr(t.where)); glDrawElements(GL_TRIANGLES, m.count, GL_UNSIGNED_INT, nullptr);
+	}
+	p = shadow ? p_tree_s : p_tree; common(p, vp, l); u1(p, "cover", .55f); glBindVertexArray(tree_vao); glDrawArraysInstanced(GL_TRIANGLES, 0, tree_verts, tree_count);
+	p = shadow ? p_earth_s : p_earth; common(p, vp, l); u1(p, "cover", 1.f); u1(p, "rise", 1.f); glBindVertexArray(east.vao); glDrawElements(GL_TRIANGLES, east.count, GL_UNSIGNED_INT, nullptr);
 	if(l.walls > .01f) { u1(p, "rise", l.walls); glBindVertexArray(west.vao); glDrawElements(GL_TRIANGLES, west.count, GL_UNSIGNED_INT, nullptr); }
 }
 
@@ -269,12 +306,30 @@ void renderer::draw(int32_t width, int32_t height, camera const& c, look const& 
 	glBindFramebuffer(GL_FRAMEBUFFER, shadow_fbo); glViewport(0, 0, shadow_size, shadow_size); glClear(GL_DEPTH_BUFFER_BIT); scene(shadow_vp, l, true);
 
 	glBindFramebuffer(GL_FRAMEBUFFER, target); glViewport(0, 0, width, height); glClear(GL_DEPTH_BUFFER_BIT); glActiveTexture(GL_TEXTURE4); glBindTexture(GL_TEXTURE_2D, shadow_tex); scene(vp, l, false);
-	common(p_ground, vp, l); char const* names[] = {"land", "town", "mask", "outer"}; for(int i = 0; i < 4; ++i) { glActiveTexture(GLenum(GL_TEXTURE0 + i)); glBindTexture(GL_TEXTURE_2D, tex[i]); ui(p_ground, names[i], i); }
+	common(p_ground, vp, l); char const* names[] = {"land", "town", "mask", "outer"}; for(int i = 0; i < 4; ++i) { glActiveTexture(GLenum(GL_TEXTURE0 + i)); glBindTexture(GL_TEXTURE_2D, tex[i]); ui(p_ground, names[i], i); } glActiveTexture(GL_TEXTURE5); glBindTexture(GL_TEXTURE_2D, tex[4]); ui(p_ground, "zone", 5);
 	glBindVertexArray(sheet_vao); u1(p_ground, "extent", half_size); ui(p_ground, "wide", 0); glDrawArrays(GL_TRIANGLES, 0, 6); u1(p_ground, "extent", 22000.f); ui(p_ground, "wide", 1); glDrawArrays(GL_TRIANGLES, 0, 6);
 	common(p_sky, vp, l); um(p_sky, "inv", glm::inverse(vp)); u3(p_sky, "eye_pos", eye); glBindVertexArray(empty_vao); glDrawArrays(GL_TRIANGLES, 0, 3);
 
-	for(int i = 0; i < 5; ++i) { glActiveTexture(GLenum(GL_TEXTURE0 + i)); glBindTexture(GL_TEXTURE_2D, 0); } glActiveTexture(GLenum(active)); glBindVertexArray(0); glUseProgram(0); glDepthFunc(GLenum(func)); glClear(GL_DEPTH_BUFFER_BIT);
+	if(!smoke.empty()) {
+		GLint sr = 0, dr = 0, sa = 0, da = 0; glGetIntegerv(GL_BLEND_SRC_RGB, &sr); glGetIntegerv(GL_BLEND_DST_RGB, &dr); glGetIntegerv(GL_BLEND_SRC_ALPHA, &sa); glGetIntegerv(GL_BLEND_DST_ALPHA, &da);
+		common(p_smoke, vp, l); u3(p_smoke, "cam_right", glm::vec3(view[0][0], view[1][0], view[2][0])); u3(p_smoke, "cam_up", glm::vec3(view[0][1], view[1][1], view[2][1]));
+		glBindVertexArray(smoke_vao); glBindBuffer(GL_ARRAY_BUFFER, smoke_vbo); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(smoke.size() * sizeof(puff)), smoke.data(), GL_STREAM_DRAW); glEnable(GL_BLEND); glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE); glDepthMask(GL_FALSE);
+		glDrawArraysInstanced(GL_TRIANGLES, 0, 6, GLsizei(smoke.size() * 16)); glDepthMask(GL_TRUE); glDisable(GL_BLEND); glBlendFuncSeparate(GLenum(sr), GLenum(dr), GLenum(sa), GLenum(da)); glBindBuffer(GL_ARRAY_BUFFER, 0);
+	}
+
+	for(int i = 0; i < 6; ++i) { glActiveTexture(GLenum(GL_TEXTURE0 + i)); glBindTexture(GL_TEXTURE_2D, 0); } glActiveTexture(GLenum(active)); glBindVertexArray(0); glUseProgram(0); glDepthFunc(GLenum(func)); glClear(GL_DEPTH_BUFFER_BIT);
 	if(!had_depth) glDisable(GL_DEPTH_TEST); if(had_cull) glEnable(GL_CULL_FACE); if(had_blend) glEnable(GL_BLEND);
+}
+
+int32_t renderer::set_model(int32_t id, pile const& p) {
+	if(id < 0) { id = int32_t(models.size()); models.emplace_back(); }
+	auto& m = models[size_t(id)];
+	if(!m.vao) { glGenVertexArrays(1, &m.vao); glGenBuffers(1, &m.vbo); glGenBuffers(1, &m.ibo); }
+	glBindVertexArray(m.vao); glBindBuffer(GL_ARRAY_BUFFER, m.vbo); glBufferData(GL_ARRAY_BUFFER, GLsizeiptr(p.corners.size() * sizeof(pile::corner)), p.corners.data(), GL_STATIC_DRAW);
+	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 24, nullptr); glVertexAttribPointer(2, 4, GL_BYTE, GL_TRUE, 24, reinterpret_cast<void*>(12)); glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, 24, reinterpret_cast<void*>(16)); glVertexAttribPointer(4, 4, GL_UNSIGNED_BYTE, GL_FALSE, 24, reinterpret_cast<void*>(20));
+	for(GLuint i : {0u, 2u, 3u, 4u}) glEnableVertexAttribArray(i);
+	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m.ibo); glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(p.order.size() * 4), p.order.data(), GL_STATIC_DRAW); m.count = GLsizei(p.order.size());
+	glBindVertexArray(0); glBindBuffer(GL_ARRAY_BUFFER, 0); return id;
 }
 
 } // namespace city_view

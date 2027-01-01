@@ -2,7 +2,7 @@
 //
 //   node bake.mjs <prototype folder> <output folder>
 //
-// The prototype folder holds app.js, city.json and data.json. The houses, towers and windmills are built by the
+// The prototype folder holds app.js, city.json and data.json. The houses and towers are built by the
 // prototype's own code, cut out of app.js between its section headings, so the town is the same as in the browser.
 // app.js is run as it is: only use a copy you trust. The format is described in docs/city_view.md.
 import fs from 'fs';
@@ -27,13 +27,6 @@ function section(name) {
 // the same section defines the houses and then builds them, and Pile.mesh has to be replaced in between
 const building = section('building blocks'), split = building.indexOf('const SKIP = new Set()');
 if (split < 0) throw new Error('the houses in app.js have changed');
-// of the windmills only the two shapes are used, the rest places them with three.js
-function millShapes() {
-  const s = section('windmills on the bastions'), a = s.indexOf('const B = new Pile()'), z = s.indexOf('const bg = B.geo()');
-  if (a < 0 || z < 0) throw new Error('the windmills in app.js have changed');
-  return s.slice(a, z);
-}
-
 const parts = [];
 const body = `
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, bar = () => {}, sleep = async () => {}, [OX, OY] = C.o;
@@ -42,28 +35,7 @@ ${building.slice(0, split)}
 Pile.prototype.mesh = function(x, y) { if (this.m) parts.push({P: this, x: x - OX, z: OY - y}); };
 ${building.slice(split)}
 ${section('towers the roof model left out')}
-{
-  ${millShapes()}
-  const mid = [1700, 1400], M = new Pile();
-  C.mills.forEach((m, i) => {
-    if (i % 3 === 2) return;
-    const th = .5 + i * .13 - Math.PI / 2, c = Math.cos(th), s = Math.sin(th);
-    const put = (Q, up, fwd) => {
-      M.room(Q.n, Q.m);
-      const base = M.n;
-      for (let k = 0; k < Q.n; k++) {
-        const o = 4 * k, x = Q.p[o], y = Q.p[o + 1], z = Q.p[o + 2] + fwd * 20, nx = Q.q[o], nz = Q.q[o + 2];
-        M.life = [1700, 9999, 2, 0]; // they stand on the ramparts, so only with walls
-        M.v((m[0] - mid[0]) * 20 + x * c + z * s, y + (up + 8.6) * 20, (mid[1] - m[1]) * 20 - x * s + z * c,
-          nx * c + nz * s, Q.q[o + 1], -nx * s + nz * c, Q.c.subarray(o, o + 3), Q.f.subarray(o, o + 4));
-      }
-      for (let k = 0; k < Q.m; k++) M.x[M.m++] = base + Q.x[k];
-    };
-    put(B, 0, 0);
-    put(SA, 14, 3.9);
-  });
-  M.mesh(...mid);
-}`;
+`;
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 await new AsyncFunction('C', 'D', 'earcut', 'parts', body)(C, D, earcut, parts);
 
@@ -75,7 +47,9 @@ parts.forEach(({P, x, z}, i) => {
   for (let k = 0; k < P.n; k++) for (let j = 0; j < 4; j++) {
     const o = 4 * k + j;
     v.writeInt16LE(P.p[o], 28 * k + 2 * j);
-    v.writeInt16LE(P.l[o], 28 * k + 8 + 2 * j);
+    // a birth year of 3001 to 3004 names the piece of filled-in land a building waits for, which goes in the fourth number
+    const zone = P.l[4 * k] > 3000 && P.l[4 * k] < 3010 ? P.l[4 * k] - 3000 : 0;
+    v.writeInt16LE(zone && j === 0 ? 0 : zone && j === 3 ? zone : P.l[o], 28 * k + 8 + 2 * j);
     v.writeInt8(P.q[o], 28 * k + 16 + j);
     v[28 * k + 20 + j] = P.c[o];
     v[28 * k + 24 + j] = P.f[o];

@@ -11,3 +11,5 @@ apply to the data and pictures in `tools/city_bake/prototype`.
 
 The western ramparts, moat, old coastline, fields and farms are rough reconstructions. Houses that were later torn down
 are not in the data, so invented ones stand in for them.
+
+The coast further out, the fields and woods around the city, and the warehouses on filled-in land are invented.

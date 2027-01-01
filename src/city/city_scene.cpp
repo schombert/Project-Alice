@@ -1,11 +1,14 @@
 #include "city_scene.hpp"
-#include "city_gl.hpp"
+#include "city_life.hpp"
 #include "city_gen.hpp"
 #include "system_state.hpp"
 #include "demographics.hpp"
+#include "economy.hpp"
+#include "economy_production.hpp"
 #include "game_scene.hpp"
 #include "gui_element_types.hpp"
 #include "map_modes.hpp"
+#include "military.hpp"
 #include "opengl_wrapper.hpp"
 #include "simple_fs.hpp"
 #include <algorithm>
@@ -26,6 +29,8 @@ struct view_state {
 	bool invented = false; // no town file, so city_gen made one up
 	camera now, aim;
 	look town;
+	life doings;
+	happenings now_here;
 	bool held[3] = {false, false, false};
 	int32_t mx = 0, my = 0;
 	bool forward = false, backward = false, left = false, right = false, turn_left = false, turn_right = false;
@@ -61,9 +66,43 @@ float townspeople(sys::state& state, dcon::province_id p) {
 	return std::max(0.f, n * 4.f);
 }
 
-float town_year(sys::state& state, dcon::province_id p) {
-	float people = townspeople(state, p);
+float town_year(float people) {
 	return v.invented ? city_gen::year_of(people) : year_of(people);
+}
+
+layout layout_of(city_gen::plan const& p) {
+	auto spots = [](std::vector<city_gen::place> const& l) {
+		std::vector<spot> r;
+		for(auto const& q : l)
+			r.push_back(spot{q.x, q.y, q.turn});
+		return r;
+	};
+	auto line = [](std::vector<city_gen::place> const& l) {
+		std::vector<glm::vec2> r;
+		for(auto const& q : l)
+			r.emplace_back(q.x, q.y);
+		return r;
+	};
+	layout l;
+	l.works = spots(p.works);
+	l.yards = spots(p.yards);
+	l.quay = spots(p.quay);
+	l.navy = spots(p.navy);
+	l.anchorage = spots(p.anchorage);
+	l.blockade = spots(p.blockade);
+	l.bastions = spots(p.bastions);
+	l.outworks = spots(p.outworks);
+	l.fires = spots(p.fires);
+	l.friends = spots(p.friends);
+	l.foes = spots(p.foes);
+	for(auto const& r : p.rails)
+		l.rails.push_back(line(r));
+	l.lane = line(p.lane);
+	l.wall_top = p.wall_top;
+	l.ramparts = p.ramparts;
+	l.mills = false;
+	l.sprawling = true;
+	return l;
 }
 
 // What the game knows about a place, in the few words city_gen understands
@@ -157,18 +196,151 @@ bool load_town(sys::state& state, dcon::province_id p, int32_t id) {
 		auto t = city_gen::make(site_of(state, p));
 		auto pic = [](city_gen::picture const& i) { return picture{i.rgba.data(), i.size, i.size}; };
 		v.invented = true;
-		return v.gl.load(t.file.data(), t.file.size(), pic(t.land), pic(t.built), pic(t.mask), pic(t.far_land));
+		static constexpr uint8_t nothing[4] = {0, 0, 0, 0}; // no land waits to be filled in here
+		if(!v.gl.load(t.file.data(), t.file.size(), pic(t.land), pic(t.built), pic(t.mask), pic(t.far_land), picture{nothing, 1, 1}))
+			return false;
+		v.doings.move_to(layout_of(t.places));
+		return true;
 	}
 	v.invented = false;
-	auto land = town_file(state, id, "_land.png"), built = town_file(state, id, "_town.png"), mask = town_file(state, id, "_mask.png"), far_land = town_file(state, id, "_far.png");
-	if(!land || !built || !mask || !far_land) {
+	auto land = town_file(state, id, "_land.png"), built = town_file(state, id, "_town.png"), mask = town_file(state, id, "_mask.png"), far_land = town_file(state, id, "_far.png"), zones = town_file(state, id, "_zones.png");
+	if(!land || !built || !mask || !far_land || !zones) {
 		state.console_log("City view: some files for province " + std::to_string(id) + " are missing from assets/city");
 		return false;
 	}
-	auto a = ogl::load_stb_image(*land), b = ogl::load_stb_image(*built), c = ogl::load_stb_image(*mask), d = ogl::load_stb_image(*far_land);
+	auto a = ogl::load_stb_image(*land), b = ogl::load_stb_image(*built), c = ogl::load_stb_image(*mask), d = ogl::load_stb_image(*far_land), e = ogl::load_stb_image(*zones);
 	auto pic = [](ogl::image const& i) { return picture{i.data, i.size_x, i.size_y}; };
 	auto content = simple_fs::view_contents(*town);
-	return a.data && b.data && c.data && d.data && v.gl.load(content.data, content.file_size, pic(a), pic(b), pic(c), pic(d));
+	if(!a.data || !b.data || !c.data || !d.data || !e.data || !v.gl.load(content.data, content.file_size, pic(a), pic(b), pic(c), pic(d), pic(e)))
+		return false;
+	v.doings.move_to(copenhagen()); // the only town file there is so far
+	return true;
+}
+
+bool has(std::string_view text, std::initializer_list<std::string_view> parts) {
+	for(auto p : parts) {
+		if(text.find(p) != std::string_view::npos)
+			return true;
+	}
+	return false;
+}
+trade trade_of(std::string_view name) { // from the building names the game and its mods use
+	if(has(name, {"shipyard"}))
+		return trade::shipyard;
+	if(has(name, {"glass", "cement", "brick", "ceramic"}))
+		return trade::kiln;
+	if(has(name, {"winery", "liquor", "distill", "canned", "food", "brew", "sugar", "tobacco"}))
+		return trade::food;
+	if(has(name, {"lumber", "furniture", "wood"}))
+		return trade::timber;
+	if(has(name, {"fertilizer", "explosive", "dye", "oil", "fuel", "refinery", "chem", "rubber"}))
+		return trade::chemical;
+	if(has(name, {"fabric", "clothes", "textile", "paper"}))
+		return trade::mill;
+	return trade::heavy;
+}
+uint32_t colour_of(sys::state& state, dcon::nation_id n) {
+	auto c = state.world.nation_get_color(n);
+	return uint32_t(sys::int_red_from_int(c)) << 16 | uint32_t(sys::int_green_from_int(c)) << 8 | uint32_t(sys::int_blue_from_int(c));
+}
+
+// Everything the view needs to know, read at the moment the rest of the interface reads it too
+happenings look_around(sys::state& state, dcon::province_id p) {
+	happenings h;
+	auto here = dcon::fatten(state.world, p);
+	auto owner = state.world.province_get_nation_from_province_ownership(p), holder = state.world.province_get_nation_from_province_control(p);
+
+	std::vector<dcon::factory_type_id> present;
+	for(auto fl : here.get_factory_location()) {
+		auto f = fl.get_factory();
+		auto type = f.get_building_type();
+		float size = f.get_size(), men = float(type.get_base_workforce());
+		auto upgrade = economy::factory_upgrade(state, f);
+		workshop w;
+		w.kind = trade_of(state.to_string_view(type.get_name()));
+		w.level = std::max(1, int32_t(std::lround(men > 0.f ? size / men : 1.f)));
+		w.busy = size > 0.f ? std::clamp(economy::factory_total_employment(state, f) / size, 0.f, 1.f) : 0.f;
+		w.progress = upgrade.is_under_construction ? std::clamp(upgrade.progress, 0.f, 1.f) : -1.f;
+		h.works.push_back(w);
+		present.push_back(type);
+	}
+	for(auto c : here.get_factory_construction()) {
+		if(std::find(present.begin(), present.end(), c.get_type().id) != present.end())
+			continue;
+		auto& goods = c.get_type().get_construction_costs();
+		float total = 0.f, bought = 0.f;
+		for(uint32_t i = 0; i < economy::commodity_set::set_size; ++i) {
+			total += goods.commodity_amounts[i];
+			bought += c.get_purchased_goods()[i];
+		}
+		workshop w;
+		w.kind = trade_of(state.to_string_view(c.get_type().get_name()));
+		w.standing = false;
+		w.progress = total > 0.f ? std::clamp(bought / total, 0.f, 1.f) : 0.f;
+		h.works.push_back(w);
+	}
+
+	auto level = [&](economy::province_building_type t) { return int32_t(state.world.province_get_building_level(p, uint8_t(t))); };
+	auto rising = [&](economy::province_building_type t) { return economy::province_building_construction(state, p, t).is_under_construction; };
+	h.rail = level(economy::province_building_type::railroad);
+	h.port = level(economy::province_building_type::naval_base);
+	h.fort = level(economy::province_building_type::fort);
+	h.rail_rising = rising(economy::province_building_type::railroad);
+	h.port_rising = rising(economy::province_building_type::naval_base);
+	h.fort_rising = rising(economy::province_building_type::fort);
+
+	for(auto nl : here.get_navy_location()) {
+		for(auto m : nl.get_navy().get_navy_membership()) {
+			auto type = m.get_ship().get_type();
+			auto name = state.to_string_view(state.military_definitions.unit_base_definitions[type].name);
+			(has(name, {"manowar", "frigate", "clipper", "sail", "brig"}) ? h.sailing_warships : h.steam_warships) += 1;
+		}
+	}
+	for(auto al : here.get_army_location()) {
+		auto boss = al.get_army().get_controller_from_army_control();
+		int32_t n = 0;
+		for(auto r : al.get_army().get_army_membership()) {
+			(void)r;
+			++n;
+		}
+		if(boss && (boss.id == owner || !military::are_at_war(state, boss, owner)))
+			h.friends += n;
+		else {
+			h.foes += n;
+			h.foe_colour = boss ? colour_of(state, boss) : 0x3a3330;
+		}
+	}
+	h.siege = state.world.province_get_siege_progress(p);
+	h.rebels = bool(state.world.province_get_rebel_faction_from_province_rebel_control(p));
+	h.taken = holder && holder != owner;
+	h.blockaded = military::province_is_blockaded(state, p);
+	if(h.taken && !h.foes)
+		h.foe_colour = colour_of(state, holder);
+	auto flying = h.taken ? holder : owner;
+	h.colour = h.rebels ? 0x8b1e1e : flying ? colour_of(state, flying) : 0x777777;
+
+	float total = state.world.province_get_demographics(p, demographics::total);
+	h.anger = total > 0.f ? state.world.province_get_demographics(p, demographics::militancy) / total : 0.f;
+	h.people = townspeople(state, p);
+	h.steam = .05f;
+	if(owner) {
+		state.world.for_each_factory_type([&](dcon::factory_type_id t) {
+			if(state.world.nation_get_active_building(owner, t) && has(state.to_string_view(state.world.factory_type_get_name(t)), {"steamer"}))
+				h.steam = .65f;
+		});
+	}
+	auto date = state.current_date.to_ymd(state.start_date);
+	h.month = float(date.month) - 1.f + float(date.day - 1) / 31.f;
+	// Height on the map, measured against real cities: Rome lies at 0.68, Vienna at 0.74, Copenhagen at 0.81
+	float north = state.world.province_get_mid_point(p).y / float(std::max(1u, uint32_t(state.map_state.map_data.size_y)));
+	h.cold = std::clamp((north - .69f) / .08f, 0.f, 1.f);
+	if(north < .11f) { // the far south has its winter in July
+		h.cold = std::clamp((.11f - north) / .08f, 0.f, 1.f);
+		h.month = std::fmod(h.month + 6.f, 12.f);
+	}
+	if(auto t = state.world.province_get_terrain(p); t && has(state.to_string_view(state.world.modifier_get_name(t)), {"arctic"}))
+		h.cold = 1.f;
+	return h;
 }
 
 void render(sys::state& state) {
@@ -190,11 +362,12 @@ void render(sys::state& state) {
 		v.now.*m += (v.aim.*m - v.now.*m) * k;
 
 	// the town follows the province while the game runs
-	float year = town_year(state, v.province);
-	float walls = state.world.province_get_building_level(v.province, uint8_t(economy::province_building_type::fort)) > 0 ? 1.f : 0.f;
+	float year = town_year(v.now_here.people), walls = v.now_here.fort > 0 ? 1.f : 0.f;
 	float g = 1.f - std::exp(-dt * 2.2f);
 	v.town.year += (year - v.town.year) * g;
 	v.town.walls += (walls - v.town.walls) * g;
+
+	v.doings.update(v.gl, v.town, v.now_here, dt);
 
 	GLint target = 0;
 	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &target);
@@ -237,8 +410,10 @@ void open(sys::state& state, dcon::province_id p) {
 	v.province = p;
 	v.aim = camera{};
 	v.now = camera{-400.f, -400.f, 3600.f, 1.1f, .5f};
-	v.town.year = town_year(state, p);
-	v.town.walls = state.world.province_get_building_level(p, uint8_t(economy::province_building_type::fort)) > 0 ? 1.f : 0.f;
+	v.now_here = look_around(state, p);
+	v.town.year = town_year(v.now_here.people);
+	v.town.walls = v.now_here.fort > 0 ? 1.f : 0.f;
+	v.doings.settle(v.town, v.now_here);
 	v.town.hour = 0;
 	for(auto& h : v.held)
 		h = false;
@@ -309,7 +484,7 @@ game_scene::scene_properties scene() {
 		.console_log = game_scene::console_log_other,
 
 		.render_map = render,
-		.on_game_state_update = game_scene::do_nothing,
+		.on_game_state_update = [](sys::state& state) { v.now_here = look_around(state, v.province); },
 	};
 }
 

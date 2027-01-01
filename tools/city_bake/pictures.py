@@ -1,9 +1,10 @@
-"""Saves the prototype's four WebP pictures as the PNG files the game reads, without loss.
+"""Saves the prototype's four WebP pictures as the PNG files the game reads, without loss, and copies the fifth.
 
     python pictures.py <prototype folder> <output folder>
 
 Needs Pillow.
 """
+import shutil
 import sys
 from pathlib import Path
 
@@ -20,3 +21,4 @@ for name in ("land", "town", "mask", "far"):
     if Image.open(target).tobytes() != picture.tobytes():
         sys.exit(f"{target} differs from the original")
     print(target.name, *picture.size)
+shutil.copy(src / "zones.png", out / "372_zones.png")

@@ -37,6 +37,7 @@ list(APPEND ALICE_CORE_SOURCES_LIST
 	"${PROJECT_SOURCE_DIR}/src/map/flow_map.cpp"
 	"${PROJECT_SOURCE_DIR}/src/graphics/xac.cpp"	
 	"${PROJECT_SOURCE_DIR}/src/city/city_gl.cpp"
+	"${PROJECT_SOURCE_DIR}/src/city/city_life.cpp"
 	"${PROJECT_SOURCE_DIR}/src/city/city_scene.cpp"
 	"${PROJECT_SOURCE_DIR}/src/city/city_gen.cpp"
 	"${PROJECT_SOURCE_DIR}/src/graphics/stateless_render.cpp"
