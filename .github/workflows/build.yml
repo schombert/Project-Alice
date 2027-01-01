@@ -3,6 +3,7 @@ name: Build Matrix
 on:
   pull_request:
   push:
+    branches-ignore: [city-view]
 
 jobs:
   linux-build:

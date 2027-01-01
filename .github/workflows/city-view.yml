@@ -5,6 +5,10 @@ on:
   push:
     branches: [city-view]
 
+concurrency:
+  group: city-view-windows
+  cancel-in-progress: true
+
 jobs:
   windows:
     runs-on: windows-latest
@@ -13,11 +17,40 @@ jobs:
       with:
         fetch-depth: 0
 
+    # Reuse the last build: only files changed since then are compiled again.
+    - name: Fetch the last build
+      uses: actions/cache/restore@v4
+      with:
+        path: build
+        key: city-view-${{ github.sha }}
+        restore-keys: city-view-
+
+    - name: Mark what changed
+      shell: bash
+      run: |
+        git ls-files -z | xargs -0 touch -d '2020-01-01'
+        if [ -f build/built-commit ] && git cat-file -e "$(cat build/built-commit)" 2>/dev/null; then
+          git diff --name-only -z --diff-filter=d "$(cat build/built-commit)" HEAD | xargs -0 -r touch
+        fi
+        # Whole-program optimisation makes every link take minutes. Not worth it for test builds.
+        sed -i 's# /GL # #g; s# /LTCG# #g; s#/DEBUG:FULL /OPT#/OPT#g' CMakeLists.txt
+        touch -d '2020-01-01' CMakeLists.txt
+
     - name: Configure
       run: cmake -G "Visual Studio 18 2026" --preset=x64-release-windows-sse -B build
 
     - name: Build
       run: cmake --build build --config Release --parallel --target Alice launch_alice
+
+    - name: Note the built commit
+      shell: bash
+      run: git rev-parse HEAD > build/built-commit
+
+    - name: Keep this build
+      uses: actions/cache/save@v4
+      with:
+        path: build
+        key: city-view-${{ github.sha }}
 
     - name: Collect
       shell: pwsh
@@ -26,6 +59,7 @@ jobs:
         Get-ChildItem build -Recurse -Include Alice.exe, launch_alice.exe | Copy-Item -Destination out
         Copy-Item assets out/assets -Recurse
         Copy-Item libs/*.dll out
+        Get-ChildItem out -File | Format-Table Name, Length
 
     - uses: actions/upload-artifact@v4
       with:
