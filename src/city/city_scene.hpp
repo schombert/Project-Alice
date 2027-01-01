@@ -4,7 +4,7 @@
 // The city view: float over a province as a town. Open it from the province window, leave with Escape.
 namespace city_view {
 
-bool available(sys::state& state, dcon::province_id p); // is there a town file for this province?
+bool available(sys::state& state, dcon::province_id p); // every province on land: those without a town file get an invented town
 void open(sys::state& state, dcon::province_id p);
 void close(sys::state& state);
 

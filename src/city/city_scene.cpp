@@ -1,5 +1,6 @@
 #include "city_scene.hpp"
 #include "city_gl.hpp"
+#include "city_gen.hpp"
 #include "system_state.hpp"
 #include "demographics.hpp"
 #include "game_scene.hpp"
@@ -10,7 +11,9 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <initializer_list>
 #include <optional>
+#include <string_view>
 
 namespace city_view {
 
@@ -20,6 +23,7 @@ struct view_state {
 	renderer gl;
 	dcon::province_id province;
 	int32_t loaded_id = -1;
+	bool invented = false; // no town file, so city_gen made one up
 	camera now, aim;
 	look town;
 	bool held[3] = {false, false, false};
@@ -57,6 +61,116 @@ float townspeople(sys::state& state, dcon::province_id p) {
 	return std::max(0.f, n * 4.f);
 }
 
+float town_year(sys::state& state, dcon::province_id p) {
+	float people = townspeople(state, p);
+	return v.invented ? city_gen::year_of(people) : year_of(people);
+}
+
+// What the game knows about a place, in the few words city_gen understands
+city_gen::site site_of(sys::state& state, dcon::province_id p) {
+	using namespace city_gen;
+	auto any = [](std::string_view name, std::initializer_list<std::string_view> parts) {
+		return std::any_of(parts.begin(), parts.end(), [&](std::string_view part) { return name.find(part) != std::string_view::npos; });
+	};
+	auto called = [&](dcon::modifier_id m) { return m ? state.to_string_view(state.world.modifier_get_name(m)) : std::string_view{}; };
+	auto culture = state.world.province_get_dominant_culture(p);
+	auto group = culture ? state.world.culture_get_group_from_culture_group_membership(culture) : dcon::culture_group_id{};
+	auto religion = state.world.province_get_dominant_religion(p);
+	auto people = group ? state.to_string_view(state.world.culture_group_get_name(group)) : std::string_view{};
+	auto belief = religion ? state.to_string_view(state.world.religion_get_name(religion)) : std::string_view{};
+	auto land = called(state.world.province_get_terrain(p)), continent = called(state.world.province_get_continent(p));
+	bool overseas = any(continent, {"america", "oceania"});
+
+	site s;
+	s.seed = state.world.province_get_provid(p);
+
+	if(any(belief, {"sunni", "shiite", "ibadi", "druze"}))
+		s.belief = faith::mosque;
+	else if(any(belief, {"mahayana", "gelugpa", "theravada", "shinto"}))
+		s.belief = faith::pagoda;
+	else if(any(belief, {"hindu", "sikh", "jain"}))
+		s.belief = faith::temple;
+	else if(any(belief, {"animist", "jewish"}))
+		s.belief = faith::none;
+
+	// "south_slavic" has to be asked for before the other Slavs, "southeast_asian" before the rest of Asia
+	if(any(people, {"diaspora", "american_cultures", "neo_european"}) && !any(people, {"latin"}))
+		s.houses = style::new_world;
+	else if(any(people, {"african", "native", "oceanic", "pacific"}))
+		s.houses = style::african;
+	else if(any(people, {"east_asian"}))
+		s.houses = style::east_asian;
+	else if(any(people, {"south_asian"}))
+		s.houses = style::indian;
+	else if(any(people, {"arab", "turk", "iranian", "central_asian", "middle_east"}))
+		s.houses = style::arab;
+	else if(any(people, {"latin", "iberian", "italian", "levantine", "south_slavic", "romanian", "southern"}))
+		s.houses = style::southern;
+	else if(people.empty()) // nobody lives here, go by the map
+		s.houses = overseas ? style::new_world : any(continent, {"africa"}) ? style::african : any(continent, {"asia"}) ? style::arab : style::northern;
+	else
+		s.houses = overseas ? style::new_world : style::northern;
+
+	if(any(land, {"desert"}))
+		s.soil = ground::desert;
+	else if(any(land, {"arctic"}))
+		s.soil = ground::arctic;
+	else if(any(land, {"jungle"}))
+		s.soil = ground::jungle;
+	else if(any(land, {"marsh"}))
+		s.soil = ground::marsh;
+	else if(any(land, {"forest", "woods"}))
+		s.soil = ground::forest;
+	else if(any(land, {"steppe"}) || s.houses == style::southern || s.houses == style::arab)
+		s.soil = ground::dry;
+
+	s.wide_river = state.world.province_get_has_major_river(p);
+	s.river = s.wide_river || state.world.province_get_has_minor_river(p);
+
+	// The sea lies towards the sea province of the port, or else the first one next door. North is up in map coordinates.
+	auto sea = state.world.province_get_port_to(p);
+	if(!sea) {
+		for(auto adj : state.world.province_get_province_adjacency_as_connected_provinces(p)) {
+			auto a = adj.get_connected_provinces(0).id, b = adj.get_connected_provinces(1).id, other = a == p ? b : a;
+			if(other && other.index() >= state.province_definitions.first_sea_province.index()) {
+				sea = other;
+				break;
+			}
+		}
+	}
+	if(sea) {
+		auto d = state.world.province_get_mid_point(sea) - state.world.province_get_mid_point(p);
+		float around = float(state.map_state.map_data.size_x);
+		if(d.x > around * .5f)
+			d.x -= around;
+		else if(d.x < around * -.5f)
+			d.x += around;
+		s.coast = true;
+		s.sea = std::atan2(d.x, d.y);
+	}
+	return s;
+}
+
+bool load_town(sys::state& state, dcon::province_id p, int32_t id) {
+	auto town = town_file(state, id, ".city");
+	if(!town) {
+		auto t = city_gen::make(site_of(state, p));
+		auto pic = [](city_gen::picture const& i) { return picture{i.rgba.data(), i.size, i.size}; };
+		v.invented = true;
+		return v.gl.load(t.file.data(), t.file.size(), pic(t.land), pic(t.built), pic(t.mask), pic(t.far_land));
+	}
+	v.invented = false;
+	auto land = town_file(state, id, "_land.png"), built = town_file(state, id, "_town.png"), mask = town_file(state, id, "_mask.png"), far_land = town_file(state, id, "_far.png");
+	if(!land || !built || !mask || !far_land) {
+		state.console_log("City view: some files for province " + std::to_string(id) + " are missing from assets/city");
+		return false;
+	}
+	auto a = ogl::load_stb_image(*land), b = ogl::load_stb_image(*built), c = ogl::load_stb_image(*mask), d = ogl::load_stb_image(*far_land);
+	auto pic = [](ogl::image const& i) { return picture{i.data, i.size_x, i.size_y}; };
+	auto content = simple_fs::view_contents(*town);
+	return a.data && b.data && c.data && d.data && v.gl.load(content.data, content.file_size, pic(a), pic(b), pic(c), pic(d));
+}
+
 void render(sys::state& state) {
 	auto t = std::chrono::steady_clock::now();
 	float dt = std::clamp(std::chrono::duration<float>(t - v.last).count(), 0.f, .1f);
@@ -76,7 +190,7 @@ void render(sys::state& state) {
 		v.now.*m += (v.aim.*m - v.now.*m) * k;
 
 	// the town follows the province while the game runs
-	float year = year_of(townspeople(state, v.province));
+	float year = town_year(state, v.province);
 	float walls = state.world.province_get_building_level(v.province, uint8_t(economy::province_building_type::fort)) > 0 ? 1.f : 0.f;
 	float g = 1.f - std::exp(-dt * 2.2f);
 	v.town.year += (year - v.town.year) * g;
@@ -102,23 +216,16 @@ void keys(sys::virtual_key k, bool down) {
 } // namespace
 
 bool available(sys::state& state, dcon::province_id p) {
-	return p && bool(town_file(state, int32_t(state.world.province_get_provid(p)), ".city"));
+	return p && p.index() < state.province_definitions.first_sea_province.index();
 }
 
 void open(sys::state& state, dcon::province_id p) {
 	auto id = int32_t(state.world.province_get_provid(p));
 	if(!v.gl.ready() || v.loaded_id != id) {
-		auto town = town_file(state, id, ".city");
-		auto land = town_file(state, id, "_land.png"), built = town_file(state, id, "_town.png"), mask = town_file(state, id, "_mask.png"), far_land = town_file(state, id, "_far.png");
-		if(!town || !land || !built || !mask || !far_land) {
-			state.console_log("City view: some files for province " + std::to_string(id) + " are missing from assets/city");
-			return;
-		}
-		auto a = ogl::load_stb_image(*land), b = ogl::load_stb_image(*built), c = ogl::load_stb_image(*mask), d = ogl::load_stb_image(*far_land);
-		auto pic = [](ogl::image const& i) { return picture{i.data, i.size_x, i.size_y}; };
-		auto content = simple_fs::view_contents(*town);
-		if(!a.data || !b.data || !c.data || !d.data || !v.gl.load(content.data, content.file_size, pic(a), pic(b), pic(c), pic(d))) {
-			state.console_log("City view: " + (v.gl.error().empty() ? std::string("a picture could not be read") : v.gl.error()));
+		v.loaded_id = -1;
+		if(!load_town(state, p, id)) {
+			state.console_log("City view: " + (v.gl.error().empty() ? std::string("the town could not be read") : v.gl.error()));
+			v.gl = renderer{}; // a failed load has let go of everything, this also forgets the message
 			return;
 		}
 		v.loaded_id = id;
@@ -130,7 +237,7 @@ void open(sys::state& state, dcon::province_id p) {
 	v.province = p;
 	v.aim = camera{};
 	v.now = camera{-400.f, -400.f, 3600.f, 1.1f, .5f};
-	v.town.year = year_of(townspeople(state, p));
+	v.town.year = town_year(state, p);
 	v.town.walls = state.world.province_get_building_level(p, uint8_t(economy::province_building_type::fort)) > 0 ? 1.f : 0.f;
 	v.town.hour = 0;
 	for(auto& h : v.held)
