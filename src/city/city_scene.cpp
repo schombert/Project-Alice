@@ -2,6 +2,7 @@
 #include "city_life.hpp"
 #include "city_gen.hpp"
 #include "system_state.hpp"
+#include "text.hpp"
 #include "demographics.hpp"
 #include "economy.hpp"
 #include "economy_production.hpp"
@@ -22,6 +23,18 @@ namespace city_view {
 
 namespace {
 
+struct label {
+	name_tag tag;
+	text::layout line = {};
+	float left = 0.f, width = 0.f; // of the written name, in interface units
+};
+
+// Lies over the town and writes the place names on it
+class names_layer : public ui::container_base {
+protected:
+	void render(sys::state& state, int32_t x, int32_t y) noexcept override;
+};
+
 struct view_state {
 	renderer gl;
 	dcon::province_id province;
@@ -31,6 +44,9 @@ struct view_state {
 	look town;
 	life doings;
 	happenings now_here;
+	std::vector<label> names;
+	uint16_t name_font = 0;
+	bool show_names = true;
 	bool held[3] = {false, false, false};
 	int32_t mx = 0, my = 0;
 	bool forward = false, backward = false, left = false, right = false, turn_left = false, turn_right = false;
@@ -68,6 +84,57 @@ float townspeople(sys::state& state, dcon::province_id p) {
 
 float town_year(float people) {
 	return v.invented ? city_gen::year_of(people) : year_of(people);
+}
+
+void name_places(std::vector<name_tag> const& tags) {
+	v.names.clear();
+	for(auto const& t : tags)
+		v.names.push_back(label{t});
+}
+
+// Done each time the view opens, because language, font and interface size may have changed since the last time
+void write_names(sys::state& state) {
+	v.name_font = text::make_font_id(state, false, 18.f);
+	bool rtl = state.world.locale_get_native_rtl(state.font_collection.get_current_locale());
+	for(auto& n : v.names) {
+		n.line = text::layout{};
+		{
+			text::single_line_layout l{n.line, text::layout_parameters{0, 0, 1000, 30, v.name_font, 0, text::alignment::left, text::text_color::white, true, true},
+				rtl ? text::layout_base::rtl_status::rtl : text::layout_base::rtl_status::ltr};
+			l.add_text(state, text::produce_simple_string(state, n.tag.text));
+		} // the line is finished when l goes
+		float from = 1000.f, to = 0.f;
+		for(auto const& c : n.line.contents) {
+			from = std::min(from, c.x);
+			to = std::max(to, c.x + float(c.width));
+		}
+		n.left = from;
+		n.width = std::max(0.f, to - from);
+	}
+}
+
+void names_layer::render(sys::state& state, int32_t, int32_t) noexcept {
+	if(!v.show_names || v.names.empty())
+		return;
+	float w = float(state.x_size) / state.user_settings.ui_scale, h = float(state.y_size) / state.user_settings.ui_scale;
+	float line = state.font_collection.line_height(state, v.name_font), high = line + 4.f;
+	std::vector<glm::vec4> taken; // left, top, right, bottom
+	for(auto& n : v.names) {
+		auto const& t = n.tag;
+		if(n.width <= 0.f || t.from > v.town.year || (t.walls == name_tag::when::without_walls && v.town.walls > .5f) || (t.walls == name_tag::when::with_walls && v.town.walls < .5f))
+			continue;
+		auto at = v.gl.on_screen(glm::vec3(t.x, t.y, t.z));
+		if(!at || at->z > 3000.f || at->z < 40.f)
+			continue;
+		float wide = n.width + 14.f, left = std::round(at->x * w - wide * .5f), top = std::round(at->y * h - high);
+		glm::vec4 box(left - 3.f, top - 2.f, left + wide + 3.f, top + high + 2.f);
+		if(std::any_of(taken.begin(), taken.end(), [&](glm::vec4 const& o) { return box.x < o.z && o.x < box.z && box.y < o.w && o.y < box.w; }))
+			continue;
+		taken.push_back(box);
+		ogl::render_alpha_colored_rect(state, left, top, wide, high, .13f, .086f, .04f, .85f);
+		for(auto& c : n.line.contents)
+			ui::render_text_chunk(state, c, left + 7.f + c.x - n.left, top + 2.f, v.name_font, ogl::color3f{1.f, .957f, .847f}, ogl::color_modification::none);
+	}
 }
 
 layout layout_of(city_gen::plan const& p) {
@@ -202,6 +269,7 @@ bool load_town(sys::state& state, dcon::province_id p, int32_t id) {
 		if(!v.gl.load(t.file.data(), t.file.size(), pic(t.land), pic(t.built), pic(t.mask), pic(t.far_land), picture{nothing, 1, 1}))
 			return false;
 		v.doings.move_to(layout_of(t.places));
+		name_places({}); // nobody has named anything here
 		return true;
 	}
 	v.invented = false;
@@ -215,7 +283,9 @@ bool load_town(sys::state& state, dcon::province_id p, int32_t id) {
 	auto content = simple_fs::view_contents(*town);
 	if(!a.data || !b.data || !c.data || !d.data || !e.data || !v.gl.load(content.data, content.file_size, pic(a), pic(b), pic(c), pic(d), pic(e)))
 		return false;
-	v.doings.move_to(copenhagen()); // the only town file there is so far
+	auto here = copenhagen(); // the only town file there is so far
+	v.doings.move_to(here);
+	name_places(here.names);
 	return true;
 }
 
@@ -406,9 +476,10 @@ void open(sys::state& state, dcon::province_id p) {
 		v.loaded_id = id;
 	}
 	if(!v.root)
-		v.root = std::make_unique<ui::container_base>();
+		v.root = std::make_unique<names_layer>();
 	v.root->base_data.size.x = int16_t(state.x_size / state.user_settings.ui_scale);
 	v.root->base_data.size.y = int16_t(state.y_size / state.user_settings.ui_scale);
+	write_names(state);
 	v.province = p;
 	v.aim = camera{};
 	v.now = camera{-400.f, -400.f, 3600.f, 1.1f, .5f};
@@ -479,6 +550,8 @@ game_scene::scene_properties scene() {
 				close(state);
 			else if(k >= sys::virtual_key::NUM_1 && k <= sys::virtual_key::NUM_4)
 				v.town.hour = int32_t(k) - int32_t(sys::virtual_key::NUM_1);
+			else if(k == sys::virtual_key::N)
+				v.show_names = !v.show_names;
 			else
 				keys(k, true);
 		},
