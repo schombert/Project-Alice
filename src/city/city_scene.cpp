@@ -87,6 +87,8 @@ layout layout_of(city_gen::plan const& p) {
 	l.works = spots(p.works);
 	l.yards = spots(p.yards);
 	l.quay = spots(p.quay);
+	for(auto const& q : l.quay) // the land is to the left of the ships
+		l.cranes.push_back(spot{q.x - std::sin(q.turn) * 14.f, q.y + std::cos(q.turn) * 14.f, q.turn - 1.5708f});
 	l.navy = spots(p.navy);
 	l.anchorage = spots(p.anchorage);
 	l.blockade = spots(p.blockade);

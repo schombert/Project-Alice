@@ -46,6 +46,7 @@ struct layout {
 	std::vector<spot> works;
 	std::vector<spot> yards;      // on the shore, facing inland
 	std::vector<spot> quay;       // ships along a quay, facing along it
+	std::vector<spot> cranes;     // on the quay, reaching out over the water
 	std::vector<spot> navy, anchorage, blockade;
 	std::vector<spot> bastions;   // facing out
 	std::vector<spot> outworks;   // facing out
