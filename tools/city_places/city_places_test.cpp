@@ -13,7 +13,7 @@ int main(int argc, char** argv) {
 	int bad = 0;
 	// files that must be turned down
 	for(auto text : {"", "works 1 2 3", "people 1 1800\nworks 1 2", "people 1 1800\nworks 1 2 x", "people 1 1800\nworks 1 2 3f", "people 1 1800\nquay 1 2 nan", "people 1 1800\nrail 1 2", "people 1 1800\nrail 1 2 1 2", "people 1 1800\nlane 1 2 3",
-		"people 1 1800\nlane 1 2 3 4\nlane 1 2 3 4", "people 2 1800\npeople 1 1801", "people 1 1800\nmills 1", "people 1 1800\nwall_top", "people 1 1800\nharbour 1 2 3"}) {
+		"people 1 1800\nlane 1 2 3 4\nlane 1 2 3 4", "people 2 1800\npeople 1 1801", "people 1 1800\nmills 1", "people 1 1800\nwall_top", "people 1 1800\nharbour 1 2 3", "people 1 1800\nname 1 2 3 0 always", "people 1 1800\nname 1 2 3 0 sometimes Tower", "people 1 1800\nname 1 2 3 Tower Hill Gate"}) {
 		layout l;
 		std::string wrong;
 		if(read_places(text, l, wrong)) {
@@ -24,7 +24,7 @@ int main(int argc, char** argv) {
 	{ // Windows line endings, remarks, and no newline at the end
 		layout l;
 		std::string wrong;
-		if(!read_places("\xEF\xBB\xBF# a town\r\n\r\npeople 1000 1800 # first\r\npeople 3000 1900\r\n\tfire 1 -2.5 0\r\nmills no", l, wrong) || l.mills || l.fires.size() != 1 || l.fires[0].y != -2.5f || year_of(l.growth, 2000.f) != 1850.f || year_of(l.growth, 1.f) != 1800.f || year_of(l.growth, 9999.f) != 1900.f) {
+		if(!read_places("\xEF\xBB\xBF# a town\r\n\r\npeople 1000 1800 # first\r\npeople 3000 1900\r\n\tfire 1 -2.5 0\r\nname 1 2 3 1850 with_walls The Old  Gate \r\nmills no", l, wrong) || l.mills || l.fires.size() != 1 || l.fires[0].y != -2.5f || l.names.size() != 1 || l.names[0].text != "The Old  Gate" || l.names[0].from != 1850.f || l.names[0].walls != name_tag::when::with_walls || year_of(l.growth, 2000.f) != 1850.f || year_of(l.growth, 1.f) != 1800.f || year_of(l.growth, 9999.f) != 1900.f) {
 			std::printf("a good file was read wrongly: %s\n", wrong.c_str());
 			++bad;
 		}
@@ -67,6 +67,8 @@ int main(int argc, char** argv) {
 		for(auto const& r : l.rails)
 			points("rails", r);
 		points("lane", l.lane);
+		for(auto const& t : l.names)
+			std::printf("name %.9g %.9g %.9g %.9g %d [%s]\n", t.x, t.y, t.z, t.from, int(t.walls), t.text.c_str());
 	}
 	std::printf("%s\n", bad ? "FAILED" : "all good");
 	return bad ? 1 : 0;

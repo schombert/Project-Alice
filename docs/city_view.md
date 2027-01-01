@@ -8,7 +8,8 @@ Work happens on the branch `city-view`.
 - Done: a scene (`in_game_city_view`) that replaces the map, a button in the province window header, mouse and keyboard control, four times of day, shadows, water, trees, city walls. The town follows the province's population and fort level while the game runs.
 - Copenhagen (province 372) has town files in `assets/city`. Every other province on land gets an invented town. Another real city only needs its own files there, no code: see "Files per province".
 - What the game does shows in every town, in the spirit of Rome: Total War. See "What the game changes" below.
-- In the browser prototype but not here yet: place names and street level.
+- Copenhagen has the prototype's 19 place names, each with a dark plate. N hides and shows them. Invented towns have no names.
+- In the browser prototype but not here yet: street level.
 
 ## Code
 
@@ -38,6 +39,14 @@ Work happens on the branch `city-view`.
 In Copenhagen the filled-in land waits for the game as well: the rail yards for railroad 2, the shipyard island for naval base 2, the north harbour for naval base 3, and the industrial quay for eight factory levels.
 
 A real city's layout is read from its places file, Copenhagen's from `372_places.txt`. An invented town gets one from `set_aside` in `city_gen.cpp`.
+
+## Place names
+
+`layout::names` in `city_life.hpp` holds the names of a town, and a real city's come from the `name` lines in its places file. Each has a spot in metres with its height, the year it first shows, and whether it needs the walls to be up or gone. City Hall, the lakes and the ramparts are localisation keys (`alice_city_name_...`), the rest are the names themselves.
+
+`names_layer` in `city_scene.cpp` is the interface element that lies over the town. It asks `renderer::on_screen` where each spot is, and skips names outside the picture, nearer than 40 m or farther than 3 km, and names that would cover one earlier in the list. Houses in front don't hide a name. The text is laid out once, each time the view opens.
+
+An invented town gets names by filling in the same list. `city_gen` doesn't record where its landmarks are yet.
 
 ## Files per province, in `assets/city`
 
@@ -70,6 +79,7 @@ Named by the province id from the game files, here with Copenhagen's 372. A real
 | `wall_top <metres>` | height of the wall, 8.6 if left out |
 | `ramparts yes` or `no` | room for guns and mills on the wall, yes if left out |
 | `mills yes` or `no` | windmills on every other bastion, yes if left out |
+| `name <east> <north> <up> <year> <walls> <text>` | a place name, the most important first. The year is the one it first shows, 0 for always. Walls is `always`, `with_walls` or `without_walls`. The text runs to the end of the line and is a localisation key or the name itself. |
 
 Everything but `people` can be left out, such as quays in a city without a harbour. A mistake in the file keeps the view from opening, and the console names the line. Actions reads every places file the same way on each push that changes one (`tools/city_places`), which checks the writing but not whether a spot is a sensible one.
 

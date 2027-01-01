@@ -203,3 +203,24 @@ rail 540 1435 660 1650 580 2000 520 2400 400 2850 250 3300 50 4000 -400 5700
 
 # where trading ships sail
 lane -340 -2000 -120 -1500 110 -1210 440 -850 800 -440 1140 -120 1390 460 1530 1140 1660 1900 2100 2900 3700 4300 6300 6300
+
+# place names, the most important first: east, north, up, the year it first shows, whether the walls matter, and the name
+name 1084 -757 92 0 always Vor Frelsers Kirke
+name 443 -510 58 0 always Børsen
+name 103 -522 40 0 always Christiansborg
+name -27 600 46 0 always Rosenborg
+name -107 113 45 0 always Rundetårn
+name 960 1300 22 0 always Kastellet
+name 890 470 30 0 always Amalienborg
+name 1800 200 24 0 always Holmen
+name -279 -113 62 0 always Vor Frue Kirke
+name 800 -880 30 0 always Christianshavn
+name 737 561 82 1894 always Marmorkirken
+name -410 -563 100 1905 without_walls alice_city_name_hall
+name -480 -820 20 1870 without_walls Tivoli
+name -1480 850 30 1868 always Nørrebro
+name -1480 -1240 30 1872 always Vesterbro
+name 50 2200 30 1888 always Østerbro
+name -2400 -680 30 1868 always Frederiksberg
+name -1200 200 8 0 always alice_city_name_lakes
+name -200 685 20 0 with_walls alice_city_name_ramparts

@@ -42,6 +42,13 @@ struct spot { // metres east and north of the middle, and a direction counter-cl
 	float x = 0.f, y = 0.f, turn = 0.f;
 };
 
+struct name_tag {
+	std::string text; // a localisation key, or the name itself where it is the same in every language
+	float x, y, z;    // metres east and north of the middle, and up
+	float from = 0.f; // the year of the town it first shows
+	enum class when : uint8_t { always, without_walls, with_walls } walls = when::always;
+};
+
 // Where things go in this particular town. Lists are used from the front.
 struct layout {
 	std::vector<spot> works;
@@ -55,6 +62,7 @@ struct layout {
 	std::vector<spot> friends, foes;
 	std::vector<std::vector<glm::vec2>> rails; // from the station outwards
 	std::vector<glm::vec2> lane;  // where trading ships sail
+	std::vector<name_tag> names;  // the most important first: a name gives way to those before it
 	std::vector<glm::vec2> growth; // townspeople and the year the real city had that many; empty for an invented town
 	float wall_top = 8.6f;
 	bool ramparts = true;         // room for mills and guns on the wall

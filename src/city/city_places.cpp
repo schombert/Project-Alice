@@ -5,7 +5,7 @@
 
 namespace city_view {
 
-// One thing per line: a word and then its numbers, or yes or no. Everything after # is a remark.
+// One thing per line: a word and then its numbers, or yes or no. A name ends with its text. Everything after # is a remark.
 bool read_places(std::string_view text, layout& l, std::string& wrong) {
 	l = layout{};
 	if(text.substr(0, 3) == "\xEF\xBB\xBF") // some editors put this first
@@ -50,8 +50,11 @@ bool read_places(std::string_view text, layout& l, std::string& wrong) {
 		if(done)
 			continue;
 
+		bool named = word == "name";
+		if(named && parts.size() < 7)
+			return fail("name takes east, north, up, a year, always, with_walls or without_walls, and then the name");
 		std::vector<float> n;
-		for(size_t i = 1; i < parts.size(); ++i) {
+		for(size_t i = 1; i < (named ? 5 : parts.size()); ++i) {
 			float f = 0.f;
 			auto stop = parts[i].data() + parts[i].size();
 			auto r = std::from_chars(parts[i].data(), stop, f);
@@ -70,7 +73,18 @@ bool read_places(std::string_view text, layout& l, std::string& wrong) {
 		if(done)
 			continue;
 
-		if(word == "rail" || word == "lane") {
+		if(named) {
+			auto when = name_tag::when::always;
+			if(parts[5] == "with_walls")
+				when = name_tag::when::with_walls;
+			else if(parts[5] == "without_walls")
+				when = name_tag::when::without_walls;
+			else if(parts[5] != "always")
+				return fail("\"" + std::string(parts[5]) + "\" must be always, with_walls or without_walls");
+			auto last = parts.back(); // the name may hold spaces, so it runs to the end of the line
+			std::string called(parts[6].data(), last.data() + last.size());
+			l.names.push_back(name_tag{std::move(called), n[0], n[1], n[2], n[3], when});
+		} else if(word == "rail" || word == "lane") {
 			std::vector<glm::vec2> points;
 			for(size_t i = 0; i + 1 < n.size(); i += 2)
 				points.emplace_back(n[i], n[i + 1]);
