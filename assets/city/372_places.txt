@@ -1,0 +1,205 @@
+# Copenhagen: where the game puts what it builds. The format is described in docs/city_view.md.
+# Metres east and north of the middle, and directions in radians counter-clockwise from east.
+
+# townspeople, and the year the real city had that many (census, 1801 to 1930)
+people 80000 1770
+people 100975 1801
+people 120819 1840
+people 155143 1860
+people 181291 1870
+people 234850 1880
+people 312859 1890
+people 378235 1901
+people 462161 1911
+people 561344 1921
+people 617069 1930
+people 700000 1937
+
+wall_top 8.6
+ramparts yes
+mills yes
+
+# factories, used from the top
+works -927 -389 1.25
+works -482 -1199 0.48
+works 614 -1391 1.02
+works -1252 395 1.04
+works 129 1464 2.74
+works 1318 -1226 0.72
+works 1032 -1703 0.11
+works 1856 -867 2.2
+works -973 1324 1.12
+
+# shipyards, on the shore, facing inland
+yard 1850 1562 0
+yard 1852 1462 0
+
+# ships along a quay, facing along it
+quay 516.709 -750.904 0.821
+quay 560.486 -641.141 0.821
+quay 670.09 -480.312 0.791
+quay 853.031 -332.828 0.771
+quay 912.574 -273.497 -2.329
+quay 1158.884 42.609 1.121
+quay 1172.889 194.132 1.171
+quay 1373.406 309.581 1.271
+quay 1193.724 549.665 1.321
+quay 1268.037 733.076 -1.729
+quay 443.05 -837.496 0.821
+quay 776.205 -391.935 -2.329
+quay 1208.491 279.283 -1.929
+quay 332.195 -972.044 0.821
+quay 1379.254 1125.081 1.471
+
+# on the quay, reaching out over the water
+crane 526.223 -759.763 2.392
+crane 550.972 -632.281 -0.75
+crane 660.847 -471.171 -0.78
+crane 843.972 -323.504 -0.8
+crane 903.135 -264.558 -0.758
+crane 1147.178 48.261 -0.45
+crane 1160.914 199.192 -0.4
+crane 1385.826 305.742 2.842
+crane 1181.128 552.878 -0.25
+crane 1255.199 735.124 -0.158
+crane 452.564 -846.356 2.392
+crane 766.766 -382.996 -0.758
+crane 1196.316 283.84 -0.358
+crane 341.709 -980.904 2.392
+crane 1366.318 1126.376 -0.1
+
+# warships in port
+navy 1952 390 1.511
+navy 1968 260 1.551
+navy 1950 310 -1.629
+navy 1972 150 1.521
+navy 1950 80 -1.529
+navy 1968 0 1.471
+navy 1942 -120 -1.729
+navy 1900 -240 1.071
+navy 1580 950 1.471
+navy 1620 1100 1.471
+navy 1570 1220 1.371
+navy 1660 1320 1.571
+
+# warships when the port is full
+anchorage 2660 2050 1.321
+anchorage 2790 2050 1.321
+anchorage 2920 2050 1.321
+anchorage 3050 2050 1.321
+anchorage 2684 1860 1.321
+anchorage 2814 1860 1.321
+anchorage 2944 1860 1.321
+anchorage 3074 1860 1.321
+anchorage 2708 1670 1.321
+anchorage 2838 1670 1.321
+anchorage 2968 1670 1.321
+anchorage 3098 1670 1.321
+anchorage 2732 1480 1.321
+anchorage 2862 1480 1.321
+anchorage 2992 1480 1.321
+anchorage 3122 1480 1.321
+anchorage 2756 1290 1.321
+anchorage 2886 1290 1.321
+anchorage 3016 1290 1.321
+anchorage 3146 1290 1.321
+anchorage 2780 1100 1.321
+anchorage 2910 1100 1.321
+anchorage 3040 1100 1.321
+anchorage 3170 1100 1.321
+anchorage 2804 910 1.321
+anchorage 2934 910 1.321
+anchorage 3064 910 1.321
+anchorage 3194 910 1.321
+
+# the enemy line
+blockade 2800 3300 -1.329
+blockade 2860 2970 -1.329
+blockade 2920 2640 -1.329
+blockade 2980 2310 -1.329
+blockade 3040 1980 -1.329
+blockade 3100 1650 -1.329
+blockade 3160 1320 -1.329
+
+# on the wall, facing out
+bastion -292 -858 -2.42
+bastion -434 -685 -2.5
+bastion -566 -492 -2.6
+bastion -685 -263 -2.82
+bastion -697 -90 3.03
+bastion -648 92 2.71
+bastion -514 314 2.53
+bastion -341 529 2.4
+bastion -139 720 2.33
+bastion 81 931 2.33
+bastion 301 1135 2.33
+
+# in front of the moat, facing out
+outwork -528.535 -755.62 -2.5
+outwork -755.179 141.362 2.71
+outwork -0.225 1016.595 2.33
+outwork -667.113 -552.829 -2.6
+outwork -610.611 381.752 2.53
+outwork 219.775 1220.595 2.33
+outwork -796.951 -300.297 -2.82
+outwork -428.012 608.705 2.4
+outwork -380.589 -935.949 -2.42
+outwork -814.266 -76.859 3.03
+outwork -220.225 805.595 2.33
+
+# among the houses
+fire 103 -395 0
+fire -200 30 0
+fire 340 120 0
+fire 800 -680 0
+fire -340 -320 0
+fire 580 400 0
+fire -50 320 0
+fire 1000 -470 0
+fire 250 -150 0
+fire -480 -90 0
+fire 150 600 0
+fire 480 -250 0
+
+# camps of own and allied regiments
+friends 660 -2120 0.2
+friends 780 -2120 0.2
+friends 660 -2250 0.2
+friends 780 -2250 0.2
+friends 900 -2200 0.2
+friends 540 -2200 0.2
+friends 660 -2380 0.2
+friends 780 -2380 0.2
+friends 900 -2330 0.2
+friends 540 -2330 0.2
+friends 660 -2510 0.2
+friends 780 -2510 0.2
+friends 900 -2460 0.2
+friends 660 -2640 0.2
+friends 780 -2640 0.2
+friends 900 -2590 0.2
+
+# camps of enemy regiments
+foes -610 2120 2.8
+foes -492 2160 2.8
+foes -374 2200 2.8
+foes -646 2248 2.8
+foes -528 2288 2.8
+foes -410 2328 2.8
+foes -682 2376 2.8
+foes -564 2416 2.8
+foes -446 2456 2.8
+foes -600 2544 2.8
+foes -482 2584 2.8
+foes -636 2672 2.8
+foes -518 2712 2.8
+foes -790 2760 2.8
+foes -672 2800 2.8
+foes -554 2840 2.8
+
+# railways, from the station outwards: the first from railroad 1, the rest from railroad 3
+rail -685 -875 -638 -1065 -685 -1360 -840 -1570 -1100 -1730 -1450 -1870 -1900 -1970 -2250 -2015 -2800 -2025 -3400 -2035 -5500 -2000
+rail 540 1435 660 1650 580 2000 520 2400 400 2850 250 3300 50 4000 -400 5700
+
+# where trading ships sail
+lane -340 -2000 -120 -1500 110 -1210 440 -850 800 -440 1140 -120 1390 460 1530 1140 1660 1900 2100 2900 3700 4300 6300 6300

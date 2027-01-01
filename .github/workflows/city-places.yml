@@ -1,0 +1,21 @@
+name: City places
+
+# Reads every city's places file the way the game does. Takes under a minute.
+on:
+  push:
+    paths: ['assets/city/*_places.txt', 'src/city/city_places.cpp', 'src/city/city_life.hpp', 'tools/city_places/**', '.github/workflows/city-places.yml']
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        sparse-checkout: |
+          assets/city/*_places.txt
+          src/city
+          tools/city_places
+        sparse-checkout-cone-mode: false
+    - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libglew-dev libglm-dev
+    - run: c++ -std=c++20 -O1 -Wall -Wextra -fsanitize=address,undefined -I src/city -I /usr/include/GL tools/city_places/city_places_test.cpp src/city/city_places.cpp -o city_places_test
+    - run: ./city_places_test assets/city/*_places.txt
