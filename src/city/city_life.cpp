@@ -324,10 +324,12 @@ void life::make_models(renderer& gl) {
 		pile s; // sails, turning round the y axis of their own model
 		for(int32_t i = 0; i < 4; ++i) {
 			float a = float(i) * pi * .5f, c = std::cos(a), d = std::sin(a);
-			auto t = [&](float u, float v) { return glm::vec3(u * c - v * d, 0.f, u * d + v * c); };
+			auto t = [&](float u, float v, float y = 0.f) { return glm::vec3(u * c - v * d, y, u * d + v * c); };
 			s.quad(t(0.f, -.15f), t(10.5f, -.15f), t(10.5f, .15f), t(0.f, .15f), wood);
 			s.quad(t(2.f, .15f), t(10.3f, .15f), t(10.3f, 1.9f), t(2.f, 1.9f), 0xe3d8bd);
+			s.quad(t(-.25f, .25f, -2.4f), t(.25f, .25f, -2.4f), t(.25f, .25f, .3f), t(-.25f, .25f, .3f), wood); // the shaft back to the mill
 		}
+		s.quad({-.25f, .3f, -.25f}, {-.25f, .3f, .25f}, {.25f, .3f, .25f}, {.25f, .3f, -.25f}, wood);
 		mill_sails = gl.set_model(-1, s);
 	}
 	{
@@ -652,7 +654,8 @@ void life::update(renderer& gl, look& l, happenings const& h, float dt) {
 			auto const& b = here.bastions[i];
 			if(here.ramparts && here.mills && i % 2 == 0) {
 				put(mill_body, stand(b.x, b.y, up, b.turn));
-				auto s = stand(b.x + std::cos(b.turn) * 3.6f, b.y + std::sin(b.turn) * 3.6f, up + 10.8f, b.turn - pi * .5f);
+				constexpr float clear = 4.9f; // the foot of the mill reaches 4.6 out, and the sails nearly reach the ground
+				auto s = stand(b.x + std::cos(b.turn) * clear, b.y + std::sin(b.turn) * clear, up + 10.8f, b.turn - pi * .5f);
 				put(mill_sails, glm::rotate(s, time * .7f + float(i), glm::vec3(0.f, 0.f, 1.f)));
 			} else if(here.ramparts)
 				put(battery, stand(b.x + std::cos(b.turn) * 10.f, b.y + std::sin(b.turn) * 10.f, up - .6f, b.turn));

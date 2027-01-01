@@ -93,7 +93,7 @@ The ground is 6.8 km square with its middle at 0, 0. X is east, Z is south.
 The `372` files except `372_places.txt`, which is written by hand, were made from the browser prototype "Victoria 2 city view", which is in `tools/city_bake/prototype`, by running its own code for houses, towers and windmills and saving the result. The pictures are its WebP pictures saved as PNG without loss.
 
 - 44 parts, 1.79 million vertices and 15,600 trees. About 80 MB in all, of which `372.city` is 60 MB. GitHub rejects files over 100 MB.
-- The windmills on the ramparts are drawn by `city_life`, with turning sails.
+- The windmills on the ramparts are drawn by `city_life`, with turning sails. They stand on every other bastion while the province has a fort. The sails turn 4.9 m out from the middle of the mill, because its foot reaches 4.6 m.
 - Sources, licences and what is reconstructed or invented: `assets/city/CREDITS.md`. Keep that file with the town files.
 
 Without `372.city` Copenhagen gets an invented town. If `372.city` is there but a picture or `372_places.txt` is missing, the city view does not open, and the console says why.
