@@ -8,8 +8,7 @@ Work happens on the branch `city-view`.
 - Done: a scene (`in_game_city_view`) that replaces the map, a button in the province window header, mouse and keyboard control, four times of day, shadows, water, trees, city walls. The town follows the province's population and fort level while the game runs.
 - Copenhagen (province 372) has a town file in `assets/city`. Every other province on land gets an invented town.
 - What the game does shows in every town, in the spirit of Rome: Total War. See "What the game changes" below.
-- Copenhagen has the prototype's 19 place names, each with a dark plate. N hides and shows them. Invented towns have no names.
-- In the browser prototype but not here yet: street level.
+- In the browser prototype but not here yet: place names and street level.
 
 ## Code
 
@@ -38,14 +37,6 @@ Work happens on the branch `city-view`.
 In Copenhagen the filled-in land waits for the game as well: the rail yards for railroad 2, the shipyard island for naval base 2, the north harbour for naval base 3, and the industrial quay for eight factory levels.
 
 Copenhagen's layout is written out in `copenhagen()` in `city_life.cpp`. An invented town gets one from `set_aside` in `city_gen.cpp`.
-
-## Place names
-
-`layout::names` in `city_life.hpp` holds the names of a town, and Copenhagen's are written out in `copenhagen()`. Each has a spot in metres with its height, the year it first shows, and whether it needs the walls to be up or gone. City Hall, the lakes and the ramparts are localisation keys (`alice_city_name_...`), the rest are the names themselves.
-
-`names_layer` in `city_scene.cpp` is the interface element that lies over the town. It asks `renderer::on_screen` where each spot is, and skips names outside the picture, nearer than 40 m or farther than 3 km, and names that would cover one earlier in the list. Houses in front don't hide a name. The text is laid out once, each time the view opens.
-
-An invented town gets names by filling in the same list. `city_gen` doesn't record where its landmarks are yet.
 
 ## Files per province, in `assets/city`
 

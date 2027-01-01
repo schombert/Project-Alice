@@ -296,7 +296,7 @@ void renderer::draw(int32_t width, int32_t height, camera const& c, look const& 
 	for(auto m : {&sky_state::sun, &sky_state::up, &sky_state::down, &sky_state::top, &sky_state::low}) sky.*m = glm::mix(sky.*m, s.*m, k); for(auto m : {&sky_state::sun_i, &sky_state::hemi_i, &sky_state::night}) sky.*m = glm::mix(sky.*m, s.*m, k);
 
 	float h = std::max(6.f, std::sin(c.pitch) * c.distance), back = std::cos(c.pitch) * c.distance; glm::vec3 mid(c.x, std::min(14.f, h * .4f), -c.y); eye = glm::vec3(c.x - std::sin(c.heading) * back, h, -c.y + std::cos(c.heading) * back);
-	float near_z = std::clamp(c.distance * .015f, .8f, 40.f); auto view = glm::lookAt(eye, mid, glm::vec3(0.f, 1.f, 0.f)); auto vp = glm::perspective(.733f, float(width) / float(height), near_z, 26000.f) * view; seen = vp; fog_near = std::clamp(c.distance * .9f, 700.f, 4500.f); fog_far = std::clamp(c.distance * 2.f + 6000.f, 6000.f, 14000.f);
+	float near_z = std::clamp(c.distance * .015f, .8f, 40.f); auto view = glm::lookAt(eye, mid, glm::vec3(0.f, 1.f, 0.f)); auto vp = glm::perspective(.733f, float(width) / float(height), near_z, 26000.f) * view; fog_near = std::clamp(c.distance * .9f, 700.f, 4500.f); fog_far = std::clamp(c.distance * 2.f + 6000.f, 6000.f, 14000.f);
 
 	GLboolean had_depth = glIsEnabled(GL_DEPTH_TEST), had_cull = glIsEnabled(GL_CULL_FACE), had_blend = glIsEnabled(GL_BLEND); GLint func = 0, active = 0; glGetIntegerv(GL_DEPTH_FUNC, &func); glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
 	glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(GL_TRUE); glDepthRange(0., 1.); glDisable(GL_CULL_FACE); glDisable(GL_BLEND);
@@ -319,14 +319,6 @@ void renderer::draw(int32_t width, int32_t height, camera const& c, look const& 
 
 	for(int i = 0; i < 6; ++i) { glActiveTexture(GLenum(GL_TEXTURE0 + i)); glBindTexture(GL_TEXTURE_2D, 0); } glActiveTexture(GLenum(active)); glBindVertexArray(0); glUseProgram(0); glDepthFunc(GLenum(func)); glClear(GL_DEPTH_BUFFER_BIT);
 	if(!had_depth) glDisable(GL_DEPTH_TEST); if(had_cull) glEnable(GL_CULL_FACE); if(had_blend) glEnable(GL_BLEND);
-}
-
-std::optional<glm::vec3> renderer::on_screen(glm::vec3 spot) const {
-	glm::vec3 w(spot.x, spot.z, -spot.y);
-	auto p = seen * glm::vec4(w, 1.f);
-	if(p.w <= 0.f || std::abs(p.x) > p.w || std::abs(p.y) > p.w || p.z > p.w)
-		return std::nullopt;
-	return glm::vec3(.5f + .5f * p.x / p.w, .5f - .5f * p.y / p.w, glm::distance(w, eye));
 }
 
 int32_t renderer::set_model(int32_t id, pile const& p) {
