@@ -6,7 +6,7 @@ on:
     branches: [city-view]
 
 concurrency:
-  group: city-view-windows
+  group: city-view-windows-${{ github.ref }} # one branch must not stop the build of another
   cancel-in-progress: true
 
 jobs:
