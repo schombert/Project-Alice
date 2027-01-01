@@ -2,6 +2,7 @@
 // What the game has done to a town: works, railways, ships, forts, camps, fires and snow.
 // Turns a plain list of facts into models and smoke for the renderer. Knows nothing about the game state.
 #include "city_gl.hpp"
+#include <string_view>
 
 namespace city_view {
 
@@ -42,7 +43,7 @@ struct spot { // metres east and north of the middle, and a direction counter-cl
 };
 
 struct name_tag {
-	char const* text; // a localisation key, or the name itself where it is the same in every language
+	std::string text; // a localisation key, or the name itself where it is the same in every language
 	float x, y, z;    // metres east and north of the middle, and up
 	float from = 0.f; // the year of the town it first shows
 	enum class when : uint8_t { always, without_walls, with_walls } walls = when::always;
@@ -62,13 +63,16 @@ struct layout {
 	std::vector<std::vector<glm::vec2>> rails; // from the station outwards
 	std::vector<glm::vec2> lane;  // where trading ships sail
 	std::vector<name_tag> names;  // the most important first: a name gives way to those before it
+	std::vector<glm::vec2> growth; // townspeople and the year the real city had that many; empty for an invented town
 	float wall_top = 8.6f;
 	bool ramparts = true;         // room for mills and guns on the wall
 	bool mills = true;
 	bool sprawling = false;       // camps have to keep clear of a town that grows over them
 };
 
-layout copenhagen();
+// A real city's places file, described in docs/city_view.md. If it can't be read, "wrong" says why.
+bool read_places(std::string_view text, layout& l, std::string& wrong);
+float year_of(std::vector<glm::vec2> const& growth, float people); // growth must not be empty
 
 class life {
 public:

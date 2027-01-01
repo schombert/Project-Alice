@@ -6,7 +6,7 @@ Work happens on the branch `city-view`.
 ## State
 
 - Done: a scene (`in_game_city_view`) that replaces the map, a button in the province window header, mouse and keyboard control, four times of day, shadows, water, trees, city walls. The town follows the province's population and fort level while the game runs.
-- Copenhagen (province 372) has a town file in `assets/city`. Every other province on land gets an invented town.
+- Copenhagen (province 372) has town files in `assets/city`. Every other province on land gets an invented town. Another real city only needs its own files there, no code: see "Files per province".
 - What the game does shows in every town, in the spirit of Rome: Total War. See "What the game changes" below.
 - Copenhagen has the prototype's 19 place names, each with a dark plate. N hides and shows them. Invented towns have no names.
 - In the browser prototype but not here yet: street level.
@@ -15,6 +15,7 @@ Work happens on the branch `city-view`.
 
 - `src/city/city_gl.*` draws a town. It knows nothing about the game: it gets a town file, four pictures, a camera and a `look` (year, walls, time, hour).
 - `src/city/city_life.*` turns a plain list of facts (`happenings`) into models and smoke for the renderer, and a `layout` says where they go in this particular town. It knows nothing about the game state either, so it can be tried outside the game.
+- `src/city/city_places.cpp` reads a real city's places file into such a `layout`.
 - `src/city/city_scene.*` connects it to the game: scene properties, input, and `look_around`, which reads the province into `happenings`. That only runs in `on_game_state_update` and when the view opens, never while drawing.
 - `src/city/city_gen.*` invents a town when there is no town file. It knows nothing about the game or the graphics, and returns the same bytes and pictures a baked town would have, plus a `plan` of the ground it kept free for what the game builds.
 - Hooks: `game_scene.cpp` (`switch_scene`), `system_state.cpp` and `user_interactions.cpp` (mouse), `gui_province_window.cpp` (button), `assets/alice.gui`, `assets/alice.gfx`, `assets/localisation/en-US/alice.csv`.
@@ -37,11 +38,11 @@ Work happens on the branch `city-view`.
 
 In Copenhagen the filled-in land waits for the game as well: the rail yards for railroad 2, the shipyard island for naval base 2, the north harbour for naval base 3, and the industrial quay for eight factory levels.
 
-Copenhagen's layout is written out in `copenhagen()` in `city_life.cpp`. An invented town gets one from `set_aside` in `city_gen.cpp`.
+A real city's layout is read from its places file, Copenhagen's from `372_places.txt`. An invented town gets one from `set_aside` in `city_gen.cpp`.
 
 ## Place names
 
-`layout::names` in `city_life.hpp` holds the names of a town, and Copenhagen's are written out in `copenhagen()`. Each has a spot in metres with its height, the year it first shows, and whether it needs the walls to be up or gone. City Hall, the lakes and the ramparts are localisation keys (`alice_city_name_...`), the rest are the names themselves.
+`layout::names` in `city_life.hpp` holds the names of a town, and a real city's come from the `name` lines in its places file. Each has a spot in metres with its height, the year it first shows, and whether it needs the walls to be up or gone. City Hall, the lakes and the ramparts are localisation keys (`alice_city_name_...`), the rest are the names themselves.
 
 `names_layer` in `city_scene.cpp` is the interface element that lies over the town. It asks `renderer::on_screen` where each spot is, and skips names outside the picture, nearer than 40 m or farther than 3 km, and names that would cover one earlier in the list. Houses in front don't hide a name. The text is laid out once, each time the view opens.
 
@@ -49,7 +50,7 @@ An invented town gets names by filling in the same list. `city_gen` doesn't reco
 
 ## Files per province, in `assets/city`
 
-Named by the province id from the game files. Pictures must be PNG, because JPEG reading is switched off in this project.
+Named by the province id from the game files, here with Copenhagen's 372. A real city needs all seven. Pictures must be PNG, because JPEG reading is switched off in this project.
 
 - `372_land.png` countryside, `372_town.png` built-up ground, `372_far.png` the wider land.
 - `372_mask.png` red: year a spot is built over, minus 1740 (255 is never). Green: zone kept clear while the walls stand. Blue: moat.
@@ -60,6 +61,28 @@ Named by the province id from the game files. Pictures must be PNG, because JPEG
   3. trees, 7 x i16: x and y in 1/8 m, height and radius in 1/10 m, birth year, death year, flag
   4. to 7. western and eastern earthworks: positions 3 x i16 and indices u32
 
+- `372_places.txt` where the game puts what it builds, and how the city grew. Plain text with one thing per line, `#` starts a remark. Places are metres east and north of the middle (so north is minus Z), and a direction in radians counter-clockwise from east. Lists are used from the top.
+
+| Line | What it is |
+| --- | --- |
+| `people <townspeople> <year>` | the year the real city had that many, smallest first. At least one line. |
+| `works <east> <north> <direction>` | a factory |
+| `yard` and the same three numbers | a shipyard on the shore, facing inland. Without any, shipyards stand among the works. |
+| `quay` | a ship along a quay, facing along it |
+| `crane` | on the quay, reaching out over the water |
+| `navy`, `anchorage`, `blockade` | warships in port, those there is no room for, and the enemy line |
+| `bastion`, `outwork` | on the wall and in front of it, facing out |
+| `fire` | among the houses |
+| `friends`, `foes` | camps, clear of the city at its largest |
+| `rail <east> <north> <east> <north> ...` | a railway from its station outwards. The first is used from railroad 1, the rest from railroad 3. |
+| `lane <east> <north> <east> <north> ...` | where trading ships sail, at most one |
+| `wall_top <metres>` | height of the wall, 8.6 if left out |
+| `ramparts yes` or `no` | room for guns and mills on the wall, yes if left out |
+| `mills yes` or `no` | windmills on every other bastion, yes if left out |
+| `name <east> <north> <up> <year> <walls> <text>` | a place name, the most important first. The year is the one it first shows, 0 for always. Walls is `always`, `with_walls` or `without_walls`. The text runs to the end of the line and is a localisation key or the name itself. |
+
+Everything but `people` can be left out, such as quays in a city without a harbour. A mistake in the file keeps the view from opening, and the console names the line. Actions reads every places file the same way on each push that changes one (`tools/city_places`), which checks the writing but not whether a spot is a sensible one.
+
 `life` is birth year, death year, a flag (1 only without walls, 2 only with walls), and the number of the zone a building waits for (1 to 4, 0 for none). Everything rises and sinks from these in the shader, so changing the year costs nothing.
 `info` is storey height x 10, window style (0 none, 1 house, 2 works), a random seed, and wall height x 2.
 
@@ -67,13 +90,13 @@ The ground is 6.8 km square with its middle at 0, 0. X is east, Z is south.
 
 ## Copenhagen
 
-The six `372` files were made from the browser prototype "Victoria 2 city view", which is in `tools/city_bake/prototype`, by running its own code for houses, towers and windmills and saving the result. The pictures are its WebP pictures saved as PNG without loss.
+The `372` files except `372_places.txt`, which is written by hand, were made from the browser prototype "Victoria 2 city view", which is in `tools/city_bake/prototype`, by running its own code for houses, towers and windmills and saving the result. The pictures are its WebP pictures saved as PNG without loss.
 
 - 44 parts, 1.79 million vertices and 15,600 trees. About 80 MB in all, of which `372.city` is 60 MB. GitHub rejects files over 100 MB.
 - The windmills on the ramparts are drawn by `city_life`, with turning sails.
 - Sources, licences and what is reconstructed or invented: `assets/city/CREDITS.md`. Keep that file with the town files.
 
-Without `372.city` Copenhagen gets an invented town. If `372.city` is there but a picture is missing, the city view does not open, and the console says why.
+Without `372.city` Copenhagen gets an invented town. If `372.city` is there but a picture or `372_places.txt` is missing, the city view does not open, and the console says why.
 
 To make the files again after a change in the prototype, with Node and with Python and Pillow:
 
@@ -90,7 +113,7 @@ To look at the prototype, run `npx http-server prototype` in the same folder and
 
 ## Population to size
 
-`year_of` in `city_scene.cpp` turns townspeople (everyone but farmers, labourers and slaves, times four) into the year the real Copenhagen was that big.
+`town_year` in `city_scene.cpp` turns townspeople (everyone but farmers, labourers and slaves, times four) into the year the real city was that big, from the `people` lines in its places file. Before the first line and after the last the town stands still.
 
 Invented towns use `city_gen::year_of` instead: there a "year" is only a scale of size, from 800 to 1.5 million townspeople.
 

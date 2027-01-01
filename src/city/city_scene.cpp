@@ -39,7 +39,7 @@ struct view_state {
 	renderer gl;
 	dcon::province_id province;
 	int32_t loaded_id = -1;
-	bool invented = false; // no town file, so city_gen made one up
+	std::vector<glm::vec2> growth; // townspeople and year of a real city, empty when city_gen made the town up
 	camera now, aim;
 	look town;
 	life doings;
@@ -60,18 +60,6 @@ std::optional<simple_fs::file> town_file(sys::state& state, int32_t id, char con
 	return simple_fs::open_file(folder, simple_fs::utf8_to_native(std::to_string(id) + ending));
 }
 
-// Townspeople against the year the real Copenhagen had that many (census, 1801 to 1930)
-float year_of(float people) {
-	static constexpr float t[][2] = {{80000.f, 1770.f}, {100975.f, 1801.f}, {120819.f, 1840.f}, {155143.f, 1860.f}, {181291.f, 1870.f}, {234850.f, 1880.f}, {312859.f, 1890.f}, {378235.f, 1901.f}, {462161.f, 1911.f}, {561344.f, 1921.f}, {617069.f, 1930.f}, {700000.f, 1937.f}};
-	if(people <= t[0][0])
-		return t[0][1];
-	for(size_t i = 1; i < std::size(t); ++i) {
-		if(people <= t[i][0])
-			return t[i - 1][1] + (t[i][1] - t[i - 1][1]) * (people - t[i - 1][0]) / (t[i][0] - t[i - 1][0]);
-	}
-	return 1937.f;
-}
-
 // Everyone who doesn't work the land. A pop counts grown men, so four times that gives the people in town.
 float townspeople(sys::state& state, dcon::province_id p) {
 	auto n = state.world.province_get_demographics(p, demographics::total);
@@ -83,7 +71,7 @@ float townspeople(sys::state& state, dcon::province_id p) {
 }
 
 float town_year(float people) {
-	return v.invented ? city_gen::year_of(people) : year_of(people);
+	return v.growth.empty() ? city_gen::year_of(people) : year_of(v.growth, people);
 }
 
 void name_places(std::vector<name_tag> const& tags) {
@@ -264,7 +252,7 @@ bool load_town(sys::state& state, dcon::province_id p, int32_t id) {
 	if(!town) {
 		auto t = city_gen::make(site_of(state, p));
 		auto pic = [](city_gen::picture const& i) { return picture{i.rgba.data(), i.size, i.size}; };
-		v.invented = true;
+		v.growth.clear();
 		static constexpr uint8_t nothing[4] = {0, 0, 0, 0}; // no land waits to be filled in here
 		if(!v.gl.load(t.file.data(), t.file.size(), pic(t.land), pic(t.built), pic(t.mask), pic(t.far_land), picture{nothing, 1, 1}))
 			return false;
@@ -272,7 +260,18 @@ bool load_town(sys::state& state, dcon::province_id p, int32_t id) {
 		name_places({}); // nobody has named anything here
 		return true;
 	}
-	v.invented = false;
+	auto places = town_file(state, id, "_places.txt");
+	if(!places) {
+		state.console_log("City view: " + std::to_string(id) + "_places.txt is missing from assets/city");
+		return false;
+	}
+	layout here;
+	std::string wrong;
+	auto list = simple_fs::view_contents(*places);
+	if(!read_places(std::string_view(list.data, list.file_size), here, wrong)) {
+		state.console_log("City view: " + std::to_string(id) + "_places.txt, " + wrong);
+		return false;
+	}
 	auto land = town_file(state, id, "_land.png"), built = town_file(state, id, "_town.png"), mask = town_file(state, id, "_mask.png"), far_land = town_file(state, id, "_far.png"), zones = town_file(state, id, "_zones.png");
 	if(!land || !built || !mask || !far_land || !zones) {
 		state.console_log("City view: some files for province " + std::to_string(id) + " are missing from assets/city");
@@ -283,7 +282,7 @@ bool load_town(sys::state& state, dcon::province_id p, int32_t id) {
 	auto content = simple_fs::view_contents(*town);
 	if(!a.data || !b.data || !c.data || !d.data || !e.data || !v.gl.load(content.data, content.file_size, pic(a), pic(b), pic(c), pic(d), pic(e)))
 		return false;
-	auto here = copenhagen(); // the only town file there is so far
+	v.growth = here.growth;
 	v.doings.move_to(here);
 	name_places(here.names);
 	return true;
