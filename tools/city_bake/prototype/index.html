@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Victoria 2 city view</title>
+<meta name="claude:search" content="A 3D city view prototype for Victoria 2. Float over Copenhagen between 1836 and 1936 and change its townspeople, factories, railway, naval base and city walls to see the city grow along its real streets. A painterly 3D landscape of fields, ramparts, spires and ships with an ochre province panel. Also known as a settlement viewer, like the ones in old Total War games.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Libre+Franklin:wght@400;600;700&display=swap">
+<style>
+:root{--gr:#e3ad42;--ink:#21160a;--dim:#4f3a17;--acc:#9c2a1a;--lt:#f4cb72}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{color-scheme:light;background:#c9d3cf;color:var(--ink);font:16px/1.4 "Libre Franklin",system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}#map:active{cursor:grabbing}
+#tags span{position:absolute;left:0;top:0;padding:1px 7px;font-size:13px;font-weight:600;white-space:nowrap;background:#21160ad9;color:#fff4d8;pointer-events:none;will-change:transform}
+#tags span.f{background:#9c2a1ae6}
+#load{position:absolute;inset:0;z-index:5;display:grid;place-content:center;gap:12px;padding:24px;background:var(--gr);transition:opacity .7s,visibility 0s .7s}
+.ready #load{opacity:0;visibility:hidden}
+h1{font:400 clamp(36px,6vw,52px)/1.02 "Abril Fatface",Georgia,serif;margin:0}
+#load div{height:8px;background:#00000026;width:min(340px,80vw)}#bar{display:block;height:100%;width:2%;background:var(--acc)}
+#panel{position:absolute;left:16px;bottom:16px;width:344px;max-height:calc(100% - 32px);overflow-y:auto;background:var(--gr);padding:16px 18px 18px;box-shadow:0 10px 40px #0005;overscroll-behavior:contain}
+#panel h1{font-size:38px}#say{margin:6px 0 12px;min-height:44px;font-size:15px;color:var(--ink)}
+.seg{display:flex;border:2px solid var(--ink);margin:0 0 12px}
+.seg button{flex:1 1 0;min-height:44px;padding:4px 2px;border:0;border-left:2px solid var(--ink);background:none;cursor:pointer;font-weight:600;font-size:14px;line-height:1.15}.seg button:first-child{border-left:0}
+.seg button:hover{background:var(--lt)}.seg button[aria-pressed=true]{background:var(--ink);color:var(--lt)}
+label.sl{display:grid;grid-template-columns:1fr auto;font-size:15px;font-weight:600}label.sl output{font-variant-numeric:tabular-nums;font-weight:700}
+input[type=range]{grid-column:1/-1;width:100%;height:30px;margin:0;accent-color:var(--acc);cursor:pointer}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 16px}
+.tick{display:flex;align-items:center;gap:9px;min-height:44px;font-weight:600;font-size:15px;cursor:pointer}.tick input{width:20px;height:20px;margin:0;accent-color:var(--acc)}
+#grow{width:100%;min-height:50px;border:0;background:var(--acc);color:#fff3dc;font-weight:700;font-size:17px;cursor:pointer;margin:2px 0 12px}#grow:hover{background:#7f2014}
+details{font-size:14px;border-top:2px solid var(--ink);margin-top:4px}summary{padding:10px 0;font-weight:700;cursor:pointer;min-height:44px;font-size:15px}details ul{margin:0;padding-left:18px}details li{margin-bottom:7px}details a{color:#6f1a0e}
+#yr{position:absolute;top:14px;right:22px;font:400 clamp(44px,8vw,84px)/1 "Abril Fatface",Georgia,serif;color:#fff6de;text-shadow:0 2px 18px #0008;pointer-events:none}
+#hint{position:absolute;right:20px;bottom:18px;max-width:330px;margin:0;padding:8px 12px;background:#21160ad9;color:#fff4d8;font-size:14px;transition:opacity .6s}#hint.off{opacity:0}
+#fold{float:right;min-height:44px;border:2px solid var(--ink);background:none;padding:2px 12px;font-weight:600;font-size:14px;cursor:pointer}#fold:hover{background:var(--lt)}.folded #panel{max-height:none;overflow:hidden;height:76px}
+#pad{position:absolute;right:16px;bottom:16px;display:none;grid-template:repeat(2,54px)/repeat(3,54px);gap:6px}.walk #pad{display:grid}.walk #hint{display:none}
+#pad button{border:0;background:var(--gr);font-size:20px;touch-action:none;user-select:none;-webkit-user-select:none}#pad button:first-child{grid-column:2}#pad button:nth-child(2){grid-area:2/1}#pad button:nth-child(3){grid-area:2/2}#pad button:nth-child(4){grid-area:2/3}
+@media(max-width:700px){
+#panel{left:0;right:0;bottom:0;width:auto;max-height:56%;padding:12px 16px 20px}#panel h1{font-size:30px}#say{min-height:0;margin:4px 0 10px}
+.folded #panel{height:68px}
+#hint{left:16px;right:16px;bottom:auto;top:64px;max-width:none}#pad{bottom:calc(56% + 12px)}.folded #pad{bottom:84px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="map" tabindex="0" aria-label="3D view of Copenhagen. Drag to float around, scroll to zoom."></canvas>
+<div id="tags" aria-hidden="true"></div>
+<div id="yr" hidden></div>
+<p id="hint">Drag to float, right-drag to turn, scroll to zoom. W A S D and Q E work too.</p>
+<div id="pad"><button type="button" data-k="w" aria-label="Walk forward">↑</button><button type="button" data-k="q" aria-label="Turn left">←</button><button type="button" data-k="s" aria-label="Walk back">↓</button><button type="button" data-k="e" aria-label="Turn right">→</button></div>
+<aside id="panel" aria-label="Province">
+  <button id="fold" type="button" aria-expanded="true">Hide</button>
+  <h1>Copenhagen</h1>
+  <p id="say" role="status"></p>
+  <div class="seg" id="starts" role="group" aria-label="Load a start from a mod"><button type="button">HPM<br>1836</button><button type="button">HPM<br>1861</button><button type="button">DoD<br>1836</button></div>
+  <label class="sl" for="pop"><span>Townspeople</span><output id="o_pop"></output><input type="range" id="pop" min="80000" max="700000" step="1000"></label>
+  <div class="two">
+    <label class="sl" for="fac"><span>Factories</span><output id="o_fac"></output><input type="range" id="fac" min="0" max="8" step="1"></label>
+    <label class="sl" for="rail"><span>Railway</span><output id="o_rail"></output><input type="range" id="rail" min="0" max="6" step="1"></label>
+    <label class="sl" for="nav"><span>Naval base</span><output id="o_nav"></output><input type="range" id="nav" min="0" max="6" step="1"></label>
+    <label class="tick"><input type="checkbox" id="fort">City walls</label>
+  </div>
+  <button id="grow" type="button">Watch 100 years go by</button>
+  <div class="seg" id="sky" role="group" aria-label="Time of day"><button type="button">Morning</button><button type="button">Noon</button><button type="button">Dusk</button><button type="button">Night</button></div>
+  <div class="seg" id="view" role="group" aria-label="Camera"><button type="button" aria-pressed="true">Float</button><button type="button" aria-pressed="false">Street level</button><button type="button" id="names" aria-pressed="true">Names</button></div>
+  <details><summary>What's real and what's made up</summary><ul>
+    <li>Streets, footprints, heights and roofs are the real city's. Each building appears in the order it was really built, so a town that grows faster in the game gets its later quarters sooner.</li>
+    <li>Townspeople come from the mods' own files for province 372: everyone except farmers, times four, because a pop only counts grown men and not their families. They are matched to the city's census figures from 1801 to 1930.</li>
+    <li>Houses that were later torn down aren't in the data. Inside the old walls an invented older house stands on the plot until the real one's time comes, and outside them about 1,900 invented houses fill plots that were rebuilt after 1936.</li>
+    <li>The western ramparts, moat, old coastline, fields, farms, ships, factories and train are rough reconstructions, not surveyed history.</li>
+    <li>Building data: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors (ODbL); BBR, and Københavns Kommune's 2011 roof model (CC BY 4.0); Danmarks Højdemodel, © Danmarks Meteorologiske Institut, Kort og Grunddata (CC BY 4.0). Prepared for Rezone Copenhagen and simplified.</li>
+    <li>A fan prototype, not connected to Paradox Interactive.</li>
+  </ul></details>
+</aside>
+<div id="load"><h1>Copenhagen, 1836</h1><span id="ltext">Raising the city</span><div><span id="bar"></span></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/earcut@2.2.4/dist/earcut.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

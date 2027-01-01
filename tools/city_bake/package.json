@@ -1,0 +1,8 @@
+{
+  "name": "city-bake",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "earcut": "2.2.4"
+  }
+}
