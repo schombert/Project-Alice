@@ -2039,7 +2039,6 @@ unit_current_reinforcement_land;此单位昨天获得所需增援的 ?Y$val$%?W�
 unit_current_reinforcement_naval;此单位昨天获得所需维修的 ?Y$val$%?W。\n海军因规模上限损失物资 ?Y$penalty$%?W。\n按当前维修消耗，最多获得：
 province_market_government_stockpiles;政府库存：?Y$val$?!
 trade_route_base_distance;贸易基础距离：?Y$val$?! 公里。评估两地建立路线可能。
-trade_route_local_average_population;此地区平均男性壮年人口：?Y$val$?!。评估当地港口的重要性。
 government_stockpiles;政府库存
 unit_supply_priority_low_tooltip_1;此单位当前补给优先 ?R低?W
 unit_supply_priority_normal_tooltip_1;此单位当前补给优先 ?Y中?W
@@ -2214,3 +2213,21 @@ unit_current_supply_land;本单位昨天获得所需补给 ?Y$val$%?W。\n当前
 unit_current_supply_naval;本单位昨天获得所需补给 ?Y$val$%?W。\n海军因上限而损失物资 ?Y$penalty$%?W。\n当前补给消耗中可用：
 leader_entry_tt;?G左击?W以选择。星号表示已被指派。
 show_assigned_leaders_tt;在将领列表中显示已指派的
+disconnected_message_invalid_handshake;网络错误：握手失败
+alice_preview_btn_text;预览
+alice_preview_btn_tooltip;开始后无法暂停和存档（无AI且无其它修改）
+alice_preview_btn_no_mp_tooltip;仅在单机模式预览游戏
+alice_pop_details_savings;存款：
+trade_route_local_average_score;各地区港口平均规模：?Y$val$?!。用于评估其在当地的重要性。
+port_price;当地港口容量价（一万倍）?Y$val$?!
+port_price_market;当地港口容量加权价（一万倍）?Y$val$?!
+port_supply;当地港口容量供应：?Y$val$?!
+port_demand;当地港口容量需求：?Y$val$?!
+pop_budget_national_bank;银行
+pop_budget_housing;住房
+short_range_trade_candidate;?Y$text$?W。近似评分：?Y$val$?W。评分：?Y$value$?W
+long_range_trade_candidate;?Y$text$?W。近似评分：?Y$val$?W。评分：?Y$value$?W
+civilian_port_expansion_rate;目标港口扩张率：?Y$val$?W
+city_size;城市规模：?Y$val$?W
+city_expansion_rate;目标城市扩张率：?Y$val$?W
+term_exponent_minus_one;指数减少 ?Y1?W
